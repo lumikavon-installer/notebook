@@ -22,6 +22,7 @@ serde_yaml = "0.9"
 log = "0.4"
 notify = "6.1"
 tauri = { version = "2.11.5", features = ["macos-private-api", "protocol-asset", "image-png", "tray-icon"] }
+clipboard-rs = { version = "0.3.5", default-features = false, features = ["wayland"] }
 tauri-plugin-log = "2"
 tauri-plugin-autostart = "2"
 gray_matter = "0.2"
@@ -55,7 +56,11 @@ objc2-foundation = "0.3.2"
 png = "0.17.16"
 
 [dev-dependencies]
+tauri = { version = "2.11.5", features = ["test"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 ai-config-sync = { path = "../../2-ai-config-manager/integrations/rust" }
 tauri-plugin-global-shortcut = "=2.3.1"
+
+[patch.crates-io]
+wry = { path = "../vendor/wry" }

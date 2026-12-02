@@ -1,18 +1,9 @@
-# Index
+# Docs
 
-Source: index.md
-URL: /
+Source: docs.md
+URL: /docs
 
----
-layout: page
-sidebar: false
-aside: false
-landing: true
-title: Tolaria
-description: A second brain for the AI era. Free forever.
----
-
-<LandingHome />
+<TolariaDocsHome />
 
 ---
 
@@ -144,9 +135,7 @@ Tolaria for iOS is in **beta**. The mobile app brings Tolaria's core features to
 - **Real git integration** — Auto-commit on save, with merge support for multi-device workflows  
 - **Sync with desktop** — Vaults sync through iCloud or Files and share the same git repository
 
-To get TestFlight access:
-
-- Join the [Tolaria Discord community](https://discord.gg/tRBC2u428B) to request access
+To join the beta, install Apple's TestFlight app, then open the [public TestFlight invite](https://testflight.apple.com/join/7aPD4GAB) on your iPhone or iPad.
 
 ## Platform Status
 
@@ -155,7 +144,7 @@ To get TestFlight access:
 | macOS | Primary | Apple Silicon and Intel builds are published. Homebrew is available. |
 | Windows | Supported, early | NSIS installers and updater bundles are Tauri-signed. Authenticode publisher signing will be added after Windows certificate provisioning; company-managed SmartScreen, Defender, or WDAC policies can still require IT approval before install. |
 | Linux | Supported, early | AppImage, deb, and RPM artifacts are published. Desktop behavior depends on distribution WebKitGTK and input-method integration. |
-| iOS (iPhone, iPad) | Beta | Available via TestFlight. Request access through the Discord community. |
+| iOS (iPhone, iPad) | Beta | Public beta via [TestFlight](https://testflight.apple.com/join/7aPD4GAB). |
 
 See [Supported Platforms](/reference/supported-platforms) for the current support policy.
 
@@ -1058,9 +1047,14 @@ Display preferences live in local app settings unless a setting is intentionally
 
 ## Theme
 
-Choose Light, Dark, or System in Settings. System follows the operating system appearance at runtime.
+Choose Light, Dark, Hybrid, or System in Settings:
 
-You can also switch theme mode from the command palette.
+- **Light** — Light sidebar and light note content.
+- **Dark** — Dark sidebar and dark note content.
+- **Hybrid** — Dark sidebar with light note content.
+- **System** — Follows the operating system appearance at runtime.
+
+You can also switch to Light, Dark, or System from the command palette. Hybrid is only in Settings for now.
 
 ## Note Width
 
@@ -1138,7 +1132,7 @@ Tolaria gives you two ways to ask for AI help: open the AI panel for an ongoing 
 
 Open Settings and choose the default AI target:
 
-- **Coding agent** for tool-backed vault editing through Claude Code, Codex, GitHub Copilot, OpenCode, Pi, Antigravity CLI, Kiro, or Hermes Agent.
+- **Coding agent** for tool-backed vault editing through Claude Code, Codex, GitHub Copilot, OpenCode, Pi, Antigravity CLI, Kiro, or Hermes Agent. Claude Code in the AI panel can use your configured Skills for specialized capabilities.
 - **Local model** for Ollama or LM Studio chat over note context.
 - **API model** for OpenAI, Anthropic, Gemini, OpenRouter, or an OpenAI-compatible endpoint.
 
@@ -1758,11 +1752,7 @@ Use the [product board](https://tolaria.canny.io/) for feature ideas. Search fir
 
 ## Community
 
-Join the [Tolaria Discord server](https://discord.gg/tRBC2u428B) to connect with other users, request mobile beta access, share tips, and stay updated on development.
-
-## Discussions
-
-Use [GitHub Discussions](https://github.com/refactoringhq/tolaria/discussions) for questions, conversations, show and tell, and broader community context.
+Join the [Tolaria Discord server](https://discord.gg/tRBC2u428B) for questions, conversations, show and tell, tips, and development updates.
 
 ## Contribute Code
 
@@ -2017,6 +2007,15 @@ Compatibility endpoints also point to the alpha metadata:
 /latest.json
 /latest-canary.json
 ```
+
+## Mobile Channels
+
+The iPhone and iPad app has its own Release channel setting with **Stable** (the default) and **Alpha**. The channel decides which over-the-air (OTA) updates the app downloads; it does not change the app build you installed.
+
+- Mobile Alpha updates are published from `main` after CI passes, like desktop Alpha.
+- Mobile Stable updates are published manually.
+- The app checks for an update when it launches and again when you return to it. A downloaded update applies on the next launch, or right away with **Restart now** in Settings.
+- OTA updates only cover JavaScript changes compatible with your installed build. Native changes need a new app build from TestFlight.
 
 ## Before Switching
 
@@ -2416,7 +2415,7 @@ Tolaria is available on desktop (built with Tauri) and mobile (React Native with
 | macOS | Primary | Main development and QA target. Apple Silicon and Intel artifacts are published. |
 | Windows | Supported, early | NSIS installers and signed updater bundles are published. Menu, shell-path, and credential-helper behavior receive platform-specific fixes as they appear. |
 | Linux | Supported, early | AppImage, deb, and RPM artifacts are published. Behavior can depend on distro WebKitGTK packages, Wayland/X11 details, and input-method setup. |
-| iOS (iPhone, iPad) | Beta | Available via TestFlight. WYSIWYG editor, real git sync, iCloud/Files integration. Request access through the [Discord community](https://discord.gg/tRBC2u428B). |
+| iOS (iPhone, iPad) | Beta | Public beta via [TestFlight](https://testflight.apple.com/join/7aPD4GAB). WYSIWYG editor, real git sync, iCloud/Files integration. |
 
 ## Support Policy
 

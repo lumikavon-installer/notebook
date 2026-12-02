@@ -1,425 +1,487 @@
-import { BulkActionBar } from '../BulkActionBar'
-import { useSyncExternalStore } from 'react'
-import { getVaultConfig, subscribeVaultConfig, updateVaultConfigField } from '../../utils/vaultConfigStore'
-import { trackEvent } from '../../lib/telemetry'
-import { FilterPills } from './FilterPills'
-import { NoteListHeader } from './NoteListHeader'
-import { EntityView, ListView } from './NoteListViews'
-import type { useNoteListModel } from './useNoteListModel'
+import { useState, useSyncExternalStore } from "react";
+import { getVaultConfig, subscribeVaultConfig, updateVaultConfigField } from "../../utils/vaultConfigStore";
+import { trackEvent } from "../../lib/telemetry";
+import { BulkActionBar } from "../BulkActionBar";
+import { CollectionLayoutBody } from "./CollectionLayoutBody";
+import { LayoutHeaderControls } from "./CollectionLayoutHeader";
+import { CalendarHeaderSlot } from "./calendar/useCalendarNavigation";
+import { FilterPills } from "./FilterPills";
+import { layoutPropertyPicker } from "./kanbanCardFieldsPicker";
+import { LayoutEditorPanelClose } from "./LayoutEditorPanel";
+import { NoteListHeader } from "./NoteListHeader";
+import { EntityView, ListView } from "./NoteListViews";
+import {
+	type CollectionLayoutState,
+	useCollectionLayout,
+} from "./useCollectionLayout";
+import { useLayoutPanelOutsideClose } from "./useLayoutPanelOutsideClose";
+import type { useNoteListModel } from "./useNoteListModel";
 
 type NoteListLayoutProps = ReturnType<typeof useNoteListModel> & {
-  handleBulkOrganize?: () => void
-}
+	handleBulkOrganize?: () => void;
+};
 
-type PresentationProps = { grid: boolean; onGridChange: (grid: boolean) => void }
+type NoteListContentProps = Omit<
+	NoteListLayoutProps,
+	| "noteListPanelRef"
+	| "handleNoteListPanelBlurCapture"
+	| "handleNoteListPanelFocusCapture"
+>;
 
 const NOTE_LIST_LOADING_ROWS = [
-  { id: 'wide', title: 184, line: 254, selected: false },
-  { id: 'selected', title: 142, line: 220, selected: true },
-  { id: 'short', title: 98, line: 242, selected: false },
-  { id: 'long', title: 212, line: 198, selected: false },
-]
+	{ id: "wide", title: 184, line: 254, selected: false },
+	{ id: "selected", title: 142, line: 220, selected: true },
+	{ id: "short", title: 98, line: 242, selected: false },
+	{ id: "long", title: 212, line: 198, selected: false },
+];
 
 function NoteListLoadingBar({ width }: { width: number }) {
-  return <span aria-hidden="true" className="block h-4 rounded bg-muted" style={{ width }} />
+	return (
+		<span
+			aria-hidden="true"
+			className="block h-4 rounded bg-muted"
+			style={{ width }}
+		/>
+	);
 }
 
-function NoteListLoadingRow({ title, line, selected }: { title: number; line: number; selected: boolean }) {
-  return (
-    <div
-      className="border-b border-border"
-      style={{
-        padding: '12px 12px 10px',
-        background: selected ? 'var(--accent-green-light)' : undefined,
-      }}
-    >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <NoteListLoadingBar width={title} />
-        <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded bg-muted" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <NoteListLoadingBar width={line} />
-        <NoteListLoadingBar width={Math.round(line * 0.72)} />
-      </div>
-      <div className="mt-3 flex items-center justify-between">
-        <NoteListLoadingBar width={44} />
-        <NoteListLoadingBar width={82} />
-      </div>
-    </div>
-  )
+function NoteListLoadingRow({
+	title,
+	line,
+	selected,
+}: {
+	title: number;
+	line: number;
+	selected: boolean;
+}) {
+	return (
+		<div
+			className="border-b border-border"
+			style={{
+				padding: "12px 12px 10px",
+				background: selected ? "var(--accent-green-light)" : undefined,
+			}}
+		>
+			<div className="mb-3 flex items-start justify-between gap-3">
+				<NoteListLoadingBar width={title} />
+				<span
+					aria-hidden="true"
+					className="h-4 w-4 shrink-0 rounded bg-muted"
+				/>
+			</div>
+			<div className="flex flex-col gap-2">
+				<NoteListLoadingBar width={line} />
+				<NoteListLoadingBar width={Math.round(line * 0.72)} />
+			</div>
+			<div className="mt-3 flex items-center justify-between">
+				<NoteListLoadingBar width={44} />
+				<NoteListLoadingBar width={82} />
+			</div>
+		</div>
+	);
 }
 
 function NoteListLoadingSkeleton() {
-  return (
-    <div data-testid="note-list-loading-skeleton" className="animate-pulse">
-      {NOTE_LIST_LOADING_ROWS.map((row) => (
-        <NoteListLoadingRow key={row.id} {...row} />
-      ))}
-    </div>
-  )
+	return (
+		<div data-testid="note-list-loading-skeleton" className="animate-pulse">
+			{NOTE_LIST_LOADING_ROWS.map((row) => (
+				<NoteListLoadingRow key={row.id} {...row} />
+			))}
+		</div>
+	);
 }
 
 function MultiSelectBar({
-  multiSelect,
-  isArchivedView,
-  handleBulkOrganize,
-  handleBulkArchive,
-  handleBulkDeletePermanently,
-  handleBulkUnarchive,
+	multiSelect,
+	isArchivedView,
+	handleBulkOrganize,
+	handleBulkArchive,
+	handleBulkDeletePermanently,
+	handleBulkUnarchive,
 }: Pick<
-  NoteListLayoutProps,
-  | 'multiSelect'
-  | 'isArchivedView'
-  | 'handleBulkOrganize'
-  | 'handleBulkArchive'
-  | 'handleBulkDeletePermanently'
-  | 'handleBulkUnarchive'
+	NoteListLayoutProps,
+	| "multiSelect"
+	| "isArchivedView"
+	| "handleBulkOrganize"
+	| "handleBulkArchive"
+	| "handleBulkDeletePermanently"
+	| "handleBulkUnarchive"
 >) {
-  if (!multiSelect.isMultiSelecting) return null
+	if (!multiSelect.isMultiSelecting) return null;
 
-  return (
-    <BulkActionBar
-      count={multiSelect.selectedPaths.size}
-      isArchivedView={isArchivedView}
-      onOrganize={handleBulkOrganize}
-      onArchive={handleBulkArchive}
-      onDelete={handleBulkDeletePermanently}
-      onUnarchive={handleBulkUnarchive}
-      onClear={multiSelect.clear}
-    />
-  )
+	return (
+		<BulkActionBar
+			count={multiSelect.selectedPaths.size}
+			isArchivedView={isArchivedView}
+			onOrganize={handleBulkOrganize}
+			onArchive={handleBulkArchive}
+			onDelete={handleBulkDeletePermanently}
+			onUnarchive={handleBulkUnarchive}
+			onClear={multiSelect.clear}
+		/>
+	);
 }
 
-function NoteListContent(
-  options: Pick<
-  NoteListLayoutProps,
-  | 'entitySelection'
-  | 'searchedGroups'
-  | 'query'
-  | 'collapsedGroups'
-  | 'sortPrefs'
-  | 'toggleGroup'
-  | 'handleSortChange'
-  | 'renderItem'
-  | 'isArchivedView'
-  | 'isChangesView'
-  | 'isInboxView'
-  | 'modifiedFilesError'
-  | 'searched'
-  | 'noteListVirtuosoRef'
-  | 'locale'
-  | 'loading'
-  | 'showFilterPills'
-  > & Pick<PresentationProps, 'grid'>,
-) {
-  const {
-    entitySelection,
-    searchedGroups,
-    query,
-    collapsedGroups,
-    sortPrefs,
-    toggleGroup,
-    handleSortChange,
-    renderItem,
-    isArchivedView,
-    isChangesView,
-    isInboxView,
-    modifiedFilesError,
-    searched,
-    noteListVirtuosoRef,
-    locale,
-    loading,
-    showFilterPills,
-    grid,
-  } = options
-  return (
-    <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
-      {loading ? (
-        <NoteListLoadingSkeleton />
-      ) : entitySelection ? (
-        <EntityView
-          entity={entitySelection.entry}
-          groups={searchedGroups}
-          query={query}
-          collapsedGroups={collapsedGroups}
-          sortPrefs={sortPrefs}
-          onToggleGroup={toggleGroup}
-          onSortChange={handleSortChange}
-          renderItem={renderItem}
-          locale={locale}
-        />
-      ) : (
-        <ListView
-          grid={grid}
-          isArchivedView={isArchivedView}
-          isChangesView={isChangesView}
-          isInboxView={isInboxView}
-          changesError={modifiedFilesError}
-          searched={searched}
-          query={query}
-          renderItem={renderItem}
-          virtuosoRef={noteListVirtuosoRef}
-          locale={locale}
-          hasBottomOverlay={showFilterPills}
-        />
-      )}
-    </div>
-  )
+type NoteListEntriesProps = Pick<
+	NoteListLayoutProps,
+	| "entitySelection"
+	| "searchedGroups"
+	| "query"
+	| "collapsedGroups"
+	| "sortPrefs"
+	| "toggleGroup"
+	| "handleSortChange"
+	| "renderItem"
+	| "isArchivedView"
+	| "isChangesView"
+	| "isInboxView"
+	| "modifiedFilesError"
+	| "searched"
+	| "noteListVirtuosoRef"
+	| "locale"
+	| "loading"
+	| "showFilterPills"
+> & { grid?: boolean };
+
+function NoteListContent({ options }: { options: NoteListEntriesProps }) {
+	const {
+		entitySelection,
+		searchedGroups,
+		query,
+		collapsedGroups,
+		sortPrefs,
+		toggleGroup,
+		handleSortChange,
+		renderItem,
+		isArchivedView,
+		isChangesView,
+		isInboxView,
+		modifiedFilesError,
+		searched,
+		noteListVirtuosoRef,
+		locale,
+	} = options;
+	return (
+		<div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
+			{options.loading ? (
+				<NoteListLoadingSkeleton />
+			) : entitySelection ? (
+				<EntityView
+					entity={entitySelection.entry}
+					groups={searchedGroups}
+					query={query}
+					collapsedGroups={collapsedGroups}
+					sortPrefs={sortPrefs}
+					onToggleGroup={toggleGroup}
+					onSortChange={handleSortChange}
+					renderItem={renderItem}
+					locale={locale}
+				/>
+			) : (
+				<ListView
+					grid={options.grid}
+					isArchivedView={isArchivedView}
+					isChangesView={isChangesView}
+					isInboxView={isInboxView}
+					changesError={modifiedFilesError}
+					searched={searched}
+					query={query}
+					renderItem={renderItem}
+					virtuosoRef={noteListVirtuosoRef}
+					locale={locale}
+					hasBottomOverlay={options.showFilterPills}
+				/>
+			)}
+		</div>
+	);
 }
 
-function NoteListBody(
-  options: Pick<
-  NoteListLayoutProps,
-  | 'handleListKeyDown'
-  | 'noteListContainerRef'
-  | 'handleNoteListBlur'
-  | 'handleNoteListFocus'
-  | 'focusNoteList'
-  | 'noteListVirtuosoRef'
-  | 'entitySelection'
-  | 'searchedGroups'
-  | 'query'
-  | 'collapsedGroups'
-  | 'sortPrefs'
-  | 'toggleGroup'
-  | 'handleSortChange'
-  | 'renderItem'
-  | 'isArchivedView'
-  | 'isChangesView'
-  | 'isInboxView'
-  | 'modifiedFilesError'
-  | 'searched'
-  | 'locale'
-  | 'showFilterPills'
-  | 'noteListFilter'
-  | 'filterCounts'
-  | 'onNoteListFilterChange'
-  | 'loading'
-  > & Pick<PresentationProps, 'grid'>,
-) {
-  const {
-    handleListKeyDown,
-    noteListContainerRef,
-    handleNoteListBlur,
-    handleNoteListFocus,
-    focusNoteList,
-    noteListVirtuosoRef,
-    entitySelection,
-    searchedGroups,
-    query,
-    collapsedGroups,
-    sortPrefs,
-    toggleGroup,
-    handleSortChange,
-    renderItem,
-    isArchivedView,
-    isChangesView,
-    isInboxView,
-    modifiedFilesError,
-    searched,
-    locale,
-    showFilterPills,
-    noteListFilter,
-    filterCounts,
-    onNoteListFilterChange,
-    loading,
-    grid,
-  } = options
-  return (
-    <div
-      ref={noteListContainerRef}
-      className="relative flex flex-1 flex-col overflow-hidden outline-none"
-      style={{ minHeight: 0 }}
-      role="listbox"
-      aria-label="Notes"
-      tabIndex={0}
-      onBlur={handleNoteListBlur}
-      onKeyDown={handleListKeyDown}
-      onFocus={handleNoteListFocus}
-      onClickCapture={focusNoteList}
-      data-testid="note-list-container"
-    >
-      <NoteListContent
-        grid={grid}
-        entitySelection={entitySelection}
-        searchedGroups={searchedGroups}
-        query={query}
-        collapsedGroups={collapsedGroups}
-        sortPrefs={sortPrefs}
-        toggleGroup={toggleGroup}
-        handleSortChange={handleSortChange}
-        renderItem={renderItem}
-        isArchivedView={isArchivedView}
-        isChangesView={isChangesView}
-        isInboxView={isInboxView}
-        modifiedFilesError={modifiedFilesError}
-        searched={searched}
-        noteListVirtuosoRef={noteListVirtuosoRef}
-        locale={locale}
-        loading={loading}
-        showFilterPills={showFilterPills}
-      />
-      {showFilterPills && (
-        <FilterPills
-          active={noteListFilter}
-          counts={filterCounts}
-          onChange={onNoteListFilterChange}
-          position="bottom"
-          locale={locale}
-        />
-      )}
-    </div>
-  )
+type NoteListBodyProps = Pick<
+	NoteListLayoutProps,
+	| "handleListKeyDown"
+	| "noteListContainerRef"
+	| "handleNoteListBlur"
+	| "handleNoteListFocus"
+	| "focusNoteList"
+	| "noteListVirtuosoRef"
+	| "entitySelection"
+	| "searchedGroups"
+	| "query"
+	| "collapsedGroups"
+	| "sortPrefs"
+	| "toggleGroup"
+	| "handleSortChange"
+	| "renderItem"
+	| "isArchivedView"
+	| "isChangesView"
+	| "isInboxView"
+	| "modifiedFilesError"
+	| "searched"
+	| "locale"
+	| "showFilterPills"
+	| "noteListFilter"
+	| "filterCounts"
+	| "onNoteListFilterChange"
+	| "handleCreateNote"
+	| "loading"
+> & { grid?: boolean };
+
+export function NoteListBody(options: NoteListBodyProps) {
+	const {
+		handleListKeyDown,
+		noteListContainerRef,
+		handleNoteListBlur,
+		handleNoteListFocus,
+		focusNoteList,
+		locale,
+		showFilterPills,
+		noteListFilter,
+		filterCounts,
+		onNoteListFilterChange,
+		handleCreateNote,
+	} = options;
+	return (
+		<div
+			ref={noteListContainerRef}
+			className="relative flex flex-1 flex-col overflow-hidden outline-none"
+			style={{ minHeight: 0 }}
+			role="listbox"
+			aria-label="Notes"
+			tabIndex={0}
+			onBlur={handleNoteListBlur}
+			onKeyDown={handleListKeyDown}
+			onFocus={handleNoteListFocus}
+			onClickCapture={focusNoteList}
+			data-testid="note-list-container"
+		>
+			<NoteListContent options={options} />
+			{showFilterPills && (
+				<FilterPills
+					active={noteListFilter}
+					counts={filterCounts}
+					onChange={onNoteListFilterChange}
+					onCreate={handleCreateNote}
+					locale={locale}
+				/>
+			)}
+		</div>
+	);
 }
 
-function NoteListLayoutHeader(
-  options: Pick<
-  NoteListLayoutProps,
-  | 'title'
-  | 'typeDocument'
-  | 'isEntityView'
-  | 'isChangesView'
-  | 'listSort'
-  | 'listDirection'
-  | 'customProperties'
-  | 'gitRepositories'
-  | 'selectedGitRepositoryPath'
-  | 'onGitRepositoryChange'
-  | 'locale'
-  | 'sidebarCollapsed'
-  | 'searchVisible'
-  | 'search'
-  | 'isSearching'
-  | 'searchInputRef'
-  | 'propertyPicker'
-  | 'handleSortChange'
-  | 'handleCreateNote'
-  | 'onOpenType'
-  | 'toggleSearch'
-  | 'setSearch'
-  | 'handleSearchKeyDown'
-  > & PresentationProps,
-) {
-  const {
-    title,
-    typeDocument,
-    isEntityView,
-    isChangesView,
-    listSort,
-    listDirection,
-    customProperties,
-    gitRepositories,
-    selectedGitRepositoryPath,
-    onGitRepositoryChange,
-    locale,
-    sidebarCollapsed,
-    searchVisible,
-    search,
-    isSearching,
-    searchInputRef,
-    propertyPicker,
-    handleSortChange,
-    handleCreateNote,
-    onOpenType,
-    toggleSearch,
-    setSearch,
-    handleSearchKeyDown,
-    grid,
-    onGridChange,
-  } = options
-  return (
-    <NoteListHeader
-      grid={grid}
-      onGridChange={onGridChange}
-      title={title}
-      typeDocument={typeDocument}
-      isEntityView={isEntityView}
-      isChangesView={isChangesView}
-      listSort={listSort}
-      listDirection={listDirection}
-      customProperties={customProperties}
-      gitRepositories={gitRepositories}
-      selectedGitRepositoryPath={selectedGitRepositoryPath}
-      onGitRepositoryChange={onGitRepositoryChange}
-      locale={locale}
-      sidebarCollapsed={sidebarCollapsed}
-      searchVisible={searchVisible}
-      search={search}
-      isSearching={isSearching}
-      searchInputRef={searchInputRef}
-      propertyPicker={propertyPicker}
-      onSortChange={handleSortChange}
-      onCreateNote={handleCreateNote}
-      onOpenType={onOpenType}
-      onToggleSearch={toggleSearch}
-      onSearchChange={setSearch}
-      onSearchKeyDown={handleSearchKeyDown}
-    />
-  )
+type NoteListLayoutHeaderProps = Pick<
+	NoteListLayoutProps,
+	| "title"
+	| "typeDocument"
+	| "isEntityView"
+	| "isChangesView"
+	| "listSort"
+	| "listDirection"
+	| "customProperties"
+	| "gitRepositories"
+	| "selectedGitRepositoryPath"
+	| "onGitRepositoryChange"
+	| "locale"
+	| "sidebarCollapsed"
+	| "searchVisible"
+	| "search"
+	| "isSearching"
+	| "searchInputRef"
+	| "propertyPicker"
+	| "handleSortChange"
+	| "handleCreateNote"
+	| "onOpenType"
+	| "toggleSearch"
+	| "setSearch"
+	| "handleSearchKeyDown"
+> & {
+	layoutControls?: React.ReactNode;
+	leadingActions?: React.ReactNode;
+	hasBottomCreate: boolean;
+	grid?: boolean;
+	onGridChange?: (grid: boolean) => void;
+};
+
+function NoteListLayoutHeader(options: NoteListLayoutHeaderProps) {
+	const {
+		hasBottomCreate,
+		handleSortChange,
+		handleCreateNote,
+		toggleSearch,
+		setSearch,
+		handleSearchKeyDown,
+		...headerProps
+	} = options;
+	return (
+		<NoteListHeader
+			{...headerProps}
+			onSortChange={handleSortChange}
+			onCreateNote={hasBottomCreate ? undefined : handleCreateNote}
+			onToggleSearch={toggleSearch}
+			onSearchChange={setSearch}
+			onSearchKeyDown={handleSearchKeyDown}
+		/>
+	);
 }
 
 function NoteListFooter(
-  options: Pick<
-  NoteListLayoutProps,
-  | 'multiSelect'
-  | 'isArchivedView'
-  | 'handleBulkOrganize'
-  | 'handleBulkArchive'
-  | 'handleBulkDeletePermanently'
-  | 'handleBulkUnarchive'
-  | 'contextMenuNode'
-  | 'dialogNode'
-  >,
+	options: Pick<
+		NoteListLayoutProps,
+		| "multiSelect"
+		| "isArchivedView"
+		| "handleBulkOrganize"
+		| "handleBulkArchive"
+		| "handleBulkDeletePermanently"
+		| "handleBulkUnarchive"
+		| "contextMenuNode"
+		| "dialogNode"
+	>,
 ) {
-  const {
-    multiSelect,
-    isArchivedView,
-    handleBulkOrganize,
-    handleBulkArchive,
-    handleBulkDeletePermanently,
-    handleBulkUnarchive,
-    contextMenuNode,
-    dialogNode,
-  } = options
-  return (
-    <>
-      <MultiSelectBar
-        multiSelect={multiSelect}
-        isArchivedView={isArchivedView}
-        handleBulkOrganize={handleBulkOrganize}
-        handleBulkArchive={handleBulkArchive}
-        handleBulkDeletePermanently={handleBulkDeletePermanently}
-        handleBulkUnarchive={handleBulkUnarchive}
-      />
-      {contextMenuNode}
-      {dialogNode}
-    </>
-  )
+	const {
+		multiSelect,
+		isArchivedView,
+		handleBulkOrganize,
+		handleBulkArchive,
+		handleBulkDeletePermanently,
+		handleBulkUnarchive,
+		contextMenuNode,
+		dialogNode,
+	} = options;
+	return (
+		<>
+			<MultiSelectBar
+				multiSelect={multiSelect}
+				isArchivedView={isArchivedView}
+				handleBulkOrganize={handleBulkOrganize}
+				handleBulkArchive={handleBulkArchive}
+				handleBulkDeletePermanently={handleBulkDeletePermanently}
+				handleBulkUnarchive={handleBulkUnarchive}
+			/>
+			{contextMenuNode}
+			{dialogNode}
+		</>
+	);
 }
 
 export function NoteListLayout({
-  noteListPanelRef,
-  handleNoteListPanelBlurCapture,
-  handleNoteListPanelFocusCapture,
-  ...contentProps
+	noteListPanelRef,
+	handleNoteListPanelBlurCapture,
+	handleNoteListPanelFocusCapture,
+	...contentProps
 }: NoteListLayoutProps) {
-  const config = useSyncExternalStore(subscribeVaultConfig, getVaultConfig, getVaultConfig)
-  const grid = config.note_list_view === 'grid'
-  const onGridChange = (next: boolean) => {
-    updateVaultConfigField('note_list_view', next ? 'grid' : 'list')
-    trackEvent('note_list_presentation_changed', { mode: next ? 'grid' : 'list' })
-  }
-  return (
-    <div
-      ref={noteListPanelRef}
-      className="flex flex-col select-none overflow-hidden border-r border-border bg-card text-foreground"
-      style={{ height: '100%' }}
-      onBlurCapture={handleNoteListPanelBlurCapture}
-      onFocusCapture={handleNoteListPanelFocusCapture}
-    >
-      <NoteListLayoutHeader {...contentProps} grid={grid} onGridChange={onGridChange} />
-      <NoteListBody {...contentProps} grid={grid} />
-      <NoteListFooter {...contentProps} />
-    </div>
-  )
+	const layout = useCollectionLayout(contentProps);
+	const config = useSyncExternalStore(subscribeVaultConfig, getVaultConfig, getVaultConfig);
+	const grid = config.note_list_view === "grid";
+	const onGridChange = (nextGrid: boolean) => {
+		const mode = nextGrid ? "grid" : "list";
+		updateVaultConfigField("note_list_view", mode);
+		trackEvent("note_list_presentation_changed", { mode });
+	};
+	const { locale } = contentProps;
+	useLayoutPanelOutsideClose({ rootRef: noteListPanelRef, ...layout.panel });
+	return (
+		<div
+			ref={noteListPanelRef}
+			className="flex flex-col select-none overflow-hidden border-r border-border bg-card text-foreground"
+			style={{ height: "100%" }}
+			onBlurCapture={handleNoteListPanelBlurCapture}
+			onFocusCapture={handleNoteListPanelFocusCapture}
+			data-collection-layout={layout.layout}
+			data-kanban-panel={layout.panel.open ? "open" : "closed"}
+		>
+			<NoteListLayoutContents
+				grid={grid}
+				onGridChange={onGridChange}
+				layout={layout}
+				contentProps={contentProps}
+				locale={locale}
+			/>
+			<NoteListFooter {...contentProps} />
+			<LayoutEditorPanelClose
+				open={layout.panel.open}
+				resizable={layout.layout === "kanban" || layout.layout === "calendar"}
+				locale={locale}
+				onClose={layout.panel.close}
+			/>
+		</div>
+	);
+}
+
+interface NoteListLayoutContentsProps {
+	layout: CollectionLayoutState;
+	contentProps: NoteListContentProps;
+	locale: NoteListLayoutProps["locale"];
+	grid: boolean;
+	onGridChange: (grid: boolean) => void;
+}
+
+function CollectionContent({
+	layout,
+	contentProps,
+	locale,
+	grid,
+}: Omit<NoteListLayoutContentsProps, "onGridChange">) {
+	return (
+		<CollectionLayoutBody
+			layout={layout}
+			listContent={<NoteListBody {...contentProps} grid={grid} />}
+			entries={contentProps.visibleEntries}
+			allEntries={contentProps.allEntries}
+			locale={locale}
+			typeEntryMap={contentProps.typeEntryMap}
+			displayPropsOverride={contentProps.displayPropsOverride}
+			selectedNotePath={contentProps.selectedNotePath}
+			onOpen={contentProps.handleClickNote}
+			onMove={(entry, property, value) =>
+				contentProps.onUpdateTypeSort?.(entry.path, property, value)
+			}
+			onCreate={contentProps.handleCreateNote}
+		/>
+	);
+}
+
+function NoteListLayoutContents({
+	layout,
+	contentProps,
+	locale,
+	grid,
+	onGridChange,
+}: NoteListLayoutContentsProps) {
+	const [calendarHeaderSlot, setCalendarHeaderSlot] =
+		useState<HTMLDivElement | null>(null);
+	const calendarHeader = layout.layout === "calendar" && (
+		<div ref={setCalendarHeaderSlot} className="calendar-header-slot" />
+	);
+	const hasBottomCreate =
+		layout.layout === "list" && contentProps.showFilterPills;
+	return (
+		<CalendarHeaderSlot.Provider value={calendarHeaderSlot}>
+			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+				<NoteListLayoutHeader
+					{...contentProps}
+					hasBottomCreate={hasBottomCreate}
+					grid={grid}
+					onGridChange={layout.layout === "list" ? onGridChange : undefined}
+					propertyPicker={layoutPropertyPicker(
+						layout,
+						contentProps.propertyPicker,
+						locale,
+					)}
+					leadingActions={calendarHeader}
+					layoutControls={
+						<LayoutHeaderControls
+							layout={layout}
+							locale={locale}
+							typeEntryMap={contentProps.typeEntryMap}
+						/>
+					}
+				/>
+				<CollectionContent
+					grid={grid}
+					layout={layout}
+					contentProps={contentProps}
+					locale={locale}
+				/>
+			</div>
+		</CalendarHeaderSlot.Provider>
+	);
 }

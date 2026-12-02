@@ -1,6 +1,10 @@
-import { act, screen } from "@testing-library/react";
+import type { EditorView } from "@codemirror/view";
+import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Awareness } from "y-protocols/awareness";
+import * as Y from "yjs";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
+import { DOC_FRONTMATTER_FIELD } from "../../packages/protocol/src/index";
 import { resolvePlatformCapabilities } from "../lib/platformCapabilities";
 import type {
 	VaultBackend,
@@ -42,10 +46,10 @@ function deferred() {
 function liveDocument(synced: Promise<void>): VaultCollabDoc<RemoteBindings> {
 	return {
 		path: mockTab.entry.path,
-		doc: { id: "doc" } as unknown as RemoteBindings["doc"],
+		doc: { id: "doc", clientID: 1 } as unknown as RemoteBindings["doc"],
 		fragment: { id: "fragment" } as unknown as RemoteBindings["fragment"],
 		provider: { id: "provider" } as unknown as RemoteBindings["provider"],
-		awareness: {} as RemoteBindings["awareness"],
+		awareness: new Awareness(new Y.Doc()),
 		synced,
 		close: vi.fn(),
 	};
@@ -71,6 +75,7 @@ function remoteBackend(
 function renderWebEditor(
 	vaultBackend: VaultBackend<RemoteBindings>,
 	onContentChange = vi.fn(),
+	rawToggleRef?: { current: () => void },
 ) {
 	renderEditor({
 		tabs: [mockTab],
@@ -78,8 +83,23 @@ function renderWebEditor(
 		platformCapabilities: resolvePlatformCapabilities("remote"),
 		vaultBackend,
 		onContentChange,
+		rawToggleRef,
 	});
 	return onContentChange;
+}
+
+type CodeMirrorElement = HTMLElement & { __cmView?: EditorView };
+
+function rawEditorView(): EditorView {
+	const element = screen.getByTestId("raw-editor-codemirror");
+	return (element as CodeMirrorElement).__cmView as EditorView;
+}
+
+async function toggleRaw(rawToggleRef: { current: () => void }) {
+	await act(async () => {
+		rawToggleRef.current();
+	});
+	await flushEditorSwapWork();
 }
 
 describe("Editor collaboration binding", () => {
@@ -94,7 +114,7 @@ describe("Editor collaboration binding", () => {
 		renderWebEditor(remoteBackend(openDoc));
 		await flushEditorSwapWork();
 
-		expect(openDoc).toHaveBeenCalledWith(mockTab.entry.path);
+		expect(openDoc).toHaveBeenCalledWith(mockTab.entry.path, { readOnly: false });
 		expect(latestCollaboration()).toBeUndefined();
 		expect(screen.queryByTestId("blocknote-view")).not.toBeInTheDocument();
 		expect(mockEditor.replaceBlocks).not.toHaveBeenCalled();
@@ -116,6 +136,35 @@ describe("Editor collaboration binding", () => {
 		act(() => blockNoteViewState.onChange?.());
 		await flushEditorSwapWork();
 		expect(onContentChange).not.toHaveBeenCalled();
+	});
+
+	it("opens raw mode on the live document and saves raw edits into it (TOL-221)", async () => {
+		const doc = new Y.Doc();
+		doc.getText(DOC_FRONTMATTER_FIELD).insert(0, "---\nstatus: Live\n---\n");
+		const document = { ...liveDocument(Promise.resolve()), doc };
+		const rawToggleRef = { current: () => {} };
+		const onContentChange = renderWebEditor(
+			remoteBackend(vi.fn().mockResolvedValue(document)),
+			vi.fn(),
+			rawToggleRef,
+		);
+		await flushEditorSwapWork();
+
+		await toggleRaw(rawToggleRef);
+		const view = rawEditorView();
+		expect(view.state.doc.toString()).toMatch(/^---\nstatus: Live\n---\n/);
+		act(() => {
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "---\nstatus: Raw\n---\nRaw body\n" },
+			});
+		});
+		await toggleRaw(rawToggleRef);
+
+		await waitFor(() =>
+			expect(doc.getText(DOC_FRONTMATTER_FIELD).toString()).toBe("---\nstatus: Raw\n---\n"),
+		);
+		expect(onContentChange).not.toHaveBeenCalled();
+		expect(screen.queryByTestId("raw-editor-codemirror")).not.toBeInTheDocument();
 	});
 
 	it("falls back to the tab content when the live document cannot be opened", async () => {

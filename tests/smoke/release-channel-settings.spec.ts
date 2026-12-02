@@ -16,7 +16,9 @@ test.describe('notebook language settings', () => {
     if (await setUpLater.isVisible()) await setUpLater.click()
     await openSettings(page)
 
+    await page.getByRole('tab', { name: /Sync|同步/ }).click()
     await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
+    await page.getByRole('tab', { name: /Appearance|外观/ }).click()
     await page.getByTestId('settings-ui-language').click()
     await page.getByRole('option', { name: '中文（简体） / Chinese' }).click()
     await expect(page.getByTestId('settings-panel')).toContainText('设置')
@@ -32,6 +34,8 @@ test.describe('notebook language settings', () => {
     await page.getByTestId('settings-save').click()
     await openSettings(page)
     await expect(page.getByTestId('settings-ui-language')).toHaveAttribute('data-value', 'en')
+    await page.getByRole('tab', { name: /Sync|同步/ }).click()
     await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
+    await page.getByRole('tab', { name: /Appearance|外观/ }).click()
   })
 })

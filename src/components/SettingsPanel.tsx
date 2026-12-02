@@ -1,16 +1,13 @@
-import { Copy, Cube, Monitor, Moon, Sun, X } from '@phosphor-icons/react'
+import { AiAgentSettingsSection } from './AiAgentSettingsSection'
+import { AppearanceSettingsSection } from './SettingsAppearanceSections'
+import { Cube, X } from '@phosphor-icons/react'
 import {
-  AI_AGENT_DEFINITIONS,
   createMissingAiAgentsStatus,
-  getAiAgentAvailability,
-  getAiAgentDefinition,
   resolveDefaultAiAgent,
   type AiAgentId,
   type AiAgentsStatus,
 } from '../lib/aiAgents'
 import {
-  agentTargetId,
-  configuredModelTargets,
   normalizeAiModelProviders,
   resolveAiTarget,
   type AiModelProvider,
@@ -39,8 +36,6 @@ import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAiFeaturesEnabled } from '../lib/aiFeatures'
 import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
 import { trackAllNotesVisibilityChanged } from '../lib/productAnalytics'
-import { AiProviderSettings } from './AiProviderSettings'
-import { AiAgentIcon } from './AiAgentIcon'
 import { GitSettingsSection } from './GitSettingsSection'
 import { PrivacySettingsSection } from './PrivacySettingsSection'
 import { PreferenceSyncSection } from './PreferenceSyncSection'
@@ -66,7 +61,7 @@ import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWi
 import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { Tabs, TabsContent } from './ui/tabs'
 import type { NoteWidthMode } from '../types'
 import type { VaultOption } from './status-bar/types'
 import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
@@ -382,10 +377,10 @@ function useSettingsDraftActions(options: Pick<SettingsPanelInnerProps, 'initial
   const [draftSource, setDraftSource] = useState(initialDraft)
   const [draftBase, setDraftBase] = useState(settings)
   const [saveFailed, setSaveFailed] = useState(false)
-  const [pendingImmediate, setPendingImmediate] = useState<SettingsDraft | null>(null)
+  const [pendingImmediate, setPendingImmediate] = useState<{ draft: SettingsDraft; baseline: Settings["settings_revision"] } | null>(null)
   if (draftSource !== initialDraft) {
     setDraftSource(initialDraft)
-    if (pendingImmediate && JSON.stringify(pendingImmediate) === JSON.stringify(initialDraft)) {
+    if (pendingImmediate && pendingImmediate.baseline === draftBase.settings_revision && JSON.stringify(pendingImmediate.draft) === JSON.stringify(initialDraft)) {
       setDraftBase(settings)
     } else if (JSON.stringify(draft) === JSON.stringify(draftSource)) {
       setDraft(initialDraft)
@@ -401,24 +396,24 @@ function useSettingsDraftActions(options: Pick<SettingsPanelInnerProps, 'initial
     if (outcome instanceof Promise) void outcome.then((saved) => { if (saved === false) setSaveFailed(true) }).catch(() => setSaveFailed(true))
   }, [onSave])
   const handleGitignoredVisibilityChange = useCallback((value: boolean) => {
-    setPendingImmediate({ ...draftSource, hideGitignoredFiles: value })
+    setPendingImmediate({ draft: { ...draftSource, hideGitignoredFiles: value }, baseline: settings.settings_revision })
     updateDraft('hideGitignoredFiles', value)
     saveImmediate({ ...settings, hide_gitignored_files: value })
   }, [draftSource, saveImmediate, settings, updateDraft])
   const handleAllNotesFileVisibilityChange = useCallback((value: AllNotesFileVisibility) => {
-    setPendingImmediate({ ...draftSource, allNotesFileVisibility: value })
+    setPendingImmediate({ draft: { ...draftSource, allNotesFileVisibility: value }, baseline: settings.settings_revision })
     trackAllNotesVisibilityChanged(draft.allNotesFileVisibility, value)
     updateDraft('allNotesFileVisibility', value)
     saveImmediate(settingsWithAllNotesFileVisibility(settings, value))
   }, [draft.allNotesFileVisibility, draftSource, saveImmediate, settings, updateDraft])
   const handleThemeModeChange = useCallback((value: ThemeMode) => {
-    setPendingImmediate({ ...draftSource, themeMode: value })
+    setPendingImmediate({ draft: { ...draftSource, themeMode: value }, baseline: settings.settings_revision })
     updateDraft('themeMode', value)
     applyThemeModeSelection(value)
     saveImmediate({ ...settings, theme_mode: value })
   }, [draftSource, saveImmediate, settings, updateDraft])
   const handleUiLanguageChange = useCallback((value: UiLanguagePreference) => {
-    setPendingImmediate({ ...draftSource, uiLanguage: value })
+    setPendingImmediate({ draft: { ...draftSource, uiLanguage: value }, baseline: settings.settings_revision })
     updateDraft('uiLanguage', value)
     saveImmediate({ ...settings, ui_language: serializeUiLanguagePreference(value), release_channel: null })
     trackEvent('ui_language_changed', { language: value })
@@ -719,7 +714,7 @@ function SettingsTab({ id, activeTab, children }: { id: string; activeTab: strin
 }
 
 function SettingsSyncAndAppearanceSections(options: SettingsBodyProps & { activeTab: string }) {
-  const { t, locale, systemLocale, multiWorkspaceEnabled, setMultiWorkspaceEnabled, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, themeMode, setThemeMode, uiLanguage, setUiLanguage } = options
+  const { t, locale, systemLocale, multiWorkspaceEnabled, setMultiWorkspaceEnabled, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, themeMode, setThemeMode, uiLanguage, setUiLanguage, dateDisplayFormat, setDateDisplayFormat } = options
   return (
     <>
       <SettingsTab id={SETTINGS_SECTION_IDS.sync} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.sync} showDivider={false}>
@@ -751,7 +746,7 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps & { active
       <SettingsTab id={SETTINGS_SECTION_IDS.appearance} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.appearance}>
         <SectionHeading title={t('settings.appearance.title')} />
         <SettingsGroup>
-          <AppearanceSettingsSection t={t} themeMode={themeMode} setThemeMode={setThemeMode} />
+          <AppearanceSettingsSection t={t} themeMode={themeMode} setThemeMode={setThemeMode} dateDisplayFormat={dateDisplayFormat} setDateDisplayFormat={setDateDisplayFormat} />
           <LanguageSettingsSection
             t={t}
             locale={locale}
@@ -766,13 +761,11 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps & { active
 }
 
 function SettingsContentSections(options: SettingsBodyProps & { activeTab: string }) {
-  const { t, dateDisplayFormat, setDateDisplayFormat, defaultNoteWidth, setDefaultNoteWidth, sidebarTypePluralizationEnabled, setSidebarTypePluralizationEnabled, initialH1AutoRename, setInitialH1AutoRename, hideGitignoredFiles, setHideGitignoredFiles, allNotesFileVisibility, setAllNotesFileVisibility } = options
+  const { t, defaultNoteWidth, setDefaultNoteWidth, sidebarTypePluralizationEnabled, setSidebarTypePluralizationEnabled, initialH1AutoRename, setInitialH1AutoRename, hideGitignoredFiles, setHideGitignoredFiles, allNotesFileVisibility, setAllNotesFileVisibility } = options
   return (
     <SettingsTab id={SETTINGS_SECTION_IDS.content} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.content}>
       <VaultContentSettingsSection
         t={t}
-        dateDisplayFormat={dateDisplayFormat}
-        setDateDisplayFormat={setDateDisplayFormat}
         defaultNoteWidth={defaultNoteWidth}
         setDefaultNoteWidth={setDefaultNoteWidth}
         sidebarTypePluralizationEnabled={sidebarTypePluralizationEnabled}
@@ -805,6 +798,7 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps & { activeTab:
           aiModelProviders={aiModelProviders}
           setAiModelProviders={setAiModelProviders}
           onCopyMcpConfig={onCopyMcpConfig}
+          platformCapabilities={options.platformCapabilities}
         />
       </SettingsSection></SettingsTab>
 
@@ -903,84 +897,6 @@ function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, automaticUpda
   )
 }
 
-function AppearanceSettingsSection({
-  t,
-  themeMode,
-  setThemeMode,
-}: Pick<SettingsBodyProps, 't' | 'themeMode' | 'setThemeMode'>) {
-  return (
-    <SettingsRow label={t('settings.theme.label')} description={t('settings.appearance.description')}>
-      <ThemeModeControl value={themeMode} onChange={setThemeMode} t={t} />
-    </SettingsRow>
-  )
-}
-
-function ThemeModeControl({
-  value,
-  onChange,
-  t,
-}: {
-  value: ThemeMode
-  onChange: (value: ThemeMode) => void
-  t: Translate
-}) {
-  return (
-    <div
-      className="inline-flex w-full rounded-md border border-border bg-muted p-1"
-      role="radiogroup"
-      aria-label={t('settings.theme.label')}
-      data-testid="settings-theme-mode"
-    >
-      <ThemeModeButton label={t('settings.theme.light')} selected={value === 'light'} value="light" onSelect={onChange}><Sun size={14} /></ThemeModeButton>
-      <ThemeModeButton label={t('settings.theme.dark')} selected={value === 'dark'} value="dark" onSelect={onChange}><Moon size={14} /></ThemeModeButton>
-      <ThemeModeButton label={t('settings.theme.hybrid')} selected={value === 'hybrid'} value="hybrid" onSelect={onChange}><Moon size={14} /></ThemeModeButton>
-      <ThemeModeButton
-        label={t('settings.theme.system')}
-        selected={value === 'system'}
-        value="system"
-        onSelect={onChange}
-      >
-        <Monitor size={14} />
-      </ThemeModeButton>
-    </div>
-  )
-}
-
-function ThemeModeButton({
-  children,
-  label,
-  selected,
-  value,
-  onSelect,
-}: {
-  children: ReactNode
-  label: string
-  selected: boolean
-  value: ThemeMode
-  onSelect: (value: ThemeMode) => void
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      role="radio"
-      aria-checked={selected}
-      aria-label={label}
-      data-testid={`settings-theme-${value}`}
-      className={
-        selected
-          ? 'h-7 flex-1 border border-border bg-background text-foreground shadow-xs hover:bg-background'
-          : 'h-7 flex-1 text-muted-foreground hover:text-foreground'
-      }
-      onClick={() => onSelect(value)}
-    >
-      {children}
-      {label}
-    </Button>
-  )
-}
-
 function buildLanguageOptions(t: Translate, locale: AppLocale, systemLocale: AppLocale) {
   return [
     {
@@ -1015,232 +931,6 @@ function LanguageSettingsSection({
       />
     </SettingsRow>
   )
-}
-
-function buildDefaultAiTargetOptions(
-  aiAgentsStatus: AiAgentsStatus,
-  providers: AiModelProvider[],
-  t: Translate,
-): Array<{ value: string; label: string }> {
-  const agentOptions = AI_AGENT_DEFINITIONS.map((definition) => {
-    const status = getAiAgentAvailability(aiAgentsStatus, definition.id)
-    const suffix =
-      status.status === 'installed'
-      ? ` (${t('settings.aiAgents.installed')}${status.version ? ` ${status.version}` : ''})`
-      : ` (${t('settings.aiAgents.missing')})`
-    return {
-      value: agentTargetId(definition.id),
-      label: `${t('settings.aiAgents.agentGroup')}: ${definition.label}${suffix}`,
-    }
-  })
-  const modelOptions = configuredModelTargets(providers).map((target) => ({
-    value: target.id,
-    label: `${target.provider.kind === 'ollama' || target.provider.kind === 'lm_studio' ? t('settings.aiAgents.localGroup') : t('settings.aiAgents.apiGroup')}: ${target.label}`,
-  }))
-  return [...agentOptions, ...modelOptions]
-}
-
-function AiAgentSettingsSection(
-  functionOptions: Pick<
-  SettingsBodyProps,
-  | 't'
-  | 'aiFeaturesEnabled'
-  | 'setAiFeaturesEnabled'
-  | 'aiAgentsStatus'
-  | 'defaultAiAgent'
-  | 'setDefaultAiAgent'
-  | 'defaultAiTarget'
-  | 'setDefaultAiTarget'
-  | 'aiModelProviders'
-  | 'setAiModelProviders'
-  | 'onCopyMcpConfig'
-  | 'platformCapabilities'
-  >,
-) {
-  const {
-    t,
-    aiFeaturesEnabled,
-    setAiFeaturesEnabled,
-    aiAgentsStatus,
-    defaultAiAgent,
-    setDefaultAiAgent,
-    defaultAiTarget,
-    setDefaultAiTarget,
-    aiModelProviders,
-    setAiModelProviders,
-    onCopyMcpConfig,
-  } = functionOptions
-  const selectedTarget = resolveAiTarget({
-    default_ai_agent: defaultAiAgent,
-    default_ai_target: defaultAiTarget,
-    ai_model_providers: aiModelProviders,
-  } as Settings)
-
-  return (
-    <>
-      <SectionHeading title={t('settings.aiAgents.title')} />
-
-      <SettingsGroup>
-        <SettingsSwitchRow
-          label={t('settings.aiFeatures.enable')}
-          description={t('settings.aiFeatures.enableDescription')}
-          checked={aiFeaturesEnabled}
-          onChange={setAiFeaturesEnabled}
-          testId="settings-ai-features-enabled"
-        />
-      </SettingsGroup>
-
-      {aiFeaturesEnabled ? (
-        <>
-          <SettingsGroup>
-            <SettingsRow
-              label={t('settings.aiAgents.defaultTarget')}
-              description={renderDefaultAiTargetSummary(selectedTarget, aiAgentsStatus, t)}
-              controlWidth="wide"
-            >
-              <SelectControl
-                ariaLabel={t('settings.aiAgents.defaultTarget')}
-                value={defaultAiTarget}
-                onValueChange={(value) => {
-                  setDefaultAiTarget(value)
-                  if (value.startsWith('agent:')) {
-                    const agent = value.replace('agent:', '') as AiAgentId
-                    setDefaultAiAgent(agent)
-                  }
-                }}
-                options={buildDefaultAiTargetOptions(aiAgentsStatus, aiModelProviders, t)}
-                testId="settings-default-ai-agent"
-              />
-            </SettingsRow>
-          </SettingsGroup>
-
-          <AiTargetManagementTabs
-            t={t}
-            aiAgentsStatus={aiAgentsStatus}
-            aiModelProviders={aiModelProviders}
-            setAiModelProviders={setAiModelProviders}
-            onCopyMcpConfig={onCopyMcpConfig}
-            platformCapabilities={functionOptions.platformCapabilities}
-          />
-        </>
-      ) : null}
-    </>
-  )
-}
-
-function AiTargetManagementTabs({
-  t,
-  aiAgentsStatus,
-  aiModelProviders,
-  setAiModelProviders,
-  onCopyMcpConfig,
-  platformCapabilities,
-}: {
-  t: Translate
-  aiAgentsStatus: AiAgentsStatus
-  aiModelProviders: AiModelProvider[]
-  setAiModelProviders: (value: AiModelProvider[]) => void
-  onCopyMcpConfig?: () => void
-  platformCapabilities?: PlatformCapabilities
-}) {
-  return (
-    <Tabs defaultValue="agents" className="gap-3">
-      <TabsList className="grid h-9 w-full grid-cols-3">
-        <TabsTrigger value="agents">{t('settings.aiAgents.agentGroup')}</TabsTrigger>
-        <TabsTrigger value="local">{t('settings.aiAgents.localGroup')}</TabsTrigger>
-        <TabsTrigger value="api">{t('settings.aiAgents.apiGroup')}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="agents" className="space-y-3">
-        <AiAgentsInstalledSection t={t} aiAgentsStatus={aiAgentsStatus} />
-        {onCopyMcpConfig && platformCapabilities?.mcp !== false ? <CopyMcpConfigButton t={t} onCopyMcpConfig={onCopyMcpConfig} /> : null}
-      </TabsContent>
-      <TabsContent value="local">
-        <AiProviderSettings t={t} mode="local" providers={aiModelProviders} onChange={setAiModelProviders} />
-      </TabsContent>
-      <TabsContent value="api">
-        <AiProviderSettings t={t} mode="api" providers={aiModelProviders} onChange={setAiModelProviders} />
-      </TabsContent>
-    </Tabs>
-  )
-}
-
-function CopyMcpConfigButton({ t, onCopyMcpConfig }: { t: Translate; onCopyMcpConfig: () => void }) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={onCopyMcpConfig}
-      className="w-fit gap-2"
-      aria-label={t('ai.panel.copyMcpConfig')}
-      data-testid="settings-copy-mcp-config"
-    >
-      <Copy size={15} />
-      {t('ai.panel.copyMcpConfig')}
-    </Button>
-  )
-}
-
-function AiAgentsInstalledSection({ t, aiAgentsStatus }: { t: Translate; aiAgentsStatus: AiAgentsStatus }) {
-  return (
-    <div className="rounded-md border border-border bg-card p-3">
-      <div className="text-sm font-medium text-foreground">{t('settings.aiAgents.installedTitle')}</div>
-      <div className="mt-1 text-xs leading-5 text-muted-foreground">{t('settings.aiAgents.installedDescription')}</div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {AI_AGENT_DEFINITIONS.map((definition) => {
-          const status = getAiAgentAvailability(aiAgentsStatus, definition.id)
-          const installed = status.status === 'installed'
-          return (
-            <div key={definition.id} className="rounded-md border border-border bg-background px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <AiAgentIcon agent={definition.id} size={16} />
-                  <div className="truncate text-sm font-medium text-foreground">{definition.label}</div>
-                </div>
-                <div className={installed ? 'text-xs text-emerald-700' : 'text-xs text-muted-foreground'}>
-                  {installed ? t('settings.aiAgents.installed') : t('settings.aiAgents.missing')}
-                </div>
-              </div>
-              <div className="mt-1 truncate text-xs text-muted-foreground">
-                {status.version || t('settings.aiAgents.noVersion')}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function renderDefaultAiAgentSummary(defaultAiAgent: AiAgentId, aiAgentsStatus: AiAgentsStatus, t: Translate): string {
-  const definition = getAiAgentDefinition(defaultAiAgent)
-  const status = getAiAgentAvailability(aiAgentsStatus, defaultAiAgent)
-  if (status.status === 'installed') {
-    return t('settings.aiAgents.ready', {
-      agent: definition.label,
-      version: status.version ? ` ${status.version}` : '',
-    })
-  }
-  return t('settings.aiAgents.notInstalled', { agent: definition.label })
-}
-
-function renderDefaultAiTargetSummary(
-  target: ReturnType<typeof resolveAiTarget>,
-  aiAgentsStatus: AiAgentsStatus,
-  t: Translate,
-): string {
-  if (target.kind === 'api_model') {
-    const storage =
-      target.provider.api_key_storage === 'local_file'
-      ? t('settings.aiAgents.apiLocalKey')
-      : target.provider.api_key_env_var
-          ? t('settings.aiAgents.apiEnv', {
-              env: target.provider.api_key_env_var,
-            })
-      : t('settings.aiAgents.apiNoKey')
-    return t('settings.aiAgents.apiReady', { target: target.label, storage })
-  }
-  return renderDefaultAiAgentSummary(target.agent, aiAgentsStatus, t)
 }
 
 function OrganizationWorkflowSection({

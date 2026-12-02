@@ -8,9 +8,9 @@ mod git;
 pub mod git_clone;
 mod git_connect;
 mod memory;
+mod pdf_export;
 #[cfg(desktop)]
 mod preference_sync;
-mod pdf_export;
 mod runtime;
 mod sheet;
 mod system;
@@ -27,9 +27,9 @@ pub use folders::*;
 pub use git::*;
 pub use git_connect::*;
 pub use memory::*;
+pub use pdf_export::*;
 #[cfg(desktop)]
 pub use preference_sync::*;
-pub use pdf_export::*;
 pub use runtime::*;
 pub use sheet::*;
 pub use system::*;

@@ -1,5 +1,6 @@
 import "./App.testUtils";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App";
 import {
@@ -11,19 +12,63 @@ import {
 	render,
 	SLOW_APP_READY_TIMEOUT_MS,
 } from "./App.testUtils";
+import type { UpdateCheckResult, UpdateStatus } from "./hooks/useUpdater";
 import { useUpdater } from "./hooks/useUpdater";
 import type { Settings } from "./types";
 import { streamAiAgent } from "./utils/streamAiAgent";
 
+function mockUpdaterWithStatus(
+	checkForUpdates: () => Promise<UpdateCheckResult>,
+) {
+	vi.mocked(useUpdater).mockImplementation(() => {
+		const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
+		return {
+			status,
+			actions: {
+				checkForUpdates: async () => {
+					setStatus({ state: "checking" });
+					const result = await checkForUpdates();
+					if (result.kind === "available") {
+						setStatus({
+							state: "available",
+							version: result.version,
+							displayVersion: result.displayVersion,
+							notes: undefined,
+						});
+					} else if (result.kind === "error") {
+						setStatus({ state: "error", kind: "check" });
+					} else {
+						setStatus({ state: "idle" });
+					}
+					return result;
+				},
+				startDownload: vi.fn(),
+				openReleaseNotes: vi.fn(),
+				dismiss: vi.fn(),
+			},
+		};
+	});
+}
+
 describe("App.integrations", () => {
+	it("opens the Add Remote dialog from a desktop menu command", async () => {
+		mockCommandResults.git_remote_status = { hasRemote: false };
+		render(<App />);
+		await screen.findByTestId("sidebar-sync");
+
+		act(() => {
+			window.__laputaTest?.dispatchBrowserMenuCommand?.("vault-add-remote");
+		});
+
+		expect(await screen.findByTestId("add-remote-modal")).toBeVisible();
+	});
+
 	it("shows visible feedback when a manual update check finds an update", async () => {
-		vi.mocked(useUpdater).mockReturnValue(
-			createMockUpdaterResult(async () => ({
-				kind: "available",
-				version: "2026.4.25",
-				displayVersion: "2026.4.25",
-			})),
-		);
+		mockUpdaterWithStatus(async () => ({
+			kind: "available",
+			version: "2026.4.25",
+			displayVersion: "2026.4.25",
+		}));
 
 		render(<App />);
 
@@ -31,12 +76,16 @@ describe("App.integrations", () => {
 			expect(screen.getByText("All Notes")).toBeInTheDocument();
 		});
 
-		fireEvent.click(screen.getByTestId("status-build-number"));
+		act(() => {
+			window.__laputaTest?.dispatchBrowserMenuCommand?.("app-check-for-updates");
+		});
 
 		await waitFor(() => {
-			expect(
-				screen.getByText("notebook 2026.4.25 is available"),
-			).toBeInTheDocument();
+			const bottomStack = screen.getByTestId("app-bottom-banner-stack");
+			expect(bottomStack).toContainElement(screen.getByTestId("update-banner"));
+			expect(screen.getByTestId("update-banner")).toHaveTextContent(
+				"notebook 2026.4.25 is available",
+			);
 		});
 	});
 
@@ -75,9 +124,7 @@ describe("App.integrations", () => {
 					resolveUpdate = resolve;
 				}),
 		);
-		vi.mocked(useUpdater).mockReturnValue(
-			createMockUpdaterResult(checkForUpdates),
-		);
+		mockUpdaterWithStatus(checkForUpdates);
 
 		render(<App />);
 
@@ -95,7 +142,9 @@ describe("App.integrations", () => {
 		});
 
 		await waitFor(() => {
-			expect(screen.getByText("Checking for updates...")).toBeInTheDocument();
+			const bottomStack = screen.getByTestId("app-bottom-banner-stack");
+			expect(bottomStack).toContainElement(screen.getByTestId("update-banner"));
+			expect(bottomStack).toHaveTextContent("Checking for updates...");
 		});
 		expect(checkForUpdates).toHaveBeenCalledOnce();
 

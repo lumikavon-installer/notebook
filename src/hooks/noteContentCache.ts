@@ -5,7 +5,8 @@ import { workspacePathForEntry } from '../utils/workspaces'
 import { markNoteOpenTrace } from '../utils/noteOpenPerformance'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { getNoteWindowParams, isNoteWindow } from '../utils/windowMode'
-import { createVaultBackend } from '../lib/vaultBackend'
+import { createVaultBackend, hasRemoteVault } from '../lib/vaultBackend'
+import { noteFetched, noteOpened } from '../lib/offline/noteRevisions'
 
 type NotePath = VaultEntry['path']
 
@@ -183,24 +184,13 @@ function getNoteContentCommandPayload(path: string, vaultPath?: string): { path:
   return noteWindowParams ? { path, vaultPath: noteWindowParams.vaultPath } : { path }
 }
 
-function hasRemoteBackendConfigured(): boolean {
-  return typeof window !== 'undefined' 
-    && 'TOLARIA_REMOTE_URL' in window 
-    && 'TOLARIA_REMOTE_TOKEN' in window
-}
-
 function runGetNoteContentCommand(path: string, vaultPath?: string): Promise<string> {
-  if (isTauri()) {
-    const commandPayload = getNoteContentCommandPayload(path, vaultPath)
-    return invoke<string>('get_note_content', commandPayload)
-  }
-  if (hasRemoteBackendConfigured()) {
-    const resolvedVaultPath = vaultPath ?? ''
-    const backend = createVaultBackend(resolvedVaultPath)
-    return backend.files.read(path).then(file => file.content)
-  }
-  const commandPayload = getNoteContentCommandPayload(path, vaultPath)
-  return mockInvoke<string>('get_note_content', commandPayload)
+  const { vaultPath: scopedVaultPath } = getNoteContentCommandPayload(path, vaultPath)
+  return createVaultBackend(scopedVaultPath).files.read(path).then((file) => {
+    // On a remote, the revision this content was read at: its saves name it once opened (TOL-422).
+    if (hasRemoteVault()) noteFetched({ path, revision: file.revision, content: file.content })
+    return file.content
+  })
 }
 
 function delay(ms: number): Promise<void> {
@@ -481,6 +471,16 @@ async function loadCachedContentIfFresh(entry: VaultEntry, cachedEntry: NoteCont
 }
 
 export async function loadContentForOpen(options: {
+  entry: VaultEntry
+  forceReload: boolean
+  cachedEntry: NoteContentCacheEntry | null
+}): Promise<string> {
+  const content = await loadOpenedContent(options)
+  if (hasRemoteVault()) noteOpened({ path: options.entry.path, content })
+  return content
+}
+
+async function loadOpenedContent(options: {
   entry: VaultEntry
   forceReload: boolean
   cachedEntry: NoteContentCacheEntry | null

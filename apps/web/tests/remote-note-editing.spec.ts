@@ -18,6 +18,9 @@ const NOTE_PATH = "journal/2026-10-10.md";
 const NOTE_TITLE = "10 October 2026";
 const LAST_LINE = "Sketched the sync protocol.";
 
+// Not about offline: in WebKit a reload just as the offline worker takes over can stall
+// every later load of the page (TOL-230, TOL-422), so the worker stays out of this spec.
+test.use({ serviceWorkers: "block" });
 test.describe.configure({ retries: 0 });
 
 async function configureRemoteVault(page: Page): Promise<void> {
@@ -89,10 +92,11 @@ test("an edit in the web editor is saved to the server and survives a reload", a
 	await configureRemoteVault(page);
 	await openNote(page);
 
-	// Git runs on the server: the shell shows no mock change count or sync state.
+	// Git runs on the server: the shell shows its sync pill, not the mock git controls.
 	const statusBar = page.getByTestId("status-bar");
 	await expect(statusBar).toBeVisible();
-	await expect(statusBar).not.toContainText("Synced");
+	await expect(statusBar.getByTestId("status-sync-pill")).toBeVisible();
+	await expect(statusBar).not.toContainText("Not synced");
 	await expect(statusBar).not.toContainText("Changes");
 
 	await typeAtEndOfLastLine(page, marker);

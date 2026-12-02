@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from 'react'
+import { lazy, StrictMode, Suspense, type ReactNode } from 'react'
 import * as Sentry from '@sentry/react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/wght.css'
@@ -32,8 +32,21 @@ import { isMac, shouldUseCustomWindowChrome } from './utils/platform'
 import { reloadFrontendOnceIfStartupFailed } from './utils/frontendReady'
 import { markStartupPhase } from './lib/startupPerformance'
 import { installNativeContextMenuSuppression } from './utils/nativeContextMenu'
+import {
+  clearOfflineDataOnAccountExit,
+  hasOfflineRead,
+  scheduleOfflineServiceWorkerRegistration,
+} from './lib/offline/offlineMode'
+import { prefetchCache } from '../packages/collab-client/src/entriesCachePrefetch'
+import { entriesCacheKey } from '../packages/collab-client/src/entriesCache'
+import { applySharedVaultBase, remoteVaultConfig } from './lib/vaultBackend/remoteConfig'
+import { installTouchInput } from './lib/touchInput'
 
 markStartupPhase('renderer_module_loaded')
+// Web only (TOL-206): the cached note list is read while the rest of the shell loads; a
+// shared vault (TOL-237) is served under its own prefix and has a list of its own.
+applySharedVaultBase()
+if (hasOfflineRead()) prefetchCache(entriesCacheKey(remoteVaultConfig()?.baseUrl ?? ''))
 
 const MACOS_FULLSCREEN_CHROME_CLASS = 'mac-chrome-fullscreen'
 
@@ -62,12 +75,16 @@ async function installMacosFullscreenChromeTracking(): Promise<void> {
   }
 }
 
-const RootApp = lazy(async () => {
+const IS_WEB_BUILD = import.meta.env.VITE_TOLARIA_WEB_BUILD === 'true'
+
+async function loadAppModule() {
   markStartupPhase('app_module_requested')
   const appModule = await import('./App.tsx')
   markStartupPhase('app_module_loaded')
   return appModule
-})
+}
+
+const RootApp = lazy(loadAppModule)
 
 function dataTransferHasFiles(dataTransfer: DataTransfer | null): boolean {
   if (!dataTransfer) return false
@@ -89,9 +106,8 @@ document.addEventListener('drop', preventFileDropNavigation, true)
 // Disable native WebKit context menu in Tauri (WKWebView intercepts right-click
 // at native level before React's synthetic events can call preventDefault).
 // Capture phase fires first → prevents native menu; React bubble phase still fires
-// → our custom context menus (e.g. sidebar right-click) work correctly. The
-// whiteboard handles its event first, with a bubbling fallback for native menus.
-if ('__TAURI__' in window || '__TAURI_INTERNALS__' in window) {
+// → our custom context menus (e.g. sidebar right-click) work correctly.
+if (isTauriRuntime()) {
   installNativeContextMenuSuppression(document)
 }
 
@@ -186,8 +202,8 @@ function fatalRenderOverlay(): HTMLElement {
     'margin:0',
     'padding:16px',
     'border-radius:8px',
-    'background:#1f1f1f',
-    'color:#fff',
+    'background:var(--gray-950)',
+    'color:var(--white)',
     'font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace',
     'white-space:pre-wrap',
   ].join(';')
@@ -253,18 +269,56 @@ function getRequiredRootElement(): HTMLElement {
   return root
 }
 
-createRoot(getRequiredRootElement(), {
+const root = createRoot(getRequiredRootElement(), {
   onCaughtError: captureRecoverableReactRootError,
   onUncaughtError: captureReactRootError,
   onRecoverableError: captureRecoverableReactRootError,
-}).render(
-  <StrictMode>
-    <TooltipProvider>
-      <LinuxTitlebar />
-      <Suspense fallback={<StartupShellFallback />}>
-        <RootApp />
-        <FrontendReadyMarker />
-      </Suspense>
-    </TooltipProvider>
-  </StrictMode>,
-)
+})
+
+function renderRoot(content: ReactNode): void {
+  root.render(
+    <StrictMode>
+      <TooltipProvider>
+        <LinuxTitlebar />
+        <Suspense fallback={<StartupShellFallback />}>
+          {content}
+        </Suspense>
+      </TooltipProvider>
+    </StrictMode>,
+  )
+}
+
+function renderLazyRoot(): void {
+  renderRoot(<><RootApp /><FrontendReadyMarker /></>)
+}
+
+/**
+ * Web (TOL-206): the app mounts as soon as its module arrives. Behind a lazy boundary React
+ * holds the reveal until 300 ms after the fallback appeared, which delayed the cached list.
+ * A failed import goes through the lazy boundary, so it is reported like on desktop.
+ */
+function renderWebRoot(): void {
+  renderRoot(<StartupShellFallback />)
+  loadAppModule().then(
+    ({ default: App }) => { renderRoot(<><App /><FrontendReadyMarker /></>) },
+    renderLazyRoot,
+  )
+}
+
+// Web only (TOL-24): touch targets and long-press menus, set before the first paint.
+if (IS_WEB_BUILD) installTouchInput()
+if (IS_WEB_BUILD) renderWebRoot()
+else renderLazyRoot()
+
+// Web only (TOL-198, TOL-422): offline read and the offline outbox. Inert on desktop, where
+// neither the capability nor the web build flag is set; registration waits until the app has
+// painted, and the outbox loads with the app's modules, after the first paint.
+if (hasOfflineRead()) {
+  clearOfflineDataOnAccountExit(window)
+  void import('./lib/offline/offlineNoteWrites').then(({ startWebOfflineEditSync }) => startWebOfflineEditSync(window))
+}
+scheduleOfflineServiceWorkerRegistration({
+  isWebBuild: IS_WEB_BUILD,
+  isTauri: isTauriRuntime(),
+  window,
+})

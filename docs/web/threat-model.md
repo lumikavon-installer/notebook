@@ -131,13 +131,13 @@ The `vaultPath()` function validates all client-supplied paths with strict rules
 **Risk assessment:** **MEDIUM**
 - Good authentication and size limits
 - Document validation protects integrity
+- **Since TOL-208 (ADR 0292):** at most 128 open websockets per account and 32 per document, refused at the upgrade with `429`; upgrades are charged to the account's request bucket; a socket that answers no ping for 60 s is closed with `4408`; the message limit is configurable (`TOLARIA_COLLAB_MAX_MESSAGE_BYTES`)
 - **Missing:** Per-client rate limiting on message frequency
-- **Missing:** Per-vault concurrent connection limits
 
 **Recommendations:**
 1. Add per-client message rate limiting (e.g., 100 messages/second)
-2. Add per-vault connection limits (e.g., 50 concurrent connections)
-3. Add connection duration limits or idle timeouts
+2. ~~Add per-vault connection limits~~ Done in TOL-208
+3. ~~Add connection duration limits or idle timeouts~~ Idle timeout done in TOL-208
 
 ### 4. Security Headers and CSP
 
@@ -178,18 +178,18 @@ The desktop Tauri app has extensive CSP configured in `src-tauri/tauri.conf.json
 - ✅ Git operations are serialized per vault (mutex via `queue`)
 - ✅ Y.Doc updates validated before acceptance
 
+- ✅ Per-account token bucket on every `/v1` request and websocket upgrade, refused upgrades included (TOL-231): 50 requests/s, bursts of 500, `429 rate_limited` with `Retry-After`; callers without the token share their own bucket (TOL-208, ADR 0292)
+- ✅ At most 128 open websockets per account and 32 per document; idle sockets closed with `4408` (TOL-208)
+
 **Missing protections:**
-- ❌ No per-IP or per-token rate limiting
-- ❌ No per-vault concurrent connection limits
-- ❌ No per-vault request rate limits
+- ❌ No per-IP rate limiting in the container (left to the Cloudflare edge)
 - ❌ No protection against slowloris-style attacks
 - ❌ No limits on git repository size growth
 - ❌ No limits on number of open documents per vault
 - ❌ No request timeout enforcement at HTTP level
 
-**Risk assessment:** **MEDIUM-HIGH**
-- A single authenticated client can exhaust resources
-- Can open many WebSocket connections to one or many vaults
+**Risk assessment:** **MEDIUM** (MEDIUM-HIGH before TOL-208)
+- A single authenticated client can still use its whole request budget on expensive routes
 - Can send maximum-sized bodies repeatedly
 - Can trigger expensive git operations (sync, search) repeatedly
 - **Note:** Cloudflare Worker (out of scope) likely provides some protection
@@ -222,8 +222,10 @@ async get(key: string): Promise<Uint8Array | null> {
 
 **Current protections:**
 - ✅ Endpoint URL validated at config load time (must be HTTP or HTTPS)
+- ✅ Endpoint host checked at startup (TOL-207, `apps/server/src/storeEndpoint.ts`): an IP literal, or every address the name resolves to, must be public per `isPublicAddress` (`apps/server/src/publicAddress.ts`, shared with the remote image import). Loopback, RFC 1918, CGNAT, link-local/metadata, ULA and IPv4-mapped addresses are refused, and the server does not start. `TOLARIA_R2_ALLOW_PRIVATE_ENDPOINT=1` lifts this for a local MinIO and is itself refused unless `NODE_ENV=development`
+- ✅ Every store connection is checked too (TOL-207): `R2BlobStore` sends its requests with the shared `guardedLookup`, which resolves the host, refuses it when any address fails the policy and pins the socket to the checked address, so a later DNS answer cannot rebind the endpoint to an internal host
 - ✅ Endpoint is operator configuration, not user input
-- ✅ Keys are validated with `SAFE_KEY` regex before use
+- ✅ Keys are validated with the `SAFE_KEY` alphabet before use, for `R2BlobStore` as well as `LocalDiskStore` since TOL-207, so a key cannot leave the bucket path
 - ✅ Credentials never logged or exposed
 
 **Identified issue:**
@@ -234,11 +236,11 @@ The approved SSRF finding from Codacy (commit `fd8300eb`, decision by Karn 2026-
 - Approval SHA: `b21837f65bb5b4d00f3743634b460d91e60fe5d208ad7552c95ce667e272ad35`
 - Approval expires: 2026-10-30
 
-**Risk assessment:** **LOW-MEDIUM**
+**Risk assessment:** **LOW** (was LOW-MEDIUM before the TOL-207 startup check)
 - Endpoint is operator-controlled configuration
 - No user input directly influences the URL
 - Keys are validated before incorporation into URL
-- **However:** No explicit allowlist or IP range restrictions
+- No explicit domain allowlist; private, loopback and metadata addresses are refused at startup (TOL-207)
 - **Risk:** Misconfigured endpoint could point to internal services
 - **Risk:** Container compromise could modify environment variables
 
@@ -293,8 +295,20 @@ This would make the Codacy finding disappear because the endpoint would be const
 
 **Recommendations:**
 1. **Option A (Least impact):** Keep current approved-report entry; document in threat model that R2 endpoint is operator-trusted configuration
-2. **Option B (Defense in depth, small change):** Add private IP range validation at config load (prevents accidental internal endpoint configuration)
+2. **Option B (Defense in depth, small change):** Add private IP range validation at config load (prevents accidental internal endpoint configuration) — **done in TOL-207**
 3. **Option C (Eliminates finding, operational overhead):** Implement full allowlist validation as shown above
+
+**Remote image import (TOL-204):**
+
+`POST /v1/attachments/imports` (`apps/server/src/remoteImage.ts`) fetches a client-supplied URL, so it is guarded in code rather than by configuration:
+
+- ✅ Scheme allowlist (`http`, `https`); credentials in the URL are refused
+- ✅ IP literals are checked before connecting; host names are resolved by a lookup that refuses the host when any resolved address is not public, and the socket connects to the checked address (no DNS rebinding window)
+- ✅ Private, loopback, shared, link-local/metadata, documentation, multicast and reserved IPv4; IPv6 outside global unicast (loopback, ULA incl. `fd00:ec2::254`, link-local, IPv4-mapped) and the Teredo, 6to4 and documentation ranges are refused
+- ✅ Each redirect re-checked (max 5); 15 MB and 15 s caps; only raster image content types; the bearer token is required
+- ✅ Negative tests: `apps/server/test/remoteImage.test.ts`, `apps/server/test/attachments.test.ts`, `apps/web/tests/remote-attachments.spec.ts`
+
+Residual risk: **LOW**. The server can still be made to send GET requests to arbitrary public hosts on behalf of an authenticated user.
 
 ### 7. Git Security
 
@@ -354,18 +368,19 @@ These security concerns span the boundary between the open-source server (this r
 |------|-----------|--------|
 | Path Traversal | LOW | ✅ Comprehensive validation |
 | Token/Ticket Security | LOW | ✅ Strong cryptographic design |
-| WebSocket Auth | MEDIUM | ⚠️ Missing connection/rate limits |
+| WebSocket Auth | LOW-MEDIUM | ✅ Connection limits and idle timeout (TOL-208); ⚠️ no message-rate limit |
 | Security Headers | LOW | ✅ Adequate for JSON API |
-| Rate Limiting | MEDIUM-HIGH | ⚠️ Missing per-client/vault limits |
+| Rate Limiting | MEDIUM | ✅ Per-account request limit (TOL-208); ⚠️ no per-IP or concurrency limit in the container |
 | SSRF (R2BlobStore) | LOW-MEDIUM | ⚠️ Operator config, approved exception |
+| SSRF (remote image import) | LOW | ✅ Public-address guard, pinned connection, caps |
 | Git Security | LOW | ✅ Proper hardening |
 | Input Validation | LOW | ✅ Consistent validation |
 
 ## Recommendations Summary
 
 **High priority:**
-1. Add per-token request rate limiting for file API
-2. Add per-vault concurrent WebSocket connection limits
+1. ~~Add per-token request rate limiting for file API~~ Done in TOL-208
+2. ~~Add per-vault concurrent WebSocket connection limits~~ Done in TOL-208
 3. Add per-client WebSocket message rate limiting
 
 **Medium priority:**
@@ -382,3 +397,4 @@ These security concerns span the boundary between the open-source server (this r
 ## Revision History
 
 - 2026-10-23: Initial threat model created (TOL-200 Part A review)
+- 2026-10-24: Remote image import guard added to the SSRF section (TOL-204)

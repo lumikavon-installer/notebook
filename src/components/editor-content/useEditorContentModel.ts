@@ -7,6 +7,7 @@ import { useEditorTheme } from '../../hooks/useTheme'
 import { updateVaultConfigField } from '../../utils/vaultConfigStore'
 import type { BlockNoteRenderRecoveryReason } from '../blockNoteRenderRecovery'
 import { deriveEditorContentState } from './editorContentState'
+import { useSharedReadOnly } from '../../hooks/useVaultAccess'
 import type { RawEditorFindRequest } from '../RawEditorFindBar'
 import type { ImageImportError } from '../../hooks/useImageDrop'
 
@@ -109,6 +110,7 @@ export function useEditorContentModel(props: EditorContentProps) {
   }, [toggleRaw])
 
   const breadcrumbBarRef = useRef<HTMLDivElement | null>(null)
+  const sharedReadOnly = useSharedReadOnly(path ?? null)
 
   return {
     ...props,
@@ -125,5 +127,7 @@ export function useEditorContentModel(props: EditorContentProps) {
     path,
     breadcrumbBarRef,
     wordCount,
+    // Offline the note stays editable: its edits wait in the offline outbox (TOL-422).
+    readOnly: sharedReadOnly,
   }
 }

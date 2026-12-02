@@ -39,18 +39,52 @@ export interface VaultWriteOptions {
 
 export type VaultWriteResult =
   | { status: 'written'; revision: VaultRevision }
-  /** `current` is the stored file that won, or `null` when it could not be read. */
-  | { status: 'conflict'; current: VaultFile | null }
+  /**
+   * `current` is the stored file that won, or `null` when it could not be read.
+   * `copyPath` is where the store kept this write's content instead, when it keeps
+   * conflicting writes as conflict copies (the Tolaria remote does).
+   */
+  | { status: 'conflict'; current: VaultFile | null; copyPath?: string }
 
-export type VaultRenameRequest =
+/** A rename in place: a new title (the file name follows it) or a new file name. */
+export type VaultNoteRenameRequest =
   | { path: string; newTitle: string; oldTitle?: string }
   | { path: string; newFilenameStem: string }
+
+/** A move into another folder, keeping the file name; `''` is the vault root. */
+export interface VaultNoteMoveRequest {
+  path: string
+  folderPath: string
+}
+
+export type VaultRenameRequest = VaultNoteRenameRequest | VaultNoteMoveRequest
 
 export interface VaultRenameResult {
   newPath: string
   /** Other notes whose wikilinks were rewritten to follow the rename. */
   updatedFiles: number
   failedUpdates: number
+}
+
+export interface VaultFolderRenameRequest {
+  /** Vault-relative path of the folder. */
+  folderPath: string
+  /** Its new name, in the same parent folder. */
+  newName: string
+}
+
+export interface VaultFolderRenameResult {
+  oldPath: string
+  newPath: string
+  /** Notes whose wikilinks were rewritten to follow the moved notes. */
+  updatedFiles: number
+}
+
+export interface VaultFolderCreateRequest {
+  /** Vault-relative path of the parent folder; `null` for the vault root. */
+  parentPath: string | null
+  /** The new folder's name, one path segment. */
+  name: string
 }
 
 export interface VaultSearchOptions {
@@ -82,6 +116,10 @@ export interface VaultFileOps {
   read(path: string): Promise<VaultFile>
   write(path: string, content: string, options?: VaultWriteOptions): Promise<VaultWriteResult>
   rename(request: VaultRenameRequest): Promise<VaultRenameResult>
+  renameFolder(request: VaultFolderRenameRequest): Promise<VaultFolderRenameResult>
+  createFolder(request: VaultFolderCreateRequest): Promise<void>
+  /** Deletes a folder with everything in it; resolves with its vault-relative path. */
+  deleteFolder(folderPath: string): Promise<string>
   /** Resolves with the paths that were actually deleted. */
   delete(paths: string[]): Promise<string[]>
   search(query: string, options?: VaultSearchOptions): Promise<VaultSearchResponse>

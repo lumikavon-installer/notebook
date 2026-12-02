@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiModelDefinition, AiModelProvider } from '../lib/aiTargets'
+import { createMockAiStreamHook } from '../mock-tauri/mock-ai-stream'
 
 const {
   invokeMock,
@@ -55,6 +56,41 @@ describe('streamAiModel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isTauriState.value = false
+    delete window.__mockHandlers
+    delete window.__mockAiStream
+  })
+
+  it('uses the fallback response when the browser mock stream has no script', async () => {
+    vi.useFakeTimers()
+    window.__mockHandlers = {}
+    window.__mockAiStream = createMockAiStreamHook()
+    const callbacks = createCallbacks()
+
+    const promise = streamAiModel({ provider, model, message: 'hello', callbacks })
+    await vi.advanceTimersByTimeAsync(300)
+    await promise
+
+    expect(callbacks.onText).toHaveBeenCalledWith('[mock-Provider Model] You asked: "hello"')
+    expect(callbacks.onDone).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('uses the scripted chunks for browser model streams in mock mode', async () => {
+    window.__mockHandlers = {}
+    window.__mockAiStream = createMockAiStreamHook()
+    window.__mockAiStream.setScript([
+      { kind: 'text', text: 'A scripted answer.' },
+      { kind: 'done' },
+    ])
+    const callbacks = createCallbacks()
+
+    await streamAiModel({ provider, model, message: 'hello', callbacks })
+
+    expect(callbacks.onText).not.toHaveBeenCalled()
+    window.__mockAiStream.next()
+    expect(callbacks.onText).toHaveBeenCalledWith('A scripted answer.')
+    window.__mockAiStream.next()
+    expect(callbacks.onDone).toHaveBeenCalledTimes(1)
   })
 
   it('uses a request-scoped event channel for native model streams', async () => {
@@ -110,5 +146,20 @@ describe('streamAiModel', () => {
         vault_paths: ['/vault', '/team-vault'],
       }),
     })
+  })
+
+  it('sends account-model turns to the hosted front instead of the mock or the native command (TOL-423)', async () => {
+    const fetchMock = vi.fn(async () => new Response('data: {"kind":"TextDelta","text":"From the front"}\n\ndata: {"kind":"Done"}\n\n'))
+    vi.stubGlobal('fetch', fetchMock)
+    isTauriState.value = true
+    const callbacks = createCallbacks()
+
+    await streamAiModel({ provider: { ...provider, api_key_storage: 'account' }, model, message: 'hello', systemPrompt: 'ctx', callbacks })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/ai/chat', expect.objectContaining({ method: 'POST' }))
+    expect(invokeMock).not.toHaveBeenCalled()
+    expect(callbacks.onText).toHaveBeenCalledWith('From the front')
+    expect(callbacks.onDone).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 })

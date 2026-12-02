@@ -20,7 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { translate, type AppLocale } from '../../lib/i18n'
 import { trackEvent } from '../../lib/telemetry'
 import { reorderVaultPath, vaultPathList } from '../../utils/vaultOrdering'
-import { workspaceAliasFromOption, workspaceIdentityFromVault } from '../../utils/workspaces'
+import { workspaceAliasFromOption, workspaceIdentityFromVault, workspaceLabelFromVault } from '../../utils/workspaces'
 import { WorkspaceInitialsBadge } from '../WorkspaceInitialsBadge'
 import type { VaultOption } from './types'
 
@@ -59,7 +59,7 @@ function VaultMenuIcon(props: { isActive: boolean; unavailable: boolean }) {
 }
 
 function workspaceMountLabel(locale: AppLocale, vault: VaultOption): string {
-  return translate(locale, 'status.vault.includeWorkspace', { label: vault.label })
+  return translate(locale, 'status.vault.includeWorkspace', { label: workspaceLabelFromVault(vault) })
 }
 
 function WorkspaceMountCheckbox(props: {
@@ -103,6 +103,7 @@ function VaultMenuItemButton(props: Pick<
 >) {
   const { vault, isActive, locale, multiWorkspaceEnabled, onSelect } = props
   const unavailable = vault.available === false
+  const label = workspaceLabelFromVault(vault)
   return (
     <Button
       type="button"
@@ -118,7 +119,7 @@ function VaultMenuItemButton(props: Pick<
     >
       <span className="flex min-w-0 items-center gap-2">
         {!multiWorkspaceEnabled && <VaultMenuIcon isActive={isActive} unavailable={unavailable} />}
-        <span className="truncate">{vault.label}</span>
+        <span className="truncate">{label}</span>
       </span>
     </Button>
   )
@@ -152,7 +153,7 @@ function VaultMenuRemoveButton(props: Pick<
   const { locale, onRequestRemove, vault } = props
   if (!onRequestRemove) return null
 
-  const removeLabel = translate(locale, 'status.vault.remove', { label: vault.label })
+  const removeLabel = translate(locale, 'status.vault.remove', { label: workspaceLabelFromVault(vault) })
   return (
     <Button
       type="button"

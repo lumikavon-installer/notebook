@@ -8,9 +8,9 @@ import { LocalDiskStore } from '../../../apps/server/src/store.ts'
 import type { Vault } from '../../../apps/server/src/vault.ts'
 import { codec } from '../../../apps/server/test/collabHelpers.ts'
 import { createFixture, type Fixture, SEED_NOTES } from '../../../apps/server/test/helpers.ts'
+import type { VaultBackend, VaultCollabDoc } from '../../../src/lib/vaultBackend/types'
 import type { SocketLike } from '../src/collabProvider.ts'
 import { createRemoteVaultBackend, type RemoteBindings, RemoteError } from '../src/remoteVaultBackend.ts'
-import type { VaultBackend, VaultCollabDoc } from '../../../src/lib/vaultBackend/types'
 
 const TOKEN = 'test-token-0123456789'
 
@@ -57,7 +57,7 @@ describe('the remote vault backend', () => {
   it('describes itself as a remote with collaboration and store-side revision checks', () => {
     expect(backend).toMatchObject({
       kind: 'remote',
-      capabilities: { collaboration: true, atomicRevisions: true, attachments: false },
+      capabilities: { collaboration: true, atomicRevisions: true, attachments: true },
     })
   })
 
@@ -92,16 +92,13 @@ describe('the remote vault backend', () => {
     await expect(open('attachments/pixel.bin')).rejects.toBeInstanceOf(RemoteError)
   })
 
-  it('refuses by name what needs the note index the server does not have yet', async () => {
+  it('refuses by name what the server does not offer yet', async () => {
     const { files } = backend
-    const refused = [
-      files.rename({ path: 'welcome.md', newFilenameStem: 'hello' }),
-      files.saveAttachment({ filename: 'a.png', bytes: new Uint8Array() }),
-    ]
+    const refused = [files.reloadEntry('welcome.md')]
 
     const outcomes = await Promise.allSettled(refused)
 
-    expect(outcomes.map((outcome) => outcome.status)).toEqual(Array(2).fill('rejected'))
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected'])
     expect(String((outcomes[0] as PromiseRejectedResult).reason)).toMatch(/not available on the Tolaria remote yet/)
   })
 
@@ -138,6 +135,42 @@ describe('the remote vault backend', () => {
       ]),
     )
     expect(entries.length).toBe(3)
+  })
+
+  it('lists saved view definitions stored in the remote vault', async () => {
+    await fixture.desktop.commit('views/phone-projects.yml', [
+      'name: Phone Projects',
+      'icon: rocket',
+      'color: blue',
+      'sort: "modified:desc"',
+      'filters:',
+      '  all:',
+      '    - field: type',
+      '      op: equals',
+      '      value: Project',
+      '',
+    ].join('\n'))
+    await vault.syncNow()
+
+    const views = await backend.chrome.listViews()
+
+    expect(views).toEqual([expect.objectContaining({
+      filename: 'phone-projects.yml',
+      definition: expect.objectContaining({
+        name: 'Phone Projects',
+        icon: 'rocket',
+        color: 'blue',
+        sort: 'modified:desc',
+        filters: { all: [{ field: 'type', op: 'equals', value: 'Project' }] },
+      }),
+    })])
+  })
+
+  it('leaves dot files out of the entries, as the desktop does, so a new folder adds no note', async () => {
+    await backend.files.createFolder({ parentPath: null, name: 'ideas' })
+
+    expect((await backend.files.list()).map((entry) => entry.path)).not.toContain('ideas/.keep')
+    expect((await backend.files.reload()).map((entry) => entry.path)).not.toContain('ideas/.keep')
   })
 
   it('searches notes by content', async () => {
@@ -265,30 +298,16 @@ describe('the remote vault backend', () => {
     expect(result.elapsedMs).toBeGreaterThanOrEqual(0)
   })
 
-  it('reads file with path containing special characters', async () => {
-    await fixture.desktop.commit('folder/name with spaces.md', '# Spaced\n')
+  it.each([
+    ['spaces', 'folder/name with spaces.md', '# Spaced\n'],
+    ['unicode', 'folder/日本語.md', '# Japanese\n'],
+  ])('reads a file whose path has %s', async (_kind, path, content) => {
+    await fixture.desktop.commit(path, content)
     await vault.syncNow()
 
-    const file = await backend.files.read('folder/name with spaces.md')
+    const file = await backend.files.read(path)
 
-    expect(file).toMatchObject({
-      path: 'folder/name with spaces.md',
-      content: '# Spaced\n',
-      revision: expect.stringMatching(/^[0-9a-f]{40}$/),
-    })
-  })
-
-  it('reads file with unicode path', async () => {
-    await fixture.desktop.commit('folder/日本語.md', '# Japanese\n')
-    await vault.syncNow()
-
-    const file = await backend.files.read('folder/日本語.md')
-
-    expect(file).toMatchObject({
-      path: 'folder/日本語.md',
-      content: '# Japanese\n',
-      revision: expect.stringMatching(/^[0-9a-f]{40}$/),
-    })
+    expect(file).toMatchObject({ path, content, revision: expect.stringMatching(/^[0-9a-f]{40}$/) })
   })
 
   it('throws RemoteError with correct status on read failure', async () => {
@@ -305,30 +324,17 @@ describe('the remote vault backend', () => {
     expect(error?.message).toContain('404')
   })
 
-  it('throws RemoteError when server returns error for list', async () => {
+  it.each([
+    ['list', (files: VaultBackend['files']) => files.list()],
+    ['search', (files: VaultBackend['files']) => files.search('query')],
+  ])('throws RemoteError when the server refuses %s', async (_operation, run) => {
     const badBackend = createRemoteVaultBackend({
       baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       token: 'invalid-token',
       createSocket: (url) => new NodeWebSocket(url) as unknown as SocketLike,
     })
 
-    await expect(badBackend.files.list()).rejects.toMatchObject({
-      name: 'RemoteError',
-      status: 401,
-    })
-  })
-
-  it('throws RemoteError when server returns error for search', async () => {
-    const badBackend = createRemoteVaultBackend({
-      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-      token: 'invalid-token',
-      createSocket: (url) => new NodeWebSocket(url) as unknown as SocketLike,
-    })
-
-    await expect(badBackend.files.search('query')).rejects.toMatchObject({
-      name: 'RemoteError',
-      status: 401,
-    })
+    await expect(run(badBackend.files)).rejects.toMatchObject({ name: 'RemoteError', status: 401 })
   })
 
   it('maps protocol entries with all optional fields present', async () => {
@@ -397,12 +403,8 @@ describe('the remote vault backend', () => {
     })
   })
 
-  it('chrome operations throw unsupported errors for listFolders', async () => {
-    await expect(backend.chrome.listFolders()).rejects.toThrow('listing folders')
-  })
-
-  it('chrome operations throw unsupported errors for listViews', async () => {
-    await expect(backend.chrome.listViews()).rejects.toThrow('listing views')
+  it('lists an empty collection when the remote vault has no saved views', async () => {
+    await expect(backend.chrome.listViews()).resolves.toEqual([])
   })
 
   it('has chrome operations on the backend interface', () => {

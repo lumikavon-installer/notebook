@@ -1,9 +1,9 @@
 [
   {
-    "title": "Index",
-    "path": "pages/index.md",
-    "url": "/",
-    "section": "home",
+    "title": "Docs",
+    "path": "pages/docs.md",
+    "url": "/docs",
+    "section": "docs",
     "headings": []
   },
   {
@@ -416,7 +416,6 @@
       "Sponsors",
       "Feature Requests",
       "Community",
-      "Discussions",
       "Contribute Code",
       "Report A Bug"
     ]
@@ -472,6 +471,7 @@
     "headings": [
       "Stable",
       "Alpha",
+      "Mobile Channels",
       "Before Switching"
     ]
   },

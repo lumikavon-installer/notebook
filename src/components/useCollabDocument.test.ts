@@ -2,6 +2,8 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
 import type { VaultBackend, VaultCollabDoc } from "../lib/vaultBackend/types";
+import { getActiveCollabDocument } from "../lib/activeCollabDocument";
+import * as vaultAccess from "../lib/sharing/vaultAccess";
 import { useCollabDocument } from "./useCollabDocument";
 
 describe("useCollabDocument", () => {
@@ -35,14 +37,23 @@ describe("useCollabDocument", () => {
 		};
 	});
 
-	it("returns null when not enabled", () => {
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: mockVaultBackend,
-				path: "test.md",
-				enabled: false,
-			}),
-		);
+	function renderCollab(
+		overrides: Partial<Parameters<typeof useCollabDocument>[0]> = {},
+	) {
+		const options = {
+			vaultBackend: mockVaultBackend,
+			path: "test.md",
+			enabled: true,
+			...overrides,
+		};
+		return renderHook(() => useCollabDocument(options));
+	}
+
+	it.each([
+		["not enabled", { enabled: false }],
+		["no path provided", { path: null }],
+	])("returns null when %s", (_reason, overrides) => {
+		const { result } = renderCollab(overrides);
 
 		expect(result.current.doc).toBeNull();
 		expect(result.current.synced).toBe(false);
@@ -52,40 +63,15 @@ describe("useCollabDocument", () => {
 	it("returns null when no collab support", () => {
 		const noCollabBackend = { ...mockVaultBackend, collab: null };
 
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: noCollabBackend,
-				path: "test.md",
-				enabled: true,
-			}),
-		);
+		const { result } = renderCollab({ vaultBackend: noCollabBackend });
 
 		expect(result.current.doc).toBeNull();
 		expect(result.current.synced).toBe(false);
 	});
 
-	it("returns null when no path provided", () => {
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: mockVaultBackend,
-				path: null,
-				enabled: true,
-			}),
-		);
-
-		expect(result.current.doc).toBeNull();
-		expect(result.current.synced).toBe(false);
-		expect(mockVaultBackend.collab?.openDoc).not.toHaveBeenCalled();
-	});
 
 	it("opens document and waits for sync", async () => {
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: mockVaultBackend,
-				path: "test.md",
-				enabled: true,
-			}),
-		);
+		const { result } = renderCollab();
 
 		await waitFor(() => {
 			expect(result.current.doc).toBe(mockDoc);
@@ -93,7 +79,7 @@ describe("useCollabDocument", () => {
 			expect(result.current.error).toBeNull();
 		});
 
-		expect(mockVaultBackend.collab?.openDoc).toHaveBeenCalledWith("test.md");
+		expect(mockVaultBackend.collab?.openDoc).toHaveBeenCalledWith("test.md", { readOnly: false });
 	});
 
 	it("closes document on unmount", async () => {
@@ -196,34 +182,13 @@ describe("useCollabDocument", () => {
 		await waitFor(() => expect(mockDoc.close).toHaveBeenCalled());
 	});
 
-	it("reports a non-Error failure as an Error", async () => {
-		const openDoc = vi.fn().mockRejectedValue("offline");
-		const backend = { ...mockVaultBackend, collab: { openDoc } };
-
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: backend,
-				path: "test.md",
-				enabled: true,
-			}),
-		);
-
-		await waitFor(() => expect(result.current.error?.message).toBe("offline"));
-	});
-
 	it("handles sync errors gracefully", async () => {
 		const syncError = new Error("Sync failed");
 		const failingDoc = { ...mockDoc, synced: Promise.reject(syncError) };
 		const openDoc = vi.fn().mockResolvedValue(failingDoc);
 		const backend = { ...mockVaultBackend, collab: { openDoc } };
 
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: backend,
-				path: "test.md",
-				enabled: true,
-			}),
-		);
+		const { result } = renderCollab({ vaultBackend: backend });
 
 		await waitFor(() => {
 			expect(result.current.error).toEqual(syncError);
@@ -231,22 +196,111 @@ describe("useCollabDocument", () => {
 		});
 	});
 
-	it("handles openDoc errors gracefully", async () => {
-		const openError = new Error("Failed to open");
-		const openDoc = vi.fn().mockRejectedValue(openError);
+	it.each([
+		["an Error", new Error("Failed to open"), "Failed to open"],
+		["a non-Error, as an Error", "offline", "offline"],
+	])("reports an openDoc failure that is %s", async (_kind, failure, message) => {
+		const openDoc = vi.fn().mockRejectedValue(failure);
 		const backend = { ...mockVaultBackend, collab: { openDoc } };
 
-		const { result } = renderHook(() =>
-			useCollabDocument({
-				vaultBackend: backend,
-				path: "test.md",
-				enabled: true,
-			}),
-		);
+		const { result } = renderCollab({ vaultBackend: backend });
 
 		await waitFor(() => {
-			expect(result.current.error).toEqual(openError);
+			expect(result.current.error).toBeInstanceOf(Error);
+			expect(result.current.error?.message).toBe(message);
 			expect(result.current.doc).toBeNull();
 		});
+	});
+
+	it("keeps the open document when its note is renamed from this page", async () => {
+		const { result, rerender } = renderHook(
+			({ path }) =>
+				useCollabDocument({ vaultBackend: mockVaultBackend, path, enabled: true }),
+			{ initialProps: { path: "test.md" } },
+		);
+		await waitFor(() => expect(result.current.synced).toBe(true));
+
+		// The backend moves an open document with its file when this page renames it.
+		mockDoc.path = "big-idea.md";
+		rerender({ path: "big-idea.md" });
+
+		expect(result.current).toMatchObject({ doc: mockDoc, synced: true });
+		await waitFor(() => expect(result.current.doc).toBe(mockDoc));
+		expect(mockVaultBackend.collab?.openDoc).toHaveBeenCalledTimes(1);
+		expect(mockDoc.close).not.toHaveBeenCalled();
+	});
+
+	it("closes the document for a different note, and on unmount", async () => {
+		const { result, rerender, unmount } = renderHook(
+			({ path }) =>
+				useCollabDocument({ vaultBackend: mockVaultBackend, path, enabled: true }),
+			{ initialProps: { path: "test.md" } },
+		);
+		await waitFor(() => expect(result.current.synced).toBe(true));
+
+		rerender({ path: "other.md" });
+		expect(result.current.doc).toBeNull();
+		expect(mockDoc.close).toHaveBeenCalledTimes(1);
+		expect(mockVaultBackend.collab?.openDoc).toHaveBeenLastCalledWith("other.md", {
+			readOnly: false,
+		});
+
+		unmount();
+		await waitFor(() => expect(mockDoc.close).toHaveBeenCalledTimes(2));
+	});
+
+	it("publishes the document it holds for the status bar's sync pill", async () => {
+		const { result, unmount } = renderCollab();
+		expect(getActiveCollabDocument()).toBe("opening");
+
+		await waitFor(() => expect(result.current.doc).toBe(mockDoc));
+		expect(getActiveCollabDocument()).toBe(mockDoc);
+
+		unmount();
+		expect(getActiveCollabDocument()).toBeNull();
+	});
+
+	it("publishes nothing without a note to open", () => {
+		renderCollab({ path: null });
+		expect(getActiveCollabDocument()).toBeNull();
+	});
+
+	it("joins a note shared to view with a read ticket, and reopens it when the role changes (TOL-237)", async () => {
+		const { result, rerender } = renderHook(
+			({ readOnly }) =>
+				useCollabDocument({ vaultBackend: mockVaultBackend, path: "test.md", enabled: true, readOnly }),
+			{ initialProps: { readOnly: true } },
+		);
+		await waitFor(() => expect(result.current.synced).toBe(true));
+		expect(mockVaultBackend.collab?.openDoc).toHaveBeenCalledWith("test.md", { readOnly: true });
+
+		rerender({ readOnly: false });
+		expect(result.current.doc).toBeNull();
+		expect(mockDoc.close).toHaveBeenCalledTimes(1);
+		expect(mockVaultBackend.collab?.openDoc).toHaveBeenLastCalledWith("test.md", { readOnly: false });
+		await waitFor(() => expect(result.current.synced).toBe(true));
+	});
+
+	it("rechecks the access when the server closes the document on its own (TOL-237)", async () => {
+		const reportSpy = vi.spyOn(vaultAccess, "reportAccessDenied").mockImplementation(() => {});
+		let statusListener: ((status: string) => void) | null = null;
+		mockDoc.provider = {
+			onStatus: (listener: (status: string) => void) => {
+				statusListener = listener;
+				return () => {};
+			},
+		} as unknown as RemoteBindings["provider"];
+		const { result, unmount } = renderCollab();
+		await waitFor(() => expect(result.current.synced).toBe(true));
+
+		statusListener?.("synced");
+		expect(reportSpy).not.toHaveBeenCalled();
+		statusListener?.("closed");
+		expect(reportSpy).toHaveBeenCalledTimes(1);
+
+		unmount();
+		statusListener?.("closed");
+		expect(reportSpy).toHaveBeenCalledTimes(1);
+		reportSpy.mockRestore();
 	});
 });

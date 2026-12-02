@@ -20,24 +20,76 @@ Use Linear for existing queued issues when it is available. Direct user requests
 - No platform labels and no "blocked" label of any kind (Luca, 2026-10-23): the project decides the lane (Desktop → Codex on agent-openai, including Mac-specific work it can't test on Linux; Web → Claude Code on agent-claude; Mobile → the Mac mini). A stuck card goes back to Open with a comment and is retried on a later run with backoff; never label it as blocked.
 - Reference the issue ID in commit messages, e.g. `fix: keep image width after restart (TOL-123)`.
 
+### Linear comments (Luca, 2026-10-26)
+
+Luca reads the comments, never the code. Each card gets at most three kinds of comment, in plain language:
+
+1. **Status**: one comment per card, edited in place (never a new one). One line, e.g. `**Status:** Codex (desktop) is working on it`, `**Status:** Waiting for main to go green`, `**Status:** Didn't finish: <plain reason>. Retrying after 18:30 (Rome)`. Times are Rome local time.
+2. **Ready for QA**: posted once, when the work is on main and all of CI is green. It contains:
+   - `**Ready for QA: <short title>**`
+   - `**What changed:**` 1–2 sentences, for the user.
+   - `**Try it:**` 2–4 steps.
+   - `**Proof:**` uploaded inline (see Proof before push).
+   - `**Tested:**` one plain line.
+   - `**Not tested:**` what wasn't tested, if anything (e.g. the macOS app from a Linux box).
+3. **Needs you**: only when Luca has a decision to make. Give the question, the options and your recommendation in a few lines, and add `needs-luca`.
+
+A failed QA, red CI or rework is a reply in the Ready for QA thread: `Didn't pass: <what went wrong>. Next: <what happens>`.
+
+Never post start, claim or resume notices, heartbeats or no-progress checkpoints, retry or backoff counts, run IDs, commit hashes, file paths, log dirs, CodeScene, Codacy or coverage scores, raw logs, or UTC times. The full release record (checklist below) is an attached `release-record.md` file, not comment text.
+
+Uploading: call the Linear `fileUpload` mutation, `PUT` the file to `uploadUrl` with the returned headers, then embed `assetUrl` (`![after](assetUrl)` for images, a link otherwise). On the Linux agent boxes the runner does this from the agent's `ready-for-qa.md`, `proof/` and `release-record.md`.
+
+### Proof before push
+
+No proof, no push. Collect proof before pushing; it goes inline in Ready for QA:
+
+- UI change: before/after screenshots, or a short clip for interactions.
+- Editor or serialization change: before/after `.md` round-trip files plus the regression test.
+- Bug fix: the regression test's output failing before the fix and passing after.
+- CI or infra change: a link to the green CircleCI run.
+
+Risky areas also need a review of the diff by a fresh-context agent (a new session with no shared history) before push, and you fix what it finds. Risky areas are note save/serialization, sync/Git, the updater, and release/CI workflows. Luca never reviews code.
+
+### Product and UI card skills
+
+For product/UI cards, follow the shared skills in `.agents/skills/`: research comparables before building when the design is undecided, attach visual evidence before handoff, and review the work against the card. Claude Code discovers the same skill files through `.claude/skills/` links.
+
+### Done gate (full CI)
+
+Move a card to In Review only when every job in the CircleCI `validation` workflow on main for your commit is green, with none pending (web-gates and publish-mobile-alpha included). The same goes for "no change needed": check the current main. If main is red for another reason, keep the card In Progress with Status "Waiting for main to go green". If your commit broke main, fix it in one push or revert within ~30 min.
+
+**Broken code never stays on main (Luca, 2026-11-02).** If code you pushed to main for a card turns out to be wrong (broken build, failing tests, or a check that ran and showed the code wrong) and you can't fix it in one push, revert your commits from main (`git revert`, push, CI green) BEFORE moving the card back to Open or To Rework. Record the reverted SHAs in the Status line. Stable promotions ship everything on main, so broken code left there reaches users (TOL-296).
+
+**Can't recreate it? Ship to In Review anyway (Luca, 2026-11-03).** If you can't reliably recreate a state or flow to verify it (the simulator can't stage it, a device or QA tool is broken, the bug won't reproduce in your test setup), don't revert and don't move the card back to Open. Push once CI and every test you can run are green, move the card to In Review, and list exactly what you couldn't verify on the Status line and under **Not tested** so Luca checks it on his device. A bug Luca reported is never "no change needed" just because it didn't reproduce: ship your best fix with a regression test and list the unreproduced case.
+
+### Incidents
+
+Every incident or revert adds a regression test. If it's a pattern, also add one line to this file.
+
+- Desktop color tokens feed the mobile app (ADR 0213): after editing `src/index.css` or `src/styles/*.css`, regenerate `apps/mobile/src/ui/theme/desktopThemes.generated.json` (`node apps/mobile/scripts/generate-desktop-themes.ts`) and run `pnpm mobile:test`, or mobile-ota-quality turns main red (TOL-406).
+- Web Playwright in WebKit (also the iPhone/iPad projects): the offline service worker can stall every later load of a page (a cancelled worker-served body, TOL-230; a navigation just as the new worker takes over, sharing.spec.ts). A spec that is not about offline read and hits such a stall blocks the worker (`serviceWorkers: "block"`, as sync-pill, sharing and remote-note-editing do) instead of retrying.
+
 ### Start working on a task
 
 Start implementation after inspecting the relevant code and tests. External analyzer baselines are optional and must not block code changes.
 
 - Read task description and all comments fully
-- For To Rework: the ❌ QA failed comment tells you exactly what to fix
+- For To Rework: Luca's latest comment, or the "Didn't pass" reply, tells you exactly what to fix
 - Check `docs/adr/` for relevant architecture decisions before structural choices
 - Check `docs/ARCHITECTURE.md` and `docs/ABSTRACTIONS.md` for relevant structural information
 - For UI tasks: study app visual language and components first. Prioritize reusing existing components, assets, and variables over recreating them.
-- If working on a Linear issue, add a comment: `🚀 Starting work on this task. [Brief description of approach]`
+- If working on a Linear issue, set its Status line (create or edit it in place); never post a start comment
 
 ### Commits & pushes
 
 - Local work may happen on `main`, in detached HEAD worktrees, or in other temporary local states. The production path is still direct-to-main: final verified work is pushed to `origin/main`, with no PR branch flow.
 - Mobile foundation is integrated into main. New mobile work follows the same direct-to-main path; the historical foundation-branch fast lane is not the current delivery workflow.
+- Exception (Luca, 2026-10-31): all native-interface / Liquid Glass work (TOL-275 to TOL-288 and later cards for the native look) is built and pushed only on the long-lived `mobile-native-ui` branch (`mobile-native-ui` -> `origin/mobile-native-ui`, scoped mobile pre-push checks). Keep it current by merging `origin/main` into it regularly (no force-push). Non-native mobile cards keep going direct to main. The branch merges into main only when Luca approves the whole native look, together with the new TestFlight build; until then CircleCI does not publish it as an OTA.
 - Commit every 20–30 min: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`
 - Pre-commit is a lightweight lint gate only. Pre-push runs the full check suite (build + tests + coverage + core Playwright smoke + CodeScene), preferably on three Chunk sidecar lanes for automatic test/coverage work: frontend lint/build/coverage, Rust coverage, and Playwright smoke. The goal is lower wall-clock time than local hooks while keeping each heavy gate isolated; keep local Playwright mainly for authoring, focused reproduction, or sidecar outages.
 - CircleCI is the authoritative outer-loop CI/CD system. `.circleci/config.yml` owns validation, native cross-platform release builds, GitHub Release publication, and Pages publication.
+- Any workflow or job that publishes GitHub Pages (today `deploy-docs.yml`, `release.yml` and CircleCI `publish-docs`) must build the site with `bash scripts/build-pages-site.sh <dir> [alpha-tag]`, the shared assembly that puts the tolaria.md landing at `/`, the docs, the release pages and the updater manifests (`latest.json`, `latest-canary.json`, `alpha/`, `stable/`) together and then verifies them. Never call `assemble-pages-site.sh` directly or hand-roll a Pages artifact; doing that once dropped the landing and made tolaria.md return 404. `scripts/verify-pages-site.test.sh` enforces this.
 - **A task is NOT done until `git push origin main` succeeds.** If the hook blocks: read the error, fix it (clippy, tests, CodeScene, build), commit the fix, push again. If a verified push is impossible, stop and obtain explicit repository-owner direction; do not use `--no-verify` without that recorded approval.
 
 ### Mobile coding and release
@@ -45,6 +97,7 @@ Start implementation after inspecting the relevant code and tests. External anal
 The general coding, quality, localization, analytics, credentials and completion rules apply unchanged. Read the mobile sections of `docs/ARCHITECTURE.md` and `docs/ABSTRACTIONS.md`; ADRs 0247, 0263 and 0272 define OTA delivery and channel selection.
 
 - Reuse `apps/mobile/src/components/ui` native primitives and `apps/mobile/src/ui` wrappers, not desktop DOM controls. Keep phone/tablet behavior on the shared controller/repository boundary. Run `pnpm mobile:lint`, `pnpm mobile:typecheck`, `pnpm mobile:test` and focused mobile regressions as well as the normal main push gates; scoped mobile checks do not replace them.
+- Before moving any mobile UI issue to In Review, run the TOL-339 frame-level transition harness for every affected animated list/editor/sidebar/FAB/row flow and attach its build-labeled measurements. Mark inapplicable flows explicitly; if controlled loading cannot be staged, list that case as Not tested rather than inferring it from a normal launch.
 - Verify affected native behavior separately on iPhone, iPad and Android. Browser checks are not native acceptance. Record task-specific owner delegation of manual QA honestly; it does not waive automated gates. A locked Mac leaves affected checks pending while independent work continues.
 - QA is confined to owned disposable vaults/simulators; existing user apps, containers and vault data stay untouched.
 - CircleCI publishes mobile-related main pushes to **Alpha** after its required gates; desktop-only changes are excluded from mobile publication. Confirm the actual publication receipt, source SHA, runtime and update ID before claiming delivery. Native/configuration/dependency changes that alter the runtime require a compatible signed binary, not an incompatible OTA.
@@ -56,9 +109,9 @@ The general coding, quality, localization, analytics, credentials and completion
 Keep the scheduled prompt limited to queue orchestration; this file owns coding and release policy.
 
 1. Reuse the routine's attached worktree and inspect current work. Resume its own identified unfinished claim before taking another issue; keep execution serial under the claim protocol above.
-2. Otherwise paginate **Tolaria Mobile** To Rework, then Open; order by priority (unspecified last), then oldest creation time. Skip work assigned or delegated to others (including cards assigned to Luca for owner action), unmet dependencies, and cards whose latest comment records a failed attempt less than 1 h ago (after a 2nd consecutive failure wait 2 h, after a 3rd 4 h, then 8 h). Do not pull Backlog or In Review into implementation. Follow the claim protocol above.
-3. Implement the selected issue under this file's rules. On a blocker, failure or session exit, record the evidence, the checkpoint location and the required action in Linear, then move the card back to Open (or to In Review if verified work landed on main) before claiming the next one; never leave a blocked card In Progress. Continue independent eligible work without mixing partial changes or extending exceptions.
-4. Put verified implementation In Review with its release record, not self-approved Done. Report meaningful milestones or actionable blockers; stay quiet when the queue or status is unchanged. Resume remaining work on the next hourly run. Keep only one active mobile queue routine.
+2. Otherwise paginate **Tolaria Mobile** To Rework, then Open; order by priority (unspecified last), then oldest creation time. Skip work assigned or delegated to others (including cards assigned to Luca for owner action), unmet dependencies, and cards whose Status line records a failed attempt less than 1 h ago (after a 2nd consecutive failure wait 2 h, after a 3rd 4 h, then 8 h). Do not pull Backlog or In Review into implementation. Follow the claim protocol above.
+3. Implement the selected issue under this file's rules, including Linear comments, proof before push and the done gate. On a blocker, failure or session exit, edit the Status line with the plain reason (keep evidence and the checkpoint location in `release-record.md` or the worktree, not in comments; post "Needs you" only for a decision), then move the card back to Open (or to In Review if verified work landed on main) before claiming the next one. If code for the card is already on main but a check ran and showed it broken, `git revert` it from main (push, CI green) before moving the card back to Open; broken code never stays on main (see Done gate). If the simulator/device just can't recreate the state, push once everything you can run is green and move the card to In Review with the unverified parts listed (see Done gate); never leave a blocked card In Progress. Continue independent eligible work without mixing partial changes or extending exceptions.
+4. Put verified implementation In Review with one Ready for QA comment (proof inline, iPhone/iPad/Android screenshots or clips for UI) and `release-record.md` attached, not self-approved Done. Report meaningful milestones or actionable blockers; stay quiet when the queue or status is unchanged. Resume remaining work on the next hourly run. Keep only one active mobile queue routine.
 
 ### TDD (mandatory)
 
@@ -78,9 +131,9 @@ Use `pnpm l10n:translate:force` only when intentionally regenerating existing tr
 
 ### Product analytics (mandatory for meaningful features)
 
-New features should emit a PostHog event so we can see whether users actually discover and use them. Skip instrumentation when the change has no meaningful user action or when a dedicated event would create noise; record that reason in the completion comment. If the correct instrumentation remains unclear, obtain repository-owner direction before release. Use clear, stable event names, avoid PII or note content, and include only safe metadata that helps evaluate adoption and failures.
+New features should emit a PostHog event so we can see whether users actually discover and use them. Skip instrumentation when the change has no meaningful user action or when a dedicated event would create noise; record that reason in the release record. If the correct instrumentation remains unclear, obtain repository-owner direction before release. Use clear, stable event names, avoid PII or note content, and include only safe metadata that helps evaluate adoption and failures.
 
-When adding or changing a meaningful user-facing feature, include the event name(s) in the Linear completion comment alongside QA, docs, and code health. If intentionally not instrumenting a feature, explain why in the completion comment.
+When adding or changing a meaningful user-facing feature, include the event name(s) in the release record alongside QA, docs, and code health. If intentionally not instrumenting a feature, explain why there.
 
 ### Code health (optional integration)
 
@@ -103,6 +156,8 @@ Coverage is a release gate, not a vanity metric:
 - For new behavior, add targeted coverage close to the changed code; do not rely only on broad E2E coverage.
 
 ### UI and native QA
+
+User-visible work is not done until it is verified in the running app.
 
 **Phase 1 — Playwright (only for core user flows):**
 
@@ -127,21 +182,21 @@ bash ~/.openclaw/skills/tolaria-qa/scripts/screenshot.sh /tmp/qa-native.png
 
 Use computer-use/browser-control interaction for native UI QA when either tool is present in the current environment: click, hover, drag, select, scroll, and type the way a real user would with the mouse and trackpad. For every UI feature, test the primary mouse-driven path first, then verify each keyboard shortcut or keyboard-first workflow implemented or modified by the task. If neither interaction tool is present, run the scripted focus, screenshot, and shortcut checks and document that limitation.
 
-Use `osascript` for app focus, keyboard shortcuts, and keyboard-specific checks. **⚠️ WKWebView:** if an `osascript keystroke` fails to enter editor text, use computer use for the native editor interaction and rely on Playwright for deterministic text-input coverage. Write the result as a Linear comment (✅ or ❌), or in the final handoff when no Linear issue exists.
+Use `osascript` for app focus, keyboard shortcuts, and keyboard-specific checks. **⚠️ WKWebView:** if an `osascript keystroke` fails to enter editor text, use computer use for the native editor interaction and rely on Playwright for deterministic text-input coverage. Keep the screenshots as proof for Ready for QA and the details in the release record (or the final handoff when no Linear issue exists).
 
 ### Linux agent boxes (Hetzner / remote)
 
 These rules apply when the agent runs on a Linux box (no macOS desktop, no `osascript`, no `~/.openclaw`). The macOS instructions above stay in force for the Mac mini; do not remove or weaken them.
 
-**Mac-specific desktop work is done here too (Luca, 2026-10-23).** Every Tolaria Desktop card goes to the agent-openai box, including macOS/Windows-native surfaces (updater, Homebrew, macOS menus and Cmd/Option shortcut wiring, native dialogs, signing, Windows installers). When part of a change can't be built or tested on Linux, implement it carefully anyway, unit-test the logic you can, and list exactly what was not tested on Linux (and how to check it on a Mac or Windows machine) in the Linear comment. That is not a reason to skip or block the card.
+**Mac-specific desktop work is done here too (Luca, 2026-10-23).** Every Tolaria Desktop card goes to the agent-openai box, including macOS/Windows-native surfaces (updater, Homebrew, macOS menus and Cmd/Option shortcut wiring, native dialogs, signing, Windows installers). When part of a change can't be built or tested on Linux, implement it carefully anyway, unit-test the logic you can, and list exactly what was not tested on Linux (and how to check it on a Mac or Windows machine) under Not tested in Ready for QA. That is not a reason to skip or block the card.
 
-**QA on Linux = the Linux Tolaria build with a throwaway vault.** There is no macOS native QA on these boxes. Build the Linux app (`CI=true pnpm tauri build --debug --no-bundle`) and drive it under Xvfb with a throwaway copy of `demo-vault-v2/` — on the agent boxes use the installed `tolaria-qa` CLI (`tolaria-qa help`: `start`, `click`, `key ctrl+…`, `xtype`, `shot`, `smoke`, `stop`). Never open, create, or modify `~/Laputa` or any real user vault. Test the primary mouse path first, then each keyboard shortcut you added or changed (`Ctrl` on Linux where macOS uses `Cmd`). Phase 1 Playwright still applies. Record QA (✅/❌, what was clicked/typed, screenshots) in the task comment as usual.
+**QA on Linux = the Linux Tolaria build with a throwaway vault.** There is no macOS native QA on these boxes. Build the Linux app (`CI=true pnpm tauri build --debug --no-bundle`) and drive it under Xvfb with a throwaway copy of `demo-vault-v2/` — on the agent boxes use the installed `tolaria-qa` CLI (`tolaria-qa help`: `start`, `click`, `key ctrl+…`, `xtype`, `shot`, `smoke`, `stop`). Never open, create, or modify `~/Laputa` or any real user vault. Test the primary mouse path first, then each keyboard shortcut you added or changed (`Ctrl` on Linux where macOS uses `Cmd`). Phase 1 Playwright still applies. Screenshots are proof for Ready for QA; what was clicked or typed goes in the release record.
 
 **Before pushing to main:** the full check suite passes; then `git fetch origin && git rebase origin/main` (stop on conflicts you cannot resolve safely), re-run the checks (including the Linux build and a Linux app smoke) on the rebased HEAD, then `git push origin main` so the pre-push hook runs against the latest `origin/main`. Never `--no-verify` without a recorded repository-owner exception.
 
 ### Release-readiness checklist
 
-Before pushing or moving a task to In Review, verify the release gates and add a **completion comment** to the Linear issue. Exception: when the work has no Linear issue, put the identical evidence in the final handoff and identify it as the release record. The record must include:
+Before pushing or moving a task to In Review, verify the release gates and write them to `release-record.md`, attached to the Linear issue (never pasted as comment text). When the work has no Linear issue, put the same evidence in the final handoff. The record must include:
 
 - What was implemented (a few lines covering logic and UX/UI).
 - QA: what was tested and how (Playwright / native screenshot / osascript on macOS; Linux app driven with a throwaway vault on Linux agent boxes).
@@ -154,6 +209,7 @@ Before pushing or moving a task to In Review, verify the release gates and add a
 - Refactoring: any files refactored to meet the CodeScene gate, or "none needed".
 - ADRs: any new/updated ADRs, or "none".
 - Docs: any updated docs (`docs/ARCHITECTURE.md`, `docs/ABSTRACTIONS.md`, etc.), or "none".
+- Proof: what was collected for Ready for QA, and the fresh-context review verdict for risky areas.
 - Demo vault dirt checked: `git status --short -- demo-vault demo-vault-v2` is empty unless fixture changes are intentional.
 
 ### ADRs & docs
@@ -248,6 +304,16 @@ EOF
 
 The frontmatter ensures release notes are already organized when the Tolaria repo is opened as a vault, avoiding inbox clutter.
 
+**Landing New pill (required for every stable):**
+The "New" pill on the blue hero at [tolaria.md](https://tolaria.md) is hardcoded; it does not update itself from the release notes. When cutting a stable, update it in the same commit as `release-notes/<tag>.md`:
+- Set `RELEASE` in `site/landing/src/content.ts` (`tag`, `version`, `date`). `LINKS.releaseNotes` and the `DOWNLOADS` URLs are derived from `RELEASE.tag`.
+- Rewrite both pill strings in `site/landing/src/App.tsx` (short `sm:hidden`, longer `sm:inline`) to the 1–2 biggest user-facing changes of that stable, short enough for a pill. Never "Tolaria vX is out". If the release is fixes-only and has no strong headline, still point the link at the new tag and ask Luca whether to change the copy.
+- Review other landing copy that cites the release (the Appearance feature blurb interpolates `${RELEASE.tag}`). Do not advertise unreleased alpha features.
+- The headline is editorial. Do not auto-extract it from `release-notes/*.md` (copy has to fit the pill, and future-dated `v2027-*.md` notes must not be treated as latest).
+- Pushing that commit to `main` triggers `.github/workflows/deploy-docs.yml` (`site/**` and `release-notes/**`). The workflow builds with `bash scripts/build-pages-site.sh`, which compiles `@tolaria/landing` and places it at `/` of the GitHub Pages site (custom domain tolaria.md). Confirm the Deploy docs run succeeds. No separate deploy command is needed.
+
+This step is part of the `tolaria-release` procedure in the brian repo. Do not ship a stable and leave the live pill on the previous release.
+
 ### macOS / Tauri gotchas
 
 - `Option+N` → special chars on macOS. Use `e.code` or `Cmd+N`
@@ -269,4 +335,4 @@ Prefer Mermaid (`flowchart`, `sequenceDiagram`, `classDiagram`, `stateDiagram-v2
 
 ## Stuck or blocked tasks
 
-Whenever an agent moves a task back to Open, adds `needs-luca`, or otherwise leaves a task stuck, it must ALWAYS add a task comment explaining why: the exact blocker, the evidence (command/log path), and what decision or action would unblock it. Never leave a task blocked without that comment. Exception: a Linear outage after one retry requires the identical evidence in the final handoff and repository-owner approval under the mandatory-rule exception protocol.
+Whenever an agent moves a task back to Open or otherwise leaves it stuck, it must first revert any of its broken commits for that task from main (see Done gate; work it merely couldn't recreate or verify goes to In Review instead, not back to Open), and it must ALWAYS update the card's Status line with the plain reason and what happens next. Keep evidence (commands, logs) in the release record or local logs. When only Luca can unblock it, add `needs-luca` and a "Needs you" comment with the decision needed. Never leave a task blocked without saying why. Exception: a Linear outage after one retry requires the identical evidence in the final handoff and repository-owner approval under the mandatory-rule exception protocol.

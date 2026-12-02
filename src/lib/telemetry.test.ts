@@ -101,6 +101,16 @@ describe('initSentry', () => {
     expect(sentryMocks.setTag).toHaveBeenCalledWith('tolaria.release_kind', releaseKind)
   })
 
+  it('keeps the desktop options free of the web additions', () => {
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://public@example.ingest.sentry.io/123456')
+
+    initSentry('anonymous-user')
+
+    const options = sentryMocks.init.mock.calls[0]?.[0]
+    expect(Object.keys(options).sort()).toEqual(['beforeSend', 'dsn', 'release', 'sendDefaultPii'])
+    expect(sentryMocks.setTag).not.toHaveBeenCalledWith('platform', 'web')
+  })
+
   it('drops active whiteboard platform permission rejections before sending them to Sentry', () => {
     const beforeSend = initSentryBeforeSend()
     const releaseGuard = retainWhiteboardPlatformPermissionGuard()
@@ -445,6 +455,13 @@ describe('isFeatureEnabled', () => {
     setReleaseChannel('alpha')
     expect(isFeatureEnabled('any_flag')).toBe(true)
     expect(isFeatureEnabled('nonexistent_flag')).toBe(true)
+  })
+
+  it('keeps graph_layout off on every channel, including alpha', () => {
+    for (const channel of ['alpha', 'stable', 'beta'] as const) {
+      setReleaseChannel(channel)
+      expect(isFeatureEnabled('graph_layout')).toBe(false)
+    }
   })
 
   it('returns false for stable channel when PostHog is not initialized', () => {
