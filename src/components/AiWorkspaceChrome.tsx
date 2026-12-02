@@ -26,7 +26,7 @@ export function GuidanceWarning({
       <WarningCircle size={15} className="shrink-0 text-amber-600" />
       <span className="min-w-0 flex-1">
         {translate(locale, 'ai.workspace.guidanceWarning', {
-          summary: getVaultAiGuidanceSummary(status),
+          summary: getVaultAiGuidanceSummary(status, locale),
         })}
       </span>
       {status.canRestore && onRestore && (

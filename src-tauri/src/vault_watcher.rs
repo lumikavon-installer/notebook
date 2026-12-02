@@ -401,6 +401,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn resolves_real_git_dir_through_symlink() {
         let dir = tempfile::tempdir().unwrap();
         let real_git = dir.path().join(".git.nosync");

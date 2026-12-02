@@ -120,7 +120,7 @@ describe('SettingsPanel platform capabilities', () => {
     const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
     const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
     
-    expect(releaseChannelSetting).toBeTruthy()
+    expect(releaseChannelSetting).toBeNull()
     expect(autoUpdateChecksSetting).toBeTruthy()
   })
 
@@ -240,7 +240,7 @@ describe('SettingsPanel platform capabilities', () => {
     const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
     const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
     
-    expect(releaseChannelSetting).toBeTruthy()
+    expect(releaseChannelSetting).toBeNull()
     expect(autoUpdateChecksSetting).toBeTruthy()
   })
 

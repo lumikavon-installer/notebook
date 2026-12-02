@@ -281,7 +281,15 @@ export function translate(locale: AppLocale, key: TranslationKey, values?: Trans
   const catalog = Reflect.get(TRANSLATIONS, locale) as Partial<Record<TranslationKey, string>> | undefined
   const template = Reflect.get(catalog ?? {}, key) as string | undefined
   const fallbackTemplate = Reflect.get(EN_TRANSLATIONS, key) as string
-  return interpolate(template ?? fallbackTemplate, localizedInterpolationValues(locale, values))
+  const productName = appProductName(locale)
+  const brandedTemplate = (template ?? fallbackTemplate)
+    .replaceAll('Tolaria', productName)
+    .replaceAll('notebook', productName)
+  return interpolate(brandedTemplate, localizedInterpolationValues(locale, values))
+}
+
+export function appProductName(locale: AppLocale): string {
+  return locale === 'zh-CN' ? '笔记本' : locale === 'zh-TW' ? '筆記本' : 'notebook'
 }
 
 export function createTranslator(locale: AppLocale = DEFAULT_APP_LOCALE) {

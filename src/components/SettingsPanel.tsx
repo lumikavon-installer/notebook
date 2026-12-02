@@ -18,7 +18,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { GitProviderId, Settings } from '../types'
 import {
-  APP_LOCALES,
   SYSTEM_UI_LANGUAGE,
   createTranslator,
   localeDisplayName,
@@ -34,7 +33,7 @@ import {
   type ThemeMode,
   writeStoredThemeMode,
 } from '../lib/themeMode'
-import { normalizeReleaseChannel, serializeReleaseChannel, type ReleaseChannel } from '../lib/releaseChannel'
+import { trackEvent } from '../lib/telemetry'
 import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
 import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAiFeaturesEnabled } from '../lib/aiFeatures'
@@ -44,6 +43,7 @@ import { AiProviderSettings } from './AiProviderSettings'
 import { AiAgentIcon } from './AiAgentIcon'
 import { GitSettingsSection } from './GitSettingsSection'
 import { PrivacySettingsSection } from './PrivacySettingsSection'
+import { PreferenceSyncSection } from './PreferenceSyncSection'
 import { SettingsBodyNav } from './SettingsBodyNav'
 import {
   SectionHeading,
@@ -65,6 +65,7 @@ import {
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
 import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import type { NoteWidthMode } from '../types'
 import type { VaultOption } from './status-bar/types'
@@ -80,7 +81,7 @@ interface SettingsPanelProps {
   initialSectionId?: string | null
   locale?: AppLocale
   systemLocale?: AppLocale
-  onSave: (settings: Settings) => void
+  onSave: (settings: Settings) => void | Promise<boolean | void>
   onCopyMcpConfig?: () => void
   vaults?: VaultOption[]
   defaultWorkspacePath?: string | null
@@ -110,8 +111,10 @@ interface SettingsDraft {
   defaultAiAgent: AiAgentId
   defaultAiTarget: string
   aiModelProviders: AiModelProvider[]
-  releaseChannel: ReleaseChannel
   automaticUpdateChecksEnabled: boolean
+  launchAtLogin: boolean
+  startSilently: boolean
+  windowShortcut: string
   themeMode: ThemeMode
   uiLanguage: UiLanguagePreference
   dateDisplayFormat: DateDisplayFormat
@@ -128,6 +131,7 @@ interface SettingsDraft {
 
 interface SettingsBodyProps {
   t: Translate
+  initialSectionId: string | null
   pullInterval: number
   setPullInterval: (value: number) => void
   gitFeaturesEnabled: boolean
@@ -158,10 +162,14 @@ interface SettingsBodyProps {
   aiModelProviders: AiModelProvider[]
   setAiModelProviders: (value: AiModelProvider[]) => void
   onCopyMcpConfig?: () => void
-  releaseChannel: ReleaseChannel
-  setReleaseChannel: (value: ReleaseChannel) => void
   automaticUpdateChecksEnabled: boolean
   setAutomaticUpdateChecksEnabled: (value: boolean) => void
+  launchAtLogin: boolean
+  setLaunchAtLogin: (value: boolean) => void
+  startSilently: boolean
+  setStartSilently: (value: boolean) => void
+  windowShortcut: string
+  setWindowShortcut: (value: string) => void
   themeMode: ThemeMode
   setThemeMode: (value: ThemeMode) => void
   uiLanguage: UiLanguagePreference
@@ -227,8 +235,10 @@ function createSettingsDraft(settings: Settings, explicitOrganizationEnabled: bo
     defaultAiAgent: resolveDefaultAiAgent(settings.default_ai_agent),
     defaultAiTarget: resolveAiTarget(settings).id,
     aiModelProviders: normalizeAiModelProviders(settings.ai_model_providers),
-    releaseChannel: normalizeReleaseChannel(settings.release_channel),
     automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
+    launchAtLogin: settings.launch_at_login === true,
+    startSilently: settings.start_silently === true,
+    windowShortcut: settings.window_shortcut ?? 'Alt+N',
     themeMode: resolveSettingsDraftThemeMode(settings.theme_mode),
     uiLanguage: settings.ui_language ?? SYSTEM_UI_LANGUAGE,
     dateDisplayFormat: normalizeDateDisplayFormat(settings.date_display_format) ?? DEFAULT_DATE_DISPLAY_FORMAT,
@@ -265,6 +275,7 @@ function resolveAnonymousId(settings: Settings, draft: SettingsDraft): string | 
 
 function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Settings {
   const nextSettings = {
+    ...settings,
     auto_pull_interval_minutes: draft.pullInterval,
     git_enabled: draft.gitFeaturesEnabled,
     git_provider: draft.gitProvider === 'native' ? null : draft.gitProvider,
@@ -278,8 +289,11 @@ function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Setti
     crash_reporting_enabled: draft.crashReporting,
     analytics_enabled: draft.analytics,
     anonymous_id: resolveAnonymousId(settings, draft),
-    release_channel: serializeReleaseChannel(draft.releaseChannel),
+    release_channel: null,
     automatic_update_checks_enabled: draft.automaticUpdateChecksEnabled ? null : false,
+    launch_at_login: draft.launchAtLogin,
+    start_silently: draft.startSilently,
+    window_shortcut: draft.windowShortcut,
     theme_mode: draft.themeMode,
     ui_language: serializeUiLanguagePreference(draft.uiLanguage),
     date_display_format: draft.dateDisplayFormat,
@@ -366,53 +380,75 @@ function useSettingsDraftActions(options: Pick<SettingsPanelInnerProps, 'initial
   const { initialDraft, onClose, onSave, onSaveExplicitOrganization, settings } = options
   const [draft, setDraft] = useState(initialDraft)
   const [draftSource, setDraftSource] = useState(initialDraft)
+  const [draftBase, setDraftBase] = useState(settings)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [pendingImmediate, setPendingImmediate] = useState<SettingsDraft | null>(null)
   if (draftSource !== initialDraft) {
     setDraftSource(initialDraft)
-    setDraft(initialDraft)
+    if (pendingImmediate && JSON.stringify(pendingImmediate) === JSON.stringify(initialDraft)) {
+      setDraftBase(settings)
+    } else if (JSON.stringify(draft) === JSON.stringify(draftSource)) {
+      setDraft(initialDraft)
+      setDraftBase(settings)
+    }
+    setPendingImmediate(null)
   }
   const updateDraft = useCallback(<Key extends keyof SettingsDraft>(key: Key, value: SettingsDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }))
   }, [])
+  const saveImmediate = useCallback((value: Settings) => {
+    const outcome = onSave(value)
+    if (outcome instanceof Promise) void outcome.then((saved) => { if (saved === false) setSaveFailed(true) }).catch(() => setSaveFailed(true))
+  }, [onSave])
   const handleGitignoredVisibilityChange = useCallback((value: boolean) => {
+    setPendingImmediate({ ...draftSource, hideGitignoredFiles: value })
     updateDraft('hideGitignoredFiles', value)
-    onSave({ ...settings, hide_gitignored_files: value })
-  }, [onSave, settings, updateDraft])
+    saveImmediate({ ...settings, hide_gitignored_files: value })
+  }, [draftSource, saveImmediate, settings, updateDraft])
   const handleAllNotesFileVisibilityChange = useCallback((value: AllNotesFileVisibility) => {
+    setPendingImmediate({ ...draftSource, allNotesFileVisibility: value })
     trackAllNotesVisibilityChanged(draft.allNotesFileVisibility, value)
     updateDraft('allNotesFileVisibility', value)
-    onSave(settingsWithAllNotesFileVisibility(settings, value))
-  }, [draft.allNotesFileVisibility, onSave, settings, updateDraft])
+    saveImmediate(settingsWithAllNotesFileVisibility(settings, value))
+  }, [draft.allNotesFileVisibility, draftSource, saveImmediate, settings, updateDraft])
   const handleThemeModeChange = useCallback((value: ThemeMode) => {
+    setPendingImmediate({ ...draftSource, themeMode: value })
     updateDraft('themeMode', value)
     applyThemeModeSelection(value)
-    onSave({ ...settings, theme_mode: value })
-  }, [onSave, settings, updateDraft])
+    saveImmediate({ ...settings, theme_mode: value })
+  }, [draftSource, saveImmediate, settings, updateDraft])
+  const handleUiLanguageChange = useCallback((value: UiLanguagePreference) => {
+    setPendingImmediate({ ...draftSource, uiLanguage: value })
+    updateDraft('uiLanguage', value)
+    saveImmediate({ ...settings, ui_language: serializeUiLanguagePreference(value), release_channel: null })
+    trackEvent('ui_language_changed', { language: value })
+  }, [draftSource, saveImmediate, settings, updateDraft])
   const handleSave = useCallback(() => {
     trackTelemetryConsentChange(settings.analytics_enabled === true, draft.analytics)
     trackSettingsPreferenceChanges(settings, draft)
-    onSave(buildSettingsFromDraft(settings, draft))
-    onSaveExplicitOrganization?.(draft.explicitOrganization)
-    onClose()
-  }, [draft, onClose, onSave, onSaveExplicitOrganization, settings])
-  return { draft, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleSave }
+    const finish = (succeeded: boolean | void) => {
+      if (succeeded === false) { setSaveFailed(true); return }
+      if (draft.windowShortcut !== (draftBase.window_shortcut ?? 'Alt+N')) trackEvent('window_shortcut_changed')
+      onSaveExplicitOrganization?.(draft.explicitOrganization)
+      onClose()
+    }
+    const outcome = onSave(buildSettingsFromDraft(draftBase, draft))
+    if (outcome instanceof Promise) void outcome.then(finish).catch(() => setSaveFailed(true))
+    else finish(outcome)
+  }, [draft, draftBase, onClose, onSave, onSaveExplicitOrganization, settings])
+  return { draft, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave }
 }
 
 function useSettingsPanelInteractions(options: {
   backdropRef: React.RefObject<HTMLDivElement | null>
   handleSave: () => void
-  initialSectionId?: string | null
   onClose: () => void
   panelRef: React.RefObject<HTMLDivElement | null>
 }): void {
-  const { backdropRef, handleSave, initialSectionId, onClose, panelRef } = options
+  const { backdropRef, handleSave, onClose, panelRef } = options
   useEffect(registerMacosDismissableEscapeSurface, [])
   useSettingsPanelAutofocus(panelRef)
   useSettingsPanelFocusTrap(panelRef)
-  useEffect(() => {
-    if (!initialSectionId) return
-    const timer = window.setTimeout(() => document.getElementById(initialSectionId)?.scrollIntoView({ block: 'start' }), 50)
-    return () => window.clearTimeout(timer)
-  }, [initialSectionId])
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -441,15 +477,17 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
   const { settings, aiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, platformCapabilities, onClose } = options
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const { draft, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
+  const { draft, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
   const draftLocale = resolveEffectiveLocale(draft.uiLanguage, [systemLocale])
   const t = createTranslator(draftLocale)
-  useSettingsPanelInteractions({ backdropRef, handleSave, initialSectionId, onClose, panelRef })
+  useSettingsPanelInteractions({ backdropRef, handleSave, onClose, panelRef })
 
   return (
     <SettingsPanelFrame {...{ backdropRef, handleSave, onClose, panelRef, t }}>
+      {saveFailed && <p role="alert" className="px-6 text-sm text-destructive">{t('settings.preferenceSync.saveFailed')}</p>}
       <SettingsBodyFromDraft
         t={t}
+        initialSectionId={initialSectionId}
         draft={draft}
         locale={draftLocale}
         systemLocale={systemLocale}
@@ -467,6 +505,7 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
           onUpdateWorkspaceIdentity,
         }}
         setThemeMode={handleThemeModeChange}
+        setUiLanguage={handleUiLanguageChange}
         setHideGitignoredFiles={handleGitignoredVisibilityChange}
         setAllNotesFileVisibility={handleAllNotesFileVisibilityChange}
         platformCapabilities={platformCapabilities}
@@ -498,6 +537,7 @@ function SettingsPanelFrame({ backdropRef, children, handleSave, onClose, panelR
         className="relative rounded-lg border border-border bg-background shadow-[0_18px_55px_var(--shadow-dialog)]"
         style={{
           width: 'min(960px, calc(100vw - 48px))',
+          height: 'min(720px, 86vh)',
           maxHeight: '86vh',
           display: 'flex',
           flexDirection: 'column',
@@ -548,6 +588,7 @@ function SettingsHeader({ onClose, t }: { onClose: () => void; t: Translate }) {
 
 interface SettingsBodyFromDraftProps {
   t: Translate
+  initialSectionId: string | null
   draft: SettingsDraft
   locale: AppLocale
   systemLocale: AppLocale
@@ -563,16 +604,18 @@ interface SettingsBodyFromDraftProps {
   onSetDefaultWorkspace?: (path: string) => void
   onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
   setThemeMode: (value: ThemeMode) => void
+  setUiLanguage: (value: UiLanguagePreference) => void
   setHideGitignoredFiles: (value: boolean) => void
   setAllNotesFileVisibility: (value: AllNotesFileVisibility) => void
   platformCapabilities?: PlatformCapabilities
 }
 
 function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
-  const { t, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setHideGitignoredFiles, setAllNotesFileVisibility, platformCapabilities } = options
+  const { t, initialSectionId, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setUiLanguage, setHideGitignoredFiles, setAllNotesFileVisibility, platformCapabilities } = options
   return (
     <SettingsBody
       t={t}
+      initialSectionId={initialSectionId}
       locale={locale}
       systemLocale={systemLocale}
       pullInterval={draft.pullInterval}
@@ -605,14 +648,18 @@ function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
       aiModelProviders={draft.aiModelProviders}
       setAiModelProviders={(value) => updateDraft('aiModelProviders', value)}
       onCopyMcpConfig={onCopyMcpConfig}
-      releaseChannel={draft.releaseChannel}
-      setReleaseChannel={(value) => updateDraft('releaseChannel', value)}
       automaticUpdateChecksEnabled={draft.automaticUpdateChecksEnabled}
       setAutomaticUpdateChecksEnabled={(value) => updateDraft('automaticUpdateChecksEnabled', value)}
+      launchAtLogin={draft.launchAtLogin}
+      setLaunchAtLogin={(value) => updateDraft('launchAtLogin', value)}
+      startSilently={draft.startSilently}
+      setStartSilently={(value) => updateDraft('startSilently', value)}
+      windowShortcut={draft.windowShortcut}
+      setWindowShortcut={(value) => updateDraft('windowShortcut', value)}
       themeMode={draft.themeMode}
       setThemeMode={setThemeMode}
       uiLanguage={draft.uiLanguage}
-      setUiLanguage={(value) => updateDraft('uiLanguage', value)}
+      setUiLanguage={setUiLanguage}
       dateDisplayFormat={draft.dateDisplayFormat}
       setDateDisplayFormat={(value) => updateDraft('dateDisplayFormat', value)}
       defaultNoteWidth={draft.defaultNoteWidth}
@@ -647,26 +694,39 @@ function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
 }
 
 function SettingsBody(props: SettingsBodyProps) {
+  const gitAvailable = props.platformCapabilities?.git !== false
+  const initialTab = Object.values(SETTINGS_SECTION_IDS).find((id) => id === props.initialSectionId && (gitAvailable || id !== SETTINGS_SECTION_IDS.autogit)) ?? SETTINGS_SECTION_IDS.sync
+  const [activeTab, setActiveTab] = useState<string>(initialTab)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { setActiveTab(initialTab) }, [initialTab])
+  useEffect(() => {
+    if (!gitAvailable && activeTab === SETTINGS_SECTION_IDS.autogit) setActiveTab(SETTINGS_SECTION_IDS.sync)
+  }, [activeTab, gitAvailable])
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <SettingsBodyNav t={props.t} />
-      <div className="min-w-0 flex-1 overflow-auto px-6 py-4" data-testid="settings-scroll-area">
-        <SettingsSyncAndAppearanceSections {...props} />
-        <SettingsContentSections {...props} />
-        <SettingsAgentWorkflowSections {...props} />
+    <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); if (scrollRef.current) scrollRef.current.scrollTop = 0 }} className="min-h-0 min-w-0 flex-1 gap-0 overflow-hidden">
+      <SettingsBodyNav t={props.t} gitAvailable={gitAvailable} />
+      <div ref={scrollRef} className="min-w-0 flex-1 overflow-auto px-6 py-4" data-testid="settings-scroll-area">
+        <SettingsSyncAndAppearanceSections {...props} activeTab={activeTab} />
+        <SettingsContentSections {...props} activeTab={activeTab} />
+        <SettingsAgentWorkflowSections {...props} activeTab={activeTab} />
       </div>
-    </div>
+    </Tabs>
   )
 }
 
-function SettingsSyncAndAppearanceSections(options: SettingsBodyProps) {
+function SettingsTab({ id, activeTab, children }: { id: string; activeTab: string; children: ReactNode }) {
+  return <TabsContent value={id} forceMount hidden={activeTab !== id}>{children}</TabsContent>
+}
+
+function SettingsSyncAndAppearanceSections(options: SettingsBodyProps & { activeTab: string }) {
   const { t, locale, systemLocale, multiWorkspaceEnabled, setMultiWorkspaceEnabled, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, themeMode, setThemeMode, uiLanguage, setUiLanguage } = options
   return (
     <>
-      <SettingsSection id={SETTINGS_SECTION_IDS.sync} showDivider={false}>
+      <SettingsTab id={SETTINGS_SECTION_IDS.sync} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.sync} showDivider={false}>
         <SyncAndUpdatesSection {...options} />
-      </SettingsSection>
-      <SettingsSection id={SETTINGS_SECTION_IDS.workspaces}>
+        {options.platformCapabilities?.desktopShell !== false && <PreferenceSyncSection t={t} />}
+      </SettingsSection></SettingsTab>
+      <SettingsTab id={SETTINGS_SECTION_IDS.workspaces} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.workspaces}>
         <SectionHeading icon={<Cube size={16} aria-hidden="true" />} title={t('settings.workspaces.title')} />
         <WorkspaceSettingsSection
           defaultWorkspacePath={defaultWorkspacePath}
@@ -681,14 +741,14 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps) {
           }}
           vaults={vaults}
         />
-      </SettingsSection>
+      </SettingsSection></SettingsTab>
       {options.platformCapabilities?.git !== false && (
-        <SettingsSection id={SETTINGS_SECTION_IDS.autogit}>
+        <SettingsTab id={SETTINGS_SECTION_IDS.autogit} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.autogit}>
           <GitSettingsSection {...options} />
-        </SettingsSection>
+        </SettingsSection></SettingsTab>
       )}
 
-      <SettingsSection id={SETTINGS_SECTION_IDS.appearance}>
+      <SettingsTab id={SETTINGS_SECTION_IDS.appearance} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.appearance}>
         <SectionHeading title={t('settings.appearance.title')} />
         <SettingsGroup>
           <AppearanceSettingsSection t={t} themeMode={themeMode} setThemeMode={setThemeMode} />
@@ -700,15 +760,15 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps) {
             setUiLanguage={setUiLanguage}
           />
         </SettingsGroup>
-      </SettingsSection>
+      </SettingsSection></SettingsTab>
     </>
   )
 }
 
-function SettingsContentSections(options: SettingsBodyProps) {
+function SettingsContentSections(options: SettingsBodyProps & { activeTab: string }) {
   const { t, dateDisplayFormat, setDateDisplayFormat, defaultNoteWidth, setDefaultNoteWidth, sidebarTypePluralizationEnabled, setSidebarTypePluralizationEnabled, initialH1AutoRename, setInitialH1AutoRename, hideGitignoredFiles, setHideGitignoredFiles, allNotesFileVisibility, setAllNotesFileVisibility } = options
   return (
-    <SettingsSection id={SETTINGS_SECTION_IDS.content}>
+    <SettingsTab id={SETTINGS_SECTION_IDS.content} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.content}>
       <VaultContentSettingsSection
         t={t}
         dateDisplayFormat={dateDisplayFormat}
@@ -724,15 +784,15 @@ function SettingsContentSections(options: SettingsBodyProps) {
         allNotesFileVisibility={allNotesFileVisibility}
         setAllNotesFileVisibility={setAllNotesFileVisibility}
       />
-    </SettingsSection>
+    </SettingsSection></SettingsTab>
   )
 }
 
-function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
+function SettingsAgentWorkflowSections(options: SettingsBodyProps & { activeTab: string }) {
   const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
   return (
     <>
-      <SettingsSection id={SETTINGS_SECTION_IDS.ai}>
+      <SettingsTab id={SETTINGS_SECTION_IDS.ai} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.ai}>
         <AiAgentSettingsSection
           t={t}
           aiFeaturesEnabled={aiFeaturesEnabled}
@@ -746,9 +806,9 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
           setAiModelProviders={setAiModelProviders}
           onCopyMcpConfig={onCopyMcpConfig}
         />
-      </SettingsSection>
+      </SettingsSection></SettingsTab>
 
-      <SettingsSection id={SETTINGS_SECTION_IDS.workflow}>
+      <SettingsTab id={SETTINGS_SECTION_IDS.workflow} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.workflow}>
         <OrganizationWorkflowSection
           t={t}
           checked={explicitOrganization}
@@ -756,9 +816,9 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
           autoAdvanceInboxAfterOrganize={autoAdvanceInboxAfterOrganize}
           onChangeAutoAdvanceInboxAfterOrganize={setAutoAdvanceInboxAfterOrganize}
         />
-      </SettingsSection>
+      </SettingsSection></SettingsTab>
 
-      <SettingsSection id={SETTINGS_SECTION_IDS.privacy}>
+      <SettingsTab id={SETTINGS_SECTION_IDS.privacy} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.privacy}>
         <PrivacySettingsSection
           t={t}
           crashReporting={crashReporting}
@@ -766,7 +826,7 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
           analytics={analytics}
           setAnalytics={setAnalytics}
         />
-      </SettingsSection>
+      </SettingsSection></SettingsTab>
     </>
   )
 }
@@ -776,14 +836,18 @@ type SyncAndUpdatesSectionProps = Pick<
   | 't'
   | 'pullInterval'
   | 'setPullInterval'
-  | 'releaseChannel'
-  | 'setReleaseChannel'
   | 'automaticUpdateChecksEnabled'
   | 'setAutomaticUpdateChecksEnabled'
+  | 'launchAtLogin'
+  | 'setLaunchAtLogin'
+  | 'startSilently'
+  | 'setStartSilently'
+  | 'windowShortcut'
+  | 'setWindowShortcut'
   | 'platformCapabilities'
 >
 
-function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, releaseChannel, setReleaseChannel, automaticUpdateChecksEnabled, setAutomaticUpdateChecksEnabled, platformCapabilities }: SyncAndUpdatesSectionProps) {
+function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, automaticUpdateChecksEnabled, setAutomaticUpdateChecksEnabled, launchAtLogin, setLaunchAtLogin, startSilently, setStartSilently, windowShortcut, setWindowShortcut, platformCapabilities }: SyncAndUpdatesSectionProps) {
   return (
     <>
       <SectionHeading title={t('settings.sync.title')} />
@@ -804,27 +868,34 @@ function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, releaseChanne
         </SettingsRow>
 
         {platformCapabilities?.updater !== false && (
-          <>
-            <SettingsRow label={t('settings.releaseChannel')} description={t('settings.releaseChannelDescription')}>
-              <SelectControl
-                ariaLabel={t('settings.releaseChannel')}
-                value={releaseChannel}
-                onValueChange={(value) => setReleaseChannel(value as ReleaseChannel)}
-                options={[
-                  { value: 'stable', label: t('settings.releaseStable') },
-                  { value: 'alpha', label: t('settings.releaseAlpha') },
-                ]}
-                testId="settings-release-channel"
-              />
-            </SettingsRow>
+          <SettingsSwitchRow
+            label={t('settings.automaticUpdateChecks')}
+            description={t('settings.automaticUpdateChecksDescription')}
+            checked={automaticUpdateChecksEnabled}
+            onChange={setAutomaticUpdateChecksEnabled}
+            testId="settings-automatic-update-checks"
+          />
+        )}
 
+        {platformCapabilities?.desktopShell !== false && (
+          <>
             <SettingsSwitchRow
-              label={t('settings.automaticUpdateChecks')}
-              description={t('settings.automaticUpdateChecksDescription')}
-              checked={automaticUpdateChecksEnabled}
-              onChange={setAutomaticUpdateChecksEnabled}
-              testId="settings-automatic-update-checks"
+              label={t('settings.launchAtLogin')}
+              description={t('settings.launchAtLoginDescription')}
+              checked={launchAtLogin}
+              onChange={setLaunchAtLogin}
+              testId="settings-launch-at-login"
             />
+            <SettingsSwitchRow
+              label={t('settings.startSilently')}
+              description={t('settings.startSilentlyDescription')}
+              checked={startSilently}
+              onChange={setStartSilently}
+              testId="settings-start-silently"
+            />
+            <SettingsRow label={t('settings.windowShortcut')} description={t('settings.windowShortcutDescription')}>
+              <Input aria-label={t('settings.windowShortcut')} value={windowShortcut} onChange={(event) => setWindowShortcut(event.target.value)} maxLength={64} />
+            </SettingsRow>
           </>
         )}
       </SettingsGroup>
@@ -918,10 +989,8 @@ function buildLanguageOptions(t: Translate, locale: AppLocale, systemLocale: App
         language: localeDisplayName(systemLocale, locale),
       }),
     },
-    ...APP_LOCALES.map((appLocale) => ({
-      value: appLocale,
-      label: localeDisplayName(appLocale, locale),
-    })),
+    { value: 'zh-CN', label: t('settings.language.chinese') },
+    { value: 'en', label: t('settings.language.english') },
   ]
 }
 

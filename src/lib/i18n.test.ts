@@ -11,6 +11,15 @@ import {
 } from './i18n'
 
 describe('i18n', () => {
+  it('uses notebook branding without changing user-supplied values', () => {
+    expect(translate('en', 'onboarding.welcome.title')).toBe('Welcome to notebook')
+    expect(translate('zh-CN', 'onboarding.welcome.title')).toBe('欢迎使用 笔记本')
+    expect(translate('zh-CN', 'settings.sync.description')).toContain('笔记本')
+    expect(translate('zh-CN', 'status.vault.removeConfirmMessage', { label: 'notebook Research' }))
+      .toContain('notebook Research')
+    expect(translate('en', 'status.vault.removeConfirmMessage', { label: 'Tolaria Research' }))
+      .toContain('Tolaria Research from notebook')
+  })
   it('uses supported system languages before falling back to English', () => {
     expect(resolveEffectiveLocale(null, ['zh-CN'])).toBe('zh-CN')
     expect(resolveEffectiveLocale(null, ['zh-TW'])).toBe('zh-TW')

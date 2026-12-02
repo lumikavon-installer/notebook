@@ -1,6 +1,6 @@
 {
-  "name": "Tolaria",
-  "short_name": "Tolaria",
+  "name": "notebook",
+  "short_name": "notebook",
   "description": "A note-taking app for developers",
   "start_url": "/",
   "display": "standalone",

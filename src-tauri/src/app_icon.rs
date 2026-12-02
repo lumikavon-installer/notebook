@@ -46,14 +46,16 @@ impl Rgb {
     }
 }
 
-fn is_droplet_pixel(pixel: &[u8]) -> bool {
+fn is_accent_pixel(pixel: &[u8]) -> bool {
     let [red, green, blue, alpha] = pixel else {
         return false;
     };
-    *alpha > 0
-        && *blue > 100
-        && u16::from(*blue) * 4 > u16::from(*red) * 5
-        && u16::from(*blue) * 6 > u16::from(*green) * 7
+    if *alpha == 0 {
+        return false;
+    }
+    let highest = (*red).max(*green).max(*blue);
+    let lowest = (*red).min(*green).min(*blue);
+    u16::from(highest - lowest) >= 32 && highest >= 60
 }
 
 fn tint_channel(channel: u8, brightness: u8) -> u8 {
@@ -66,15 +68,23 @@ fn recolor_icon(image: tauri::image::Image<'_>, accent: Rgb) -> tauri::image::Im
     let width = image.width();
     let height = image.height();
     let mut rgba = image.rgba().to_vec();
+    let peak = rgba
+        .chunks_exact(4)
+        .filter(|pixel| is_accent_pixel(pixel))
+        .map(|pixel| pixel[0].max(pixel[1]).max(pixel[2]))
+        .max()
+        .unwrap_or(255)
+        .max(1);
 
     for pixel in rgba.chunks_exact_mut(4) {
-        if !is_droplet_pixel(pixel) {
+        if !is_accent_pixel(pixel) {
             continue;
         }
         let brightness = pixel[0].max(pixel[1]).max(pixel[2]);
-        pixel[0] = tint_channel(accent.red, brightness);
-        pixel[1] = tint_channel(accent.green, brightness);
-        pixel[2] = tint_channel(accent.blue, brightness);
+        let shade = 209 + (46 * u16::from(brightness) / u16::from(peak)).min(46);
+        pixel[0] = tint_channel(accent.red, shade as u8);
+        pixel[1] = tint_channel(accent.green, shade as u8);
+        pixel[2] = tint_channel(accent.blue, shade as u8);
     }
 
     tauri::image::Image::new_owned(rgba, width, height)
@@ -173,6 +183,9 @@ pub fn update_app_icon_for_theme(
     let source = tauri::image::Image::from_bytes(mode.png_bytes())
         .map_err(|error| format!("Failed to decode app icon: {error}"))?;
     let image = recolor_icon(source, vault_accent_color(mode));
+    if let Some(tray) = app_handle.tray_by_id(crate::desktop_shell::TRAY_ID) {
+        let _ = tray.set_icon(Some(image.clone()));
+    }
 
     #[cfg(target_os = "macos")]
     {
@@ -193,7 +206,7 @@ pub fn update_app_icon_for_theme(
 
 #[cfg(test)]
 mod tests {
-    use super::{active_vault_color, is_droplet_pixel, recolor_icon, AppIconMode, Rgb};
+    use super::{active_vault_color, is_accent_pixel, recolor_icon, AppIconMode, Rgb};
     use crate::vault_list::{VaultEntry, VaultList};
 
     #[test]
@@ -244,13 +257,31 @@ mod tests {
     }
 
     #[test]
-    fn recolors_blue_droplet_pixels_without_touching_neutral_background_pixels() {
-        let source = tauri::image::Image::new(&[21, 93, 255, 255, 21, 25, 35, 255], 2, 1);
+    fn recolors_accent_pixels_without_touching_neutral_background_pixels() {
+        let source = tauri::image::Image::new(&[18, 167, 141, 255, 21, 25, 35, 255], 2, 1);
         let recolored = recolor_icon(source, Rgb::new(229, 62, 62));
 
         assert_eq!(&recolored.rgba()[..4], &[229, 62, 62, 255]);
         assert_eq!(&recolored.rgba()[4..], &[21, 25, 35, 255]);
-        assert!(is_droplet_pixel(&[21, 93, 255, 255]));
-        assert!(!is_droplet_pixel(&[21, 25, 35, 255]));
+        assert!(is_accent_pixel(&[18, 167, 141, 255]));
+        assert!(!is_accent_pixel(&[21, 25, 35, 255]));
+        assert!(!is_accent_pixel(&[247, 252, 249, 255]));
+    }
+
+    #[test]
+    fn workspace_colors_preserve_lettering_in_both_icon_themes() {
+        for mode in [AppIconMode::Light, AppIconMode::Dark] {
+            let source = tauri::image::Image::from_bytes(mode.png_bytes()).unwrap();
+            assert_eq!((source.width(), source.height()), (512, 512));
+            for color in [
+                "red", "orange", "yellow", "green", "blue", "purple", "pink", "gray",
+            ] {
+                let tinted = recolor_icon(source.clone(), Rgb::for_vault_color(Some(color), mode));
+                // The letters occupy the upper portion; workspace tint is confined to the underline.
+                let letter_end = 512 * 400 * 4;
+                assert_eq!(&source.rgba()[..letter_end], &tinted.rgba()[..letter_end]);
+                assert_ne!(&source.rgba()[letter_end..], &tinted.rgba()[letter_end..]);
+            }
+        }
     }
 }

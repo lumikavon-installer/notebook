@@ -1,0 +1,25 @@
+#!/bin/sh
+
+usage() {
+  printf '%s\n' 'Usage: notebook-cli [show|--help|--version]' \
+    '  show       Start notebook or show its existing window (default)' \
+    '  --help     Show this help' \
+    '  --version  Show the CLI version'
+}
+
+if [ "$#" -gt 1 ]; then
+  usage >&2
+  exit 2
+fi
+case "${1:-show}" in
+  --help|-h) usage ;;
+  --version|-V) printf '%s\n' 'notebook-cli 0.1.0' ;;
+  show)
+    app=$(command -v notebook) || {
+      printf '%s\n' 'notebook-cli: notebook executable not found in PATH' >&2
+      exit 1
+    }
+    "$app" </dev/null >/dev/null 2>&1 &
+    ;;
+  *) usage >&2; exit 2 ;;
+esac

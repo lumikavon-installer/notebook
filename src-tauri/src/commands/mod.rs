@@ -8,6 +8,8 @@ mod git;
 pub mod git_clone;
 mod git_connect;
 mod memory;
+#[cfg(desktop)]
+mod preference_sync;
 mod pdf_export;
 mod runtime;
 mod sheet;
@@ -25,6 +27,8 @@ pub use folders::*;
 pub use git::*;
 pub use git_connect::*;
 pub use memory::*;
+#[cfg(desktop)]
+pub use preference_sync::*;
 pub use pdf_export::*;
 pub use runtime::*;
 pub use sheet::*;

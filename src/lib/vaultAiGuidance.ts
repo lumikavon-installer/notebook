@@ -1,4 +1,5 @@
 import type { VaultEntry } from '../types'
+import { translate, type AppLocale } from './i18n'
 
 export type VaultAiGuidanceFileState = 'checking' | 'managed' | 'missing' | 'broken' | 'custom'
 
@@ -82,9 +83,9 @@ function formatGuidanceFileList(names: string[]): string {
   return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
 }
 
-function getBrokenGuidanceSummary(status: VaultAiGuidanceStatus): string | null {
+function getBrokenGuidanceSummary(status: VaultAiGuidanceStatus, locale: AppLocale): string | null {
   if (isMissingOrBroken(status.agentsState)) {
-    return 'Tolaria guidance missing or broken'
+    return translate(locale, 'ai.guidance.missing')
   }
   if (isMissingOrBroken(status.claudeState)) {
     return 'Claude compatibility shim missing or broken'
@@ -113,13 +114,13 @@ function getCustomGuidanceSummary(status: VaultAiGuidanceStatus): string | null 
   return null
 }
 
-export function getVaultAiGuidanceSummary(status: VaultAiGuidanceStatus): string {
+export function getVaultAiGuidanceSummary(status: VaultAiGuidanceStatus, locale: AppLocale = 'en'): string {
   if (isVaultAiGuidanceStatusChecking(status)) return 'Checking vault guidance…'
-  const brokenSummary = getBrokenGuidanceSummary(status)
+  const brokenSummary = getBrokenGuidanceSummary(status, locale)
   if (brokenSummary) return brokenSummary
   const customSummary = getCustomGuidanceSummary(status)
   if (customSummary) return customSummary
-  return 'Tolaria guidance ready'
+  return translate(locale, 'ai.guidance.ready')
 }
 
 export function buildVaultAiGuidanceRefreshKey(entries: VaultEntry[]): string {

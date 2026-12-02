@@ -125,6 +125,8 @@ export interface ModifiedFile {
 }
 
 export interface Settings {
+  /** Desktop optimistic revision; never persisted as a preference. */
+  settings_revision?: string
   auto_pull_interval_minutes: number | null
   git_enabled?: boolean | null
   git_path?: string | null
@@ -157,6 +159,9 @@ export interface Settings {
   all_notes_show_images?: boolean | null
   all_notes_show_unsupported?: boolean | null
   multi_workspace_enabled?: boolean | null
+  launch_at_login?: boolean | null
+  start_silently?: boolean | null
+  window_shortcut?: string | null
 }
 
 export interface AiWorkspaceConversationSetting {
@@ -263,6 +268,7 @@ export type GitSetupPreference = 'prompt' | 'never'
 export interface VaultConfig {
   zoom: number | null
   view_mode: string | null
+  note_list_view?: 'list' | 'grid' | null
   editor_mode: string | null
   note_layout?: NoteLayout | null
   git_setup_preference?: GitSetupPreference | null

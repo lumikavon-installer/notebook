@@ -9,6 +9,7 @@
   ],
   "platforms": ["linux", "macOS", "windows"],
   "permissions": [
+    "allow-preference-sync",
     "core:default",
     "core:window:allow-create",
     "core:window:allow-start-dragging",

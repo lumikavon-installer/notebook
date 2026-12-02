@@ -21,6 +21,8 @@ export interface PlatformCapabilities {
   cliAgents: boolean
   /** Per-note editor instances (web: one editor per note for Yjs binding; desktop: single shared editor) */
   perNoteEditors: boolean
+  /** Native desktop shell features: tray, launch at login, silent start */
+  desktopShell: boolean
 }
 
 /**
@@ -40,5 +42,6 @@ export function resolvePlatformCapabilities(backendKind: VaultBackendKind): Plat
     openCode: isDesktop,
     cliAgents: isDesktop,
     perNoteEditors: !isDesktop,
+    desktopShell: isDesktop,
   }
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AddRemoteModal } from './AddRemoteModal'
+import { AppPreferencesProvider } from '../hooks/useAppPreferences'
 
 vi.mock('../mock-tauri', () => ({
   isTauri: () => false,
@@ -64,6 +65,15 @@ describe('AddRemoteModal', () => {
 
     expect(onRemoteConnected).toHaveBeenCalledWith('Remote connected. This vault now tracks origin/main.')
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('updates its notebook explanation when the interface language changes', () => {
+    const modal = <AddRemoteModal open={true} vaultPath="/vault" onClose={onClose} onRemoteConnected={onRemoteConnected} />
+    const { rerender } = render(<AppPreferencesProvider appLocale="en">{modal}</AppPreferencesProvider>)
+    expect(screen.getByRole('dialog')).toHaveTextContent('notebook will only connect the vault')
+
+    rerender(<AppPreferencesProvider appLocale="zh-CN">{modal}</AppPreferencesProvider>)
+    expect(screen.getByRole('dialog')).toHaveTextContent('notebook 仅在远程历史可安全使用时连接笔记库。')
   })
 
   it('shows backend validation errors without closing the modal', async () => {

@@ -3,7 +3,6 @@ import type { CommandAction } from './types'
 import { rememberFeedbackDialogOpener } from '../../lib/feedbackDialogOpener'
 import { requestGitignoredVisibilityToggle } from '../../lib/gitignoredVisibilityEvents'
 import {
-  APP_LOCALES,
   SYSTEM_UI_LANGUAGE,
   createTranslator,
   localeDisplayName,
@@ -106,7 +105,7 @@ function buildLanguageCommands({
       enabled: canSwitchLanguage && selectedUiLanguage !== SYSTEM_UI_LANGUAGE,
       execute: () => onSetUiLanguage?.(SYSTEM_UI_LANGUAGE),
     },
-    ...APP_LOCALES.map((targetLocale) => ({
+    ...(['zh-CN', 'en'] as const).map((targetLocale) => ({
       id: `switch-language-${targetLocale.toLowerCase()}`,
       label: t('command.switchLanguage', {
         language: localeDisplayName(targetLocale, locale),

@@ -29,12 +29,13 @@ const EMPTY_CAPTIONS_TRACK = 'data:text/vtt,WEBVTT'
 
 function fallbackContentForPreviewKind(
   previewKind: FilePreviewKind | null,
+  locale: AppLocale,
 ): Omit<FilePreviewFallbackProps, 'onOpenExternal'> {
   if (previewKind === 'image') {
     return {
       icon: 'warning',
       title: 'Image preview failed',
-      description: 'Tolaria could not render this image file in the preview.',
+      description: translate(locale, 'filePreview.imageFailedDescription'),
     }
   }
 
@@ -42,14 +43,14 @@ function fallbackContentForPreviewKind(
     return {
       icon: 'warning',
       title: 'PDF preview failed',
-      description: 'Tolaria could not render this PDF file in the preview.',
+      description: translate(locale, 'filePreview.pdfFailedDescription'),
     }
   }
 
   return {
     icon: 'file',
     title: 'Preview unavailable',
-    description: 'Tolaria does not have an in-app preview for this file type.',
+    description: translate(locale, 'filePreview.previewUnavailableDescription'),
   }
 }
 
@@ -239,6 +240,7 @@ function shouldRenderImagePreview(isImage: boolean, imageSrc: string | null, ima
 
 export function FilePreviewBody(options: {
   entry: VaultEntry
+  locale?: AppLocale
   previewKind: FilePreviewKind | null
   assetSrc: string | null
   imageFailed: boolean
@@ -251,6 +253,7 @@ export function FilePreviewBody(options: {
 }) {
   const {
     entry,
+    locale = 'en',
     previewKind,
     assetSrc,
     imageFailed,
@@ -266,7 +269,7 @@ export function FilePreviewBody(options: {
   }
 
   if (previewKind === 'pdf' && assetSrc !== null) {
-    const fallback = fallbackContentForPreviewKind('pdf')
+    const fallback = fallbackContentForPreviewKind('pdf', locale)
     return (
       <PdfFilePreview
         key={assetSrc}
@@ -293,7 +296,7 @@ export function FilePreviewBody(options: {
     return <FilePreviewMedia entry={entry} mediaKind="video" mediaSrc={assetSrc} onMediaError={onVideoError} />
   }
 
-  const fallback = fallbackContentForPreviewKind(previewKind)
+  const fallback = fallbackContentForPreviewKind(previewKind, locale)
 
   return (
     <FilePreviewFallback

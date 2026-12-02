@@ -25,13 +25,13 @@ type CommitDialogCopy = {
   shortcutHint: string
 }
 
-const getDialogCopy = (commitMode: CommitMode): CommitDialogCopy => {
+const getDialogCopy = (commitMode: CommitMode, locale: AppLocale): CommitDialogCopy => {
   const submitShortcut = formatShortcutDisplay({ display: '⌘↵' })
 
   if (commitMode === 'local') {
     return {
       title: 'Commit',
-      description: 'This vault has no git remote configured. Tolaria will create a local commit only.',
+      description: translate(locale, 'git.commit.localDescription'),
       actionLabel: 'Commit',
       shortcutHint: `${submitShortcut} to commit locally`,
     }
@@ -304,7 +304,7 @@ export function CommitDialog(props: CommitDialogProps) {
   const [message, setMessage] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const suggestedMessageRef = useRef(suggestedMessage)
-  const copy = getDialogCopy(commitMode)
+  const copy = getDialogCopy(commitMode, locale)
 
   useEffect(() => {
     suggestedMessageRef.current = suggestedMessage

@@ -23,6 +23,10 @@ body.mac-chrome.mac-chrome-fullscreen {
   --tolaria-macos-traffic-light-padding: 16px;
 }
 
+body.mac-chrome.custom-window-chrome {
+  --tolaria-macos-traffic-light-padding: 16px;
+}
+
 .app__sidebar {
   flex: 0 0 auto;
   min-width: 220px;

@@ -49,9 +49,9 @@ interface AiAgentsBadgeProps {
   locale?: AppLocale
 }
 
-function resolvedGuidance(status?: VaultAiGuidanceStatus) {
+function resolvedGuidance(locale: AppLocale, status?: VaultAiGuidanceStatus) {
   if (!status || isVaultAiGuidanceStatusChecking(status)) return null
-  return { status, summary: getVaultAiGuidanceSummary(status) }
+  return { status, summary: getVaultAiGuidanceSummary(status, locale) }
 }
 
 function agentVersionSuffix(version: string | null | undefined): string {
@@ -64,7 +64,7 @@ function badgeTooltip(
   defaultAgent: AiAgentId,
   guidanceStatus?: VaultAiGuidanceStatus,
 ): string {
-  const guidance = resolvedGuidance(guidanceStatus)
+  const guidance = resolvedGuidance(locale, guidanceStatus)
   if (!hasAnyInstalledAiAgent(statuses)) return translate(locale, 'status.ai.noAgentsTooltip')
   const definition = getAiAgentDefinition(defaultAgent)
   if (!isAiAgentInstalled(statuses, defaultAgent)) {
@@ -225,7 +225,7 @@ function GuidanceMenuSection({
       <DropdownMenuSeparator />
       <DropdownMenuLabel>{translate(locale, 'status.ai.vaultGuidance')}</DropdownMenuLabel>
       <DropdownMenuItem disabled data-testid="status-ai-guidance-summary">
-        {getVaultAiGuidanceSummary(guidanceStatus)}
+        {getVaultAiGuidanceSummary(guidanceStatus, locale)}
       </DropdownMenuItem>
       {vaultAiGuidanceNeedsRestore(guidanceStatus) && guidanceStatus.canRestore && (
         <DropdownMenuItem onSelect={() => onRestoreGuidance?.()} data-testid="status-ai-guidance-restore">

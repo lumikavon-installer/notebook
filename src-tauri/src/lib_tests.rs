@@ -5,6 +5,12 @@ use super::MACOS_WEBVIEW_RESERVED_COMMAND_KEYS;
 use super::MACOS_WEBVIEW_RESERVED_COMMAND_SHIFT_KEYS;
 
 #[cfg(desktop)]
+#[test]
+fn desktop_starts_without_an_updater_configuration() {
+    assert!(super::desktop_updater_plugin(&tauri::Config::default()).is_none());
+}
+
+#[cfg(desktop)]
 use crate::asset_scope::{missing_asset_scope_roots, vault_asset_scope_roots};
 #[cfg(desktop)]
 use crate::desktop_runtime::{

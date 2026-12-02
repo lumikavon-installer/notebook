@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CircleNotch as Loader2, MagnifyingGlass, Plus, SidebarSimple, X } from '@phosphor-icons/react'
+import { CircleNotch as Loader2, MagnifyingGlass, Plus, SidebarSimple, SquaresFour, X } from '@phosphor-icons/react'
 import type { VaultEntry } from '../../types'
 import type { SortOption, SortDirection } from '../../utils/noteListHelpers'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
@@ -39,6 +39,8 @@ interface NoteListHeaderProps {
   title: string
   typeDocument: VaultEntry | null
   isEntityView: boolean
+  grid?: boolean
+  onGridChange?: (grid: boolean) => void
   isChangesView?: boolean
   listSort: SortOption
   listDirection: SortDirection
@@ -165,6 +167,8 @@ function RepositorySelectorRow({
 function HeaderActions(options: Pick<
   NoteListHeaderProps,
   | 'isEntityView'
+  | 'grid'
+  | 'onGridChange'
   | 'listSort'
   | 'listDirection'
   | 'customProperties'
@@ -178,6 +182,8 @@ function HeaderActions(options: Pick<
 }) {
   const {
     isEntityView,
+    grid,
+    onGridChange,
     listSort,
     listDirection,
     customProperties,
@@ -208,6 +214,11 @@ function HeaderActions(options: Pick<
   return (
     <div className="ml-3 flex shrink-0 items-center justify-end gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
       {!isEntityView && <SortDropdown groupLabel="__list__" current={listSort} direction={listDirection} customProperties={customProperties} locale={locale} onChange={onSortChange} />}
+      {!isEntityView && onGridChange && (
+        <Button type="button" variant="ghost" size="icon-xs" className={NOTE_LIST_ACTION_BUTTON_CLASSNAME} onClick={() => onGridChange(!grid)} title={translate(locale, 'noteList.gridView')} aria-label={translate(locale, 'noteList.gridView')} aria-pressed={grid}>
+          <SquaresFour size={16} weight={grid ? 'fill' : 'regular'} />
+        </Button>
+      )}
       <Button type="button" variant="ghost" size="icon-xs" className={NOTE_LIST_ACTION_BUTTON_CLASSNAME} onClick={onToggleSearch} title={translate(locale, 'noteList.searchAction')} aria-label={translate(locale, 'noteList.searchAction')}>
         <MagnifyingGlass size={16} />
       </Button>
@@ -336,6 +347,8 @@ export function NoteListHeader(options: NoteListHeaderProps) {
         />
         <HeaderActions
           isEntityView={isEntityView}
+          grid={options.grid}
+          onGridChange={options.onGridChange}
           listSort={listSort}
           listDirection={listDirection}
           customProperties={customProperties}

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import { normalizeStoredAiAgent } from '../lib/aiAgents'
 import { normalizeAiModelProviders } from '../lib/aiTargets'
@@ -10,7 +11,6 @@ import {
 } from '../lib/gitignoredVisibilityEvents'
 import { serializeUiLanguagePreference } from '../lib/i18n'
 import { trackThemeModeChanged } from '../lib/productAnalytics'
-import { normalizeReleaseChannel, serializeReleaseChannel } from '../lib/releaseChannel'
 import { normalizeDateDisplayFormat } from '../utils/dateDisplay'
 import { DEFAULT_THEME_MODE, normalizeThemeMode, type ThemeMode } from '../lib/themeMode'
 import type { Settings } from '../types'
@@ -71,6 +71,8 @@ const EMPTY_SETTINGS: Settings = {
   all_notes_show_images: null,
   all_notes_show_unsupported: null,
   multi_workspace_enabled: null,
+  launch_at_login: null,
+  start_silently: null,
 }
 
 function nullableBoolean(value: boolean | null | undefined): boolean | null {
@@ -91,9 +93,7 @@ function normalizeSettings(settings: Settings): Settings {
     git_provider: normalizeGitProvider(settings.git_provider),
     git_wsl_distro: nullableTrimmedString(settings.git_wsl_distro),
     autogit_use_ai_commit_messages: nullableBoolean(settings.autogit_use_ai_commit_messages),
-    release_channel: serializeReleaseChannel(
-      normalizeReleaseChannel(settings.release_channel),
-    ),
+    release_channel: null,
     automatic_update_checks_enabled: nullableBoolean(settings.automatic_update_checks_enabled),
     theme_mode: normalizeThemeMode(settings.theme_mode),
     ui_language: serializeUiLanguagePreference(settings.ui_language),
@@ -110,6 +110,8 @@ function normalizeSettings(settings: Settings): Settings {
     all_notes_show_images: nullableBoolean(settings.all_notes_show_images),
     all_notes_show_unsupported: nullableBoolean(settings.all_notes_show_unsupported),
     multi_workspace_enabled: nullableBoolean(settings.multi_workspace_enabled),
+    launch_at_login: nullableBoolean(settings.launch_at_login),
+    start_silently: nullableBoolean(settings.start_silently),
   }
 }
 
@@ -160,12 +162,40 @@ function effectiveThemeMode(settings: Settings): ThemeMode {
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>(EMPTY_SETTINGS)
   const [loaded, setLoaded] = useState(false)
+  const loadSequence = useRef(0)
+  const currentSettings = useRef(EMPTY_SETTINGS)
+
+  const acceptSettings = useCallback((value: Settings) => {
+    const previousHidden = shouldHideGitignoredFiles(currentSettings.current)
+    currentSettings.current = value
+    setSettings(value)
+    const hidden = shouldHideGitignoredFiles(value)
+    if (hidden !== previousHidden) notifyGitignoredVisibilityChanged(hidden)
+  }, [])
+
+  const refresh = useCallback(async () => {
+    const sequence = ++loadSequence.current
+    const value = normalizeSettings(await tauriCall<Settings>('get_settings', {}))
+    if (sequence === loadSequence.current) {
+      acceptSettings(value)
+    }
+  }, [acceptSettings])
+
+  useEffect(() => {
+    if (!isTauri()) return
+    let active = true
+    const subscription = listen('preferences-changed', () => {
+      if (active) void refresh().catch(() => {})
+    }).catch(() => () => {})
+    return () => { active = false; void subscription.then((unlisten) => unlisten()).catch(() => {}) }
+  }, [refresh])
 
   useEffect(() => {
     let active = true
+    const sequence = ++loadSequence.current
     void tauriCall<Settings>('get_settings', {})
       .then((value) => {
-        if (active) setSettings(normalizeSettings(value))
+        if (active && sequence === loadSequence.current) acceptSettings(normalizeSettings(value))
       })
       .catch((error: unknown) => {
         console.warn('Failed to load settings:', error)
@@ -176,32 +206,35 @@ export function useSettings() {
     return () => {
       active = false
     }
-  }, [])
+  }, [acceptSettings])
 
-  const saveSettings = useCallback(async (
+  const saveSettingsWithResult = useCallback(async (
     newSettings: Settings,
     onComplete: (succeeded: boolean) => void = ignoreSaveResult,
   ) => {
-    const previousHideGitignored = shouldHideGitignoredFiles(settings)
     const previousThemeMode = effectiveThemeMode(settings)
     const normalizedSettings = normalizeSettings(newSettings)
+    const sequence = ++loadSequence.current
     try {
-      await tauriCall<null>('save_settings', { settings: normalizedSettings })
-      setSettings(normalizedSettings)
+      const saved = await tauriCall<Settings | null>('save_settings', { settings: normalizedSettings })
+      if (sequence === loadSequence.current) acceptSettings(saved ? normalizeSettings(saved) : normalizedSettings)
       const nextThemeMode = effectiveThemeMode(normalizedSettings)
       if (previousThemeMode !== nextThemeMode) {
         trackThemeModeChanged(nextThemeMode)
       }
-      const nextHideGitignored = shouldHideGitignoredFiles(normalizedSettings)
-      if (previousHideGitignored !== nextHideGitignored) {
-        notifyGitignoredVisibilityChanged(nextHideGitignored)
-      }
       onComplete(true)
+      return true
     } catch (err) {
       console.error('Failed to save settings:', err)
       onComplete(false)
+      if (err === 'SYNC_LOCAL_CHANGED') await refresh().catch(() => {})
+      return false
     }
-  }, [settings])
+  }, [acceptSettings, refresh, settings])
+
+  const saveSettings = useCallback(async (...args: Parameters<typeof saveSettingsWithResult>) => {
+    await saveSettingsWithResult(...args)
+  }, [saveSettingsWithResult])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -219,5 +252,5 @@ export function useSettings() {
     }
   }, [saveSettings, settings])
 
-  return { settings, loaded, saveSettings }
+  return { settings, loaded, saveSettings, saveSettingsWithResult }
 }

@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { GitAddRemoteResult } from '../types'
 import { isTauri, mockInvoke } from '../mock-tauri'
+import { useAppLocale } from '../hooks/useAppPreferences'
+import { translate } from '../lib/i18n'
 
 type ConnectState = 'idle' | 'connecting'
 
@@ -71,6 +73,7 @@ async function getConnectErrorMessage({
 export function AddRemoteModal(
   { open, vaultPath, onClose, onRemoteConnected }: AddRemoteModalProps,
 ) {
+  const locale = useAppLocale()
   const [remoteUrl, setRemoteUrl] = useState('')
   const [connectState, setConnectState] = useState<ConnectState>('idle')
   const [connectError, setConnectError] = useState<string | null>(null)
@@ -128,8 +131,7 @@ export function AddRemoteModal(
         <DialogHeader>
           <DialogTitle>Add Remote</DialogTitle>
           <DialogDescription>
-            Connect this local vault to a git remote. Your existing local commits stay intact; Tolaria
-            will only connect the vault when the remote history is safe to use.
+            {translate(locale, 'git.remote.connectDescription')}
           </DialogDescription>
         </DialogHeader>
 

@@ -11,6 +11,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isTauri, mockInvoke } from '../mock-tauri'
+import { useAppLocale } from '../hooks/useAppPreferences'
+import { translate } from '../lib/i18n'
 
 type CloneStatus = 'idle' | 'cloning' | 'error'
 type CloneAttemptResult =
@@ -197,6 +199,7 @@ function CloneVaultInputs(options: CloneVaultInputsProps) {
 }
 
 function CloneVaultForm(form: CloneVaultFormState) {
+  const locale = useAppLocale()
   const { handleClone } = form
   const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -207,7 +210,7 @@ function CloneVaultForm(form: CloneVaultFormState) {
       <CloneVaultInputs {...form} />
       <p className="text-xs text-muted-foreground">
         {form.isCloning
-          ? 'Cloning repository… Tolaria will open the vault when git finishes.'
+          ? translate(locale, 'git.clone.progressDescription')
           : 'SSH keys, the git credential manager, `gh auth`, and other system git auth methods all work.'}
       </p>
       {form.cloneError && (
@@ -226,6 +229,7 @@ function CloneVaultForm(form: CloneVaultFormState) {
 }
 
 export function CloneVaultModal({ open, onClose, onVaultCloned }: CloneVaultModalProps) {
+  const locale = useAppLocale()
   const form = useCloneVaultForm(onClose, onVaultCloned)
   const { handleClose, isCloning } = form
   const handleOpenChange = useCallback((isOpen: boolean) => {
@@ -238,8 +242,7 @@ export function CloneVaultModal({ open, onClose, onVaultCloned }: CloneVaultModa
         <DialogHeader>
           <DialogTitle>Clone Git Repo</DialogTitle>
           <DialogDescription>
-            Clone any remote repository into a local vault folder. Tolaria uses your existing system git
-            configuration for authentication.
+            {translate(locale, 'git.clone.description')}
           </DialogDescription>
         </DialogHeader>
 

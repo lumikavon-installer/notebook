@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Tolaria",
+  "productName": "notebook",
   "version": "0.1.0",
-  "identifier": "club.refactoring.tolaria",
+  "identifier": "app.notebook.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5202",
@@ -14,7 +14,8 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "Tolaria",
+        "title": "notebook",
+        "visible": false,
         "width": 1400,
         "height": 900,
         "minWidth": 480,
@@ -57,7 +58,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "category": "Utility",
     "windows": {
       "webviewInstallMode": {
@@ -65,8 +66,8 @@
       }
     },
     "resources": {
-      "resources/mcp-server/**/*": "mcp-server/",
-      "resources/agent-docs/**/*": "agent-docs/"
+      "resources/mcp-server/": "mcp-server/",
+      "resources/agent-docs/": "agent-docs/"
     },
     "icon": [
       "icons/32x32.png",
@@ -81,15 +82,6 @@
       "desktop": {
         "schemes": ["tolaria"]
       }
-    },
-    "updater": {
-      "endpoints": [
-        "https://refactoringhq.github.io/tolaria/stable/latest.json"
-      ],
-      "windows": {
-        "installMode": "passive"
-      },
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4NkQ5MDI3REVCRkFGNUMKUldSY3I3L2VKNUJ0cU5JRlRZZlp3NGhnU3ZwbkVKeGVvREpmb2sxRVJndHFpVFZPNlArbEE5R1IK"
     }
   }
 }

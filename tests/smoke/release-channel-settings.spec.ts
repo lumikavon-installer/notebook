@@ -1,52 +1,37 @@
-import { test, expect } from '@playwright/test'
-import { openCommandPalette, executeCommand } from './helpers'
+import { test, expect, type Page } from '@playwright/test'
 
-async function openSettings(page: import('@playwright/test').Page) {
-  await page.locator('body').click()
-  await page.keyboard.press('Meta+,')
-  const panel = page.locator('[data-testid="settings-panel"]')
-  try {
-    await panel.waitFor({ timeout: 2000 })
-    return panel
-  } catch {
-    await openCommandPalette(page)
-    await executeCommand(page, 'Settings')
-    await panel.waitFor({ timeout: 5000 })
-  }
-  return panel
+async function openSettings(page: Page) {
+  await page.getByTestId('status-settings').click()
+  await expect(page.getByTestId('settings-panel')).toBeVisible()
+  await page.getByRole('tab', { name: /Appearance|外观/ }).click()
 }
 
-test.describe('Release channel settings', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('notebook language settings', () => {
+  test('switches between Chinese and English and remembers the choice', async ({ page }) => {
+    test.setTimeout(90_000)
     await page.goto('/')
-    await page.waitForLoadState('networkidle')
-  })
-
-  test('Settings panel defaults the release channel to Stable', async ({ page }) => {
+    await expect(page).toHaveTitle('notebook')
+    await expect(page.getByTestId('status-settings')).toBeVisible({ timeout: 60_000 })
+    const setUpLater = page.getByRole('button', { name: 'Set up later' })
+    if (await setUpLater.isVisible()) await setUpLater.click()
     await openSettings(page)
 
-    const trigger = page.locator('[data-testid="settings-release-channel"]')
-    await expect(trigger).toBeVisible()
-    await expect(trigger).toHaveAttribute('data-value', 'stable')
-
-    await trigger.click()
-    await expect(page.getByRole('option', { name: 'Stable' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Alpha' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Beta' })).toHaveCount(0)
-  })
-
-  test('Release channel can be changed to alpha and saved', async ({ page }) => {
+    await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
+    await page.getByTestId('settings-ui-language').click()
+    await page.getByRole('option', { name: '中文（简体） / Chinese' }).click()
+    await expect(page.getByTestId('settings-panel')).toContainText('设置')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+    await page.keyboard.press('Escape')
     await openSettings(page)
+    await expect(page.getByTestId('settings-ui-language')).toHaveAttribute('data-value', 'zh-CN')
 
-    const trigger = page.locator('[data-testid="settings-release-channel"]')
-    await trigger.click()
-    await page.getByRole('option', { name: 'Alpha' }).click()
-    await expect(trigger).toHaveAttribute('data-value', 'alpha')
-
-    await page.click('[data-testid="settings-save"]')
-    await page.waitForTimeout(500)
-
+    await page.getByTestId('settings-ui-language').click()
+    await page.getByRole('option', { name: 'English / 英文' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByTestId('settings-panel')).toContainText('Settings')
+    await page.getByTestId('settings-save').click()
     await openSettings(page)
-    await expect(page.locator('[data-testid="settings-release-channel"]')).toHaveAttribute('data-value', 'alpha')
+    await expect(page.getByTestId('settings-ui-language')).toHaveAttribute('data-value', 'en')
+    await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
   })
 })

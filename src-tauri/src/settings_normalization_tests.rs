@@ -52,6 +52,9 @@ fn test_settings_json_roundtrip() {
         all_notes_show_pdfs: Some(true),
         all_notes_show_images: Some(true),
         all_notes_show_unsupported: Some(false),
+        launch_at_login: Some(true),
+        start_silently: Some(true),
+        window_shortcut: Some("Ctrl+Shift+N".into()),
     };
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
@@ -100,7 +103,7 @@ fn test_save_and_load_preserves_values() {
     assert_eq!(loaded.autogit_idle_threshold_seconds, Some(90));
     assert_eq!(loaded.autogit_inactive_threshold_seconds, Some(30));
     assert_eq!(loaded.auto_advance_inbox_after_organize, Some(true));
-    assert_eq!(loaded.release_channel.as_deref(), Some("alpha"));
+    assert!(loaded.release_channel.is_none());
     assert_eq!(loaded.automatic_update_checks_enabled, Some(false));
     assert_eq!(loaded.theme_mode.as_deref(), Some("dark"));
     assert_eq!(loaded.ui_language.as_deref(), Some("zh-CN"));
@@ -168,7 +171,7 @@ fn test_save_trims_whitespace() {
     assert_eq!(loaded.git_path.as_deref(), Some("/opt/homebrew/bin/git"));
     assert_eq!(loaded.git_provider.as_deref(), Some("native"));
     assert_eq!(loaded.git_wsl_distro.as_deref(), Some("Ubuntu"));
-    assert_eq!(loaded.release_channel.as_deref(), Some("alpha"));
+    assert!(loaded.release_channel.is_none());
     assert_eq!(loaded.theme_mode.as_deref(), Some("dark"));
     assert_eq!(loaded.ui_language.as_deref(), Some("zh-CN"));
     assert_eq!(loaded.date_display_format.as_deref(), Some("iso"));

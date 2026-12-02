@@ -28,12 +28,12 @@ describe("StatusBar Discord button", () => {
 		);
 
 		const button = screen.getByRole("button", {
-			name: "Join the Tolaria Discord",
+			name: "Join the notebook Discord",
 		});
 		expect(button).toBeInTheDocument();
 		fireEvent.focus(button);
 		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Join the Tolaria Discord",
+			"Join the notebook Discord",
 		);
 
 		fireEvent.click(button);

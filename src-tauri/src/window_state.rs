@@ -13,7 +13,13 @@ const MIN_WINDOW_WIDTH: u32 = 480;
 const MIN_WINDOW_HEIGHT: u32 = 400;
 
 #[derive(Debug, Default)]
-pub(crate) struct MainWindowFrameState(Mutex<Option<WindowFrame>>);
+pub(crate) struct MainWindowFrameState(Mutex<CachedWindowState>);
+
+#[derive(Debug, Default)]
+struct CachedWindowState {
+    frame: Option<WindowFrame>,
+    maximized: bool,
+}
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 struct WindowFrame {
@@ -34,6 +40,8 @@ struct ScreenArea {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct PersistedWindowState {
     main: Option<WindowFrame>,
+    #[serde(default)]
+    maximized: bool,
     #[serde(default)]
     coordinate_space: WindowFrameCoordinateSpace,
 }
@@ -95,7 +103,7 @@ fn restore_main_window_state_from_handle(app_handle: &AppHandle) {
 }
 
 fn restore_main_window_frame(app_handle: &AppHandle, window: &WebviewWindow, phase: &str) {
-    let Some(frame) = read_main_window_frame(window_scale_factor(window)) else {
+    let Some((frame, maximized)) = read_main_window_state(window_scale_factor(window)) else {
         return;
     };
     let areas = current_screen_areas(window);
@@ -103,32 +111,51 @@ fn restore_main_window_frame(app_handle: &AppHandle, window: &WebviewWindow, pha
         return;
     };
 
+    if maximized && window.is_maximized().unwrap_or(false) {
+        cache_frame(app_handle, restored_frame);
+        cache_maximized(app_handle, true);
+        return;
+    }
     if let Err(err) = apply_window_frame(window, restored_frame) {
         log::warn!("Failed to restore main window state {phase}: {err}");
         return;
     }
 
     cache_frame(app_handle, restored_frame);
+    cache_maximized(app_handle, maximized);
+    if maximized {
+        if let Err(err) = window.maximize() {
+            log::warn!("Failed to restore maximized window {phase}: {err}");
+        }
+    }
 }
 
 fn cache_current_normal_frame(app_handle: &AppHandle) {
+    let Some(window) = app_handle.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    if window.is_minimized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    cache_maximized(app_handle, window.is_maximized().unwrap_or(false));
     if let Some(frame) = current_normal_main_window_frame(app_handle) {
         cache_frame(app_handle, frame);
     }
 }
 
 fn save_main_window_frame(app_handle: &AppHandle) {
+    cache_current_normal_frame(app_handle);
     let frame = current_normal_main_window_frame(app_handle).or_else(|| cached_frame(app_handle));
-    write_main_window_frame_if_available(frame);
+    write_main_window_frame_if_available(frame, cached_maximized(app_handle));
 }
 
 fn save_cached_main_window_frame(app_handle: &AppHandle) {
-    write_main_window_frame_if_available(cached_frame(app_handle));
+    write_main_window_frame_if_available(cached_frame(app_handle), cached_maximized(app_handle));
 }
 
-fn write_main_window_frame_if_available(frame: Option<WindowFrame>) {
+fn write_main_window_frame_if_available(frame: Option<WindowFrame>, maximized: bool) {
     if let Some(frame) = frame {
-        if let Err(err) = write_main_window_frame(frame) {
+        if let Err(err) = write_main_window_state(frame, maximized) {
             log::warn!("Failed to save main window state: {err}");
         }
     }
@@ -266,24 +293,45 @@ fn clamp_axis(value: i32, size: u32, area_start: i32, area_size: u32) -> i32 {
 fn cache_frame(app_handle: &AppHandle, frame: WindowFrame) {
     let state: tauri::State<'_, MainWindowFrameState> = app_handle.state();
     if let Ok(mut cached_frame) = state.0.lock() {
-        *cached_frame = Some(frame);
+        cached_frame.frame = Some(frame);
     };
 }
 
 fn cached_frame(app_handle: &AppHandle) -> Option<WindowFrame> {
     let state: tauri::State<'_, MainWindowFrameState> = app_handle.state();
-    state.0.lock().ok().and_then(|cached_frame| *cached_frame)
+    state.0.lock().ok().and_then(|cached| cached.frame)
+}
+
+fn cache_maximized(app_handle: &AppHandle, maximized: bool) {
+    let state: tauri::State<'_, MainWindowFrameState> = app_handle.state();
+    if let Ok(mut cached) = state.0.lock() {
+        cached.maximized = maximized;
+    };
+}
+
+fn cached_maximized(app_handle: &AppHandle) -> bool {
+    let state: tauri::State<'_, MainWindowFrameState> = app_handle.state();
+    state
+        .0
+        .lock()
+        .map(|cached| cached.maximized)
+        .unwrap_or(false)
 }
 
 fn window_state_path() -> Result<PathBuf, String> {
     crate::settings::preferred_app_config_path(WINDOW_STATE_FILE)
 }
 
-fn read_main_window_frame(scale_factor: f64) -> Option<WindowFrame> {
-    read_main_window_frame_at(&window_state_path().ok()?, scale_factor)
+fn read_main_window_state(scale_factor: f64) -> Option<(WindowFrame, bool)> {
+    read_main_window_state_at(&window_state_path().ok()?, scale_factor)
 }
 
+#[cfg(test)]
 fn read_main_window_frame_at(path: &Path, scale_factor: f64) -> Option<WindowFrame> {
+    read_main_window_state_at(path, scale_factor).map(|(frame, _)| frame)
+}
+
+fn read_main_window_state_at(path: &Path, scale_factor: f64) -> Option<(WindowFrame, bool)> {
     let content = fs::read_to_string(path).ok()?;
     let persisted: PersistedWindowState = serde_json::from_str(&content).ok()?;
     persisted
@@ -294,13 +342,23 @@ fn read_main_window_frame_at(path: &Path, scale_factor: f64) -> Option<WindowFra
                 .to_logical_frame(frame, scale_factor)
         })
         .filter(is_valid_saved_frame)
+        .map(|frame| (frame, persisted.maximized))
 }
 
-fn write_main_window_frame(frame: WindowFrame) -> Result<(), String> {
-    write_main_window_frame_at(&window_state_path()?, frame)
+fn write_main_window_state(frame: WindowFrame, maximized: bool) -> Result<(), String> {
+    write_main_window_state_at(&window_state_path()?, frame, maximized)
 }
 
+#[cfg(test)]
 fn write_main_window_frame_at(path: &Path, frame: WindowFrame) -> Result<(), String> {
+    write_main_window_state_at(path, frame, false)
+}
+
+fn write_main_window_state_at(
+    path: &Path,
+    frame: WindowFrame,
+    maximized: bool,
+) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create window state directory: {e}"))?;
@@ -308,6 +366,7 @@ fn write_main_window_frame_at(path: &Path, frame: WindowFrame) -> Result<(), Str
 
     let persisted = PersistedWindowState {
         main: Some(frame),
+        maximized,
         coordinate_space: WindowFrameCoordinateSpace::Logical,
     };
     let json = serde_json::to_string_pretty(&persisted)
@@ -537,6 +596,16 @@ mod tests {
         assert!(!saves_live_main_window_frame_on_event(
             &WindowEvent::Destroyed
         ));
+    }
+
+    #[test]
+    fn persists_maximized_state_with_the_normal_frame() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("window-state.json");
+        let saved = frame(80, 120, 1100, 700);
+
+        write_main_window_state_at(&path, saved, true).unwrap();
+        assert_eq!(read_main_window_state_at(&path, 1.0), Some((saved, true)));
     }
 
     #[test]

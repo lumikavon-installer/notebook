@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preference-sync-status"
+description = "Enables the preference_sync_status command without any pre-configured scope."
+commands.allow = ["preference_sync_status"]
+
+[[permission]]
+identifier = "deny-preference-sync-status"
+description = "Denies the preference_sync_status command without any pre-configured scope."
+commands.deny = ["preference_sync_status"]

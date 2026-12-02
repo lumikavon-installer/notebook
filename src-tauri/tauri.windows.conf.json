@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installMode": "perMachine",
+        "languages": ["English", "SimpChinese"],
+        "displayLanguageSelector": true,
+        "installerHooks": "installer/notebook.nsh"
+      }
+    },
+    "resources": {
+      "cli/notebook-cli.cmd": "notebook-cli.cmd",
+      "cli/notebook-cli-system32.cmd": "notebook-cli-system32.cmd"
+    }
+  }
+}

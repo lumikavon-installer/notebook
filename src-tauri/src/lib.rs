@@ -18,6 +18,8 @@ pub mod copilot_cli;
 mod copilot_discovery;
 #[cfg(desktop)]
 mod desktop_runtime;
+#[cfg(desktop)]
+mod desktop_shell;
 pub mod frontmatter;
 pub mod git;
 pub mod hermes_cli;
@@ -41,6 +43,10 @@ mod pi_discovery;
 mod pi_events;
 pub mod search;
 pub mod settings;
+#[cfg(desktop)]
+mod preference_sync;
+#[cfg(desktop)]
+mod preference_sync_runtime;
 pub mod telemetry;
 pub mod vault;
 mod vault_instance;
@@ -103,14 +109,11 @@ fn focus_main_window(app_handle: &tauri::AppHandle) {
 
 #[cfg(desktop)]
 fn with_desktop_entry_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    let builder = if vault_instance::is_separate_vault_instance() {
-        builder
-    } else {
-        builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+    builder
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             focus_main_window(app);
         }))
-    };
-    builder.plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_deep_link::init())
 }
 
 #[cfg(desktop)]
@@ -136,17 +139,37 @@ fn setup_desktop_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
     setup_native_desktop_menu(app)?;
     setup_custom_window_chrome(app)?;
     window_state::restore_main_window_state(app);
-    show_debug_main_window(app);
+    if let Err(error) = desktop_shell::setup_tray(app.handle()) {
+        log::warn!("System tray unavailable: {error}");
+    }
+    if let Err(error) = desktop_shell::setup_shortcut(app.handle()) {
+        log::warn!("Global shortcut unavailable: {error}");
+    }
+    desktop_shell::apply_startup_window_visibility(app.handle());
+    center_debug_main_window(app);
     Ok(())
 }
 
 #[cfg(desktop)]
 fn install_desktop_runtime_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    app.handle()
-        .plugin(tauri_plugin_updater::Builder::new().build())?;
+    if let Some(plugin) = desktop_updater_plugin(app.config()) {
+        app.handle().plugin(plugin)?;
+    }
     app.handle().plugin(tauri_plugin_process::init())?;
     app.handle().plugin(tauri_plugin_opener::init())?;
+    app.handle().plugin(tauri_plugin_autostart::init(
+        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+        Some(vec![desktop_shell::AUTOSTART_ARG]),
+    ))?;
     Ok(())
+}
+
+#[cfg(desktop)]
+fn desktop_updater_plugin(
+    config: &tauri::Config,
+) -> Option<tauri::plugin::TauriPlugin<tauri::Wry, tauri_plugin_updater::Config>> {
+    app_updater::has_update_endpoint(config.plugins.0.get("updater"))
+        .then(|| tauri_plugin_updater::Builder::new().build())
 }
 
 #[cfg(desktop)]
@@ -158,36 +181,28 @@ fn setup_native_desktop_menu(app: &mut tauri::App) -> Result<(), Box<dyn std::er
 }
 
 #[cfg(debug_assertions)]
-fn show_debug_main_window(app: &mut tauri::App) {
+fn center_debug_main_window(app: &mut tauri::App) {
     use tauri::Manager;
 
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
         let _ = window.center();
-        let _ = window.set_focus();
     }
 }
 
 #[cfg(not(debug_assertions))]
-fn show_debug_main_window(_app: &mut tauri::App) {}
+fn center_debug_main_window(_app: &mut tauri::App) {}
 
 fn should_use_native_desktop_menu(target_os: &str) -> bool {
     target_os == "macos"
 }
 
-#[cfg(all(desktop, any(target_os = "linux", target_os = "windows")))]
+#[cfg(desktop)]
 fn setup_custom_window_chrome(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use tauri::Manager;
 
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_decorations(false);
     }
-    Ok(())
-}
-
-#[cfg(not(all(desktop, any(target_os = "linux", target_os = "windows"))))]
-fn setup_custom_window_chrome(_app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
@@ -262,6 +277,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     {
         desktop_runtime::spawn_startup_tasks();
+        preference_sync_runtime::start(app.handle());
         desktop_runtime::spawn_initial_ws_bridge_sync(app);
     }
 
@@ -347,6 +363,7 @@ macro_rules! app_invoke_handler {
             commands::delete_vault_folder,
             commands::batch_archive_notes,
             commands::get_settings,
+            commands::get_launch_at_login,
             macos_fullscreen_escape::set_macos_dismissable_escape_surface_open,
             commands::get_ai_workspace_sessions,
             commands::check_for_app_update,
@@ -357,6 +374,14 @@ macro_rules! app_invoke_handler {
             commands::update_current_window_min_size,
             commands::perform_current_window_titlebar_double_click,
             commands::save_settings,
+            #[cfg(desktop)]
+            commands::preference_sync_status,
+            #[cfg(desktop)]
+            commands::preference_sync_now,
+            #[cfg(desktop)]
+            commands::preference_sync_set_enabled,
+            #[cfg(desktop)]
+            commands::preference_sync_set_auto,
             commands::save_ai_workspace_sessions,
             commands::download_and_install_app_update,
             commands::load_vault_list,
@@ -401,6 +426,9 @@ fn handle_run_event(app_handle: &tauri::AppHandle, event: &tauri::RunEvent) {
     use tauri::Manager;
 
     window_state::handle_run_event(app_handle, event);
+    if matches!(event, tauri::RunEvent::Ready) {
+        desktop_shell::enforce_silent_start(app_handle);
+    }
 
     if let tauri::RunEvent::Exit = event {
         let state: tauri::State<'_, desktop_runtime::WsBridgeChild> = app_handle.state();
@@ -431,6 +459,10 @@ pub fn run() {
 
     with_invoke_handler(builder)
         .setup(setup_app)
+        .on_window_event(|window, event| {
+            #[cfg(desktop)]
+            desktop_shell::handle_window_event(window, event);
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {

@@ -31,7 +31,7 @@ describe("App.onboarding", () => {
 
 		await waitFor(
 			() => {
-				expect(screen.getByText("Help improve Tolaria")).toBeInTheDocument();
+				expect(screen.getByText("Help improve notebook")).toBeInTheDocument();
 			},
 			{ timeout: SLOW_APP_READY_TIMEOUT_MS },
 		);
@@ -73,7 +73,7 @@ describe("App.onboarding", () => {
 
 			await waitFor(
 				() => {
-					expect(screen.getByText("Help improve Tolaria")).toBeInTheDocument();
+					expect(screen.getByText("Help improve notebook")).toBeInTheDocument();
 				},
 				{ timeout: SLOW_APP_READY_TIMEOUT_MS },
 			);
@@ -177,7 +177,7 @@ describe("App.onboarding", () => {
 		render(<App />);
 
 		await waitFor(() => {
-			expect(screen.getByText("Welcome to Tolaria")).toBeInTheDocument();
+			expect(screen.getByText("Welcome to notebook")).toBeInTheDocument();
 		});
 		expect(screen.getByTestId("welcome-open-folder")).toHaveTextContent(
 			"Open existing vault",

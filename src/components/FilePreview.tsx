@@ -202,7 +202,7 @@ function FilePreviewLayout(options: {
         onCopyFilePath={onCopyFilePath ? actions.handleCopyFilePath : undefined}
         onCopyDeepLink={onCopyDeepLink ? actions.handleCopyDeepLink : undefined} />
       <div className="min-h-0 flex-1 overflow-auto bg-background">
-        <FilePreviewBody entry={entry}
+        <FilePreviewBody entry={entry} locale={locale}
           previewKind={previewKindForBody(previewKind, failures.mediaFailed, externalMediaPreview)}
           assetSrc={assetSrc} imageFailed={failures.imageFailed} canOpenExternal={canUseFileActions}
           onImageError={failures.handleImageError} onAudioError={failures.handleAudioError}

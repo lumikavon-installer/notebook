@@ -116,7 +116,6 @@ import { areAutomaticUpdateChecksEnabled } from "./lib/automaticUpdateChecks";
 import { areGitFeaturesEnabled } from "./lib/gitSettings";
 import { translate } from "./lib/i18n";
 import { resolvePlatformCapabilities } from "./lib/platformCapabilities";
-import { normalizeReleaseChannel } from "./lib/releaseChannel";
 import { trackEvent } from "./lib/telemetry";
 import { buildVaultAiGuidanceRefreshKey } from "./lib/vaultAiGuidance";
 import { createVaultBackend } from "./lib/vaultBackend";
@@ -276,7 +275,7 @@ function MainApp({
 		void openExternalUrl(TOLARIA_DOCS_URL);
 	}, []);
 	const networkStatus = useNetworkStatus();
-	const { settings, loaded: settingsLoaded, saveSettings } = useSettings();
+	const { settings, loaded: settingsLoaded, saveSettings, saveSettingsWithResult } = useSettings();
 	const aiFeaturesEnabled = areAiFeaturesEnabled(settings);
 
 	// onSwitch closure captures `notes` declared below — safe because it's only
@@ -1578,7 +1577,7 @@ function MainApp({
 
 	const handleCheckForUpdates = useCallback(async () => {
 		if (updateStatus.state === "downloading") {
-			setToastMessage("Update is downloading…");
+			setToastMessage(translate(appLocale, "update.downloading", { version: updateStatus.displayVersion }));
 			return;
 		}
 		if (updateStatus.state === "ready") {
@@ -1588,16 +1587,13 @@ function MainApp({
 		setToastMessage(translate(appLocale, "update.checking"));
 		const result = await updateActions.checkForUpdates();
 		if (result.kind === "up-to-date") {
-			const checkedChannel = normalizeReleaseChannel(settings.release_channel);
-			setToastMessage(
-				`No newer ${checkedChannel} update is available right now`,
-			);
+			setToastMessage(translate(appLocale, "update.noUpdate"));
 		} else if (result.kind === "available") {
-			setToastMessage(`Tolaria ${result.displayVersion} is available`);
+			setToastMessage(`notebook ${result.displayVersion} ${translate(appLocale, "update.available")}`);
 		} else {
 			setToastMessage(result.message);
 		}
-	}, [appLocale, settings.release_channel, updateActions, updateStatus.state]);
+	}, [appLocale, updateActions, updateStatus]);
 
 	const handleRepairVault = useCallback(async () => {
 		if (!resolvedPath) return;
@@ -1615,7 +1611,7 @@ function MainApp({
 	}, [refreshVaultAiGuidance, resolvedPath, vault]);
 
 	const restoreVaultAiGuidance = useCallback(
-		async (successToast: string | null = "Tolaria AI guidance restored") => {
+		async (successToast: string | null = translate(appLocale, "ai.guidanceRestored")) => {
 			if (!resolvedPath) return;
 			try {
 				const tauriInvoke = isTauri() ? invoke : mockInvoke;
@@ -1626,10 +1622,10 @@ function MainApp({
 				await refreshVaultAiGuidance();
 				if (successToast) setToastMessage(successToast);
 			} catch (err) {
-				setToastMessage(`Failed to restore Tolaria AI guidance: ${err}`);
+				setToastMessage(translate(appLocale, "ai.guidanceRestoreFailed", { error: String(err) }));
 			}
 		},
-		[refreshVaultAiGuidance, resolvedPath, vault],
+		[appLocale, refreshVaultAiGuidance, resolvedPath, vault],
 	);
 
 	const activeCommandEntry = useMemo(() => {
@@ -2612,7 +2608,7 @@ function MainApp({
 					onUpdateWorkspaceIdentity={vaultSwitcher.updateWorkspaceIdentity}
 					isGitVault={gitRepoState !== "missing"}
 					vaultPath={resolvedPath}
-					onSave={saveSettings}
+					onSave={saveSettingsWithResult}
 					onCopyMcpConfig={mcpSetupDialog.copyManualConfig}
 					explicitOrganizationEnabled={explicitOrganizationEnabled}
 					onSaveExplicitOrganization={handleSaveExplicitOrganization}

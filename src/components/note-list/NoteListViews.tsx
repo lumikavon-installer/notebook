@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import type { VaultEntry } from '../../types'
 import type { SortOption, SortDirection, SortConfig, RelationshipGroup } from '../../utils/noteListHelpers'
@@ -95,6 +96,7 @@ const BOTTOM_OVERLAY_COMPONENTS = { Footer: BottomOverlaySpacer }
 const NO_EXTRA_COMPONENTS = {}
 
 interface ListViewProps {
+  grid?: boolean
   isArchivedView?: boolean
   isChangesView?: boolean
   isInboxView?: boolean
@@ -119,7 +121,21 @@ export function ListView(props: ListViewProps) {
     virtuosoRef,
     locale = 'en',
     hasBottomOverlay,
+    grid = false,
   } = props
+  const rows = useMemo(() => {
+    if (!grid) return []
+    const result: VaultEntry[][] = []
+    for (let index = 0; index < searched.length; index += 2) result.push(searched.slice(index, index + 2))
+    return result
+  }, [grid, searched])
+  const setGridRef = useCallback((handle: VirtuosoHandle | null) => {
+    if (!virtuosoRef) return
+    virtuosoRef.current = handle && {
+      ...handle,
+      scrollIntoView: (location) => handle.scrollIntoView({ ...location, index: Math.floor(location.index / 2) }),
+    }
+  }, [virtuosoRef])
   const emptyText = resolveEmptyText({
     isChangesView: !!isChangesView,
     changesError: changesError ?? null,
@@ -134,6 +150,29 @@ export function ListView(props: ListViewProps) {
       <div className="h-full overflow-y-auto">
         <EmptyMessage text={emptyText} />
         {hasBottomOverlay && <BottomOverlaySpacer />}
+      </div>
+    )
+  }
+
+  if (grid) {
+    return (
+      <div data-testid="note-list-grid" className="h-full">
+        <Virtuoso
+          ref={setGridRef}
+          style={{ height: '100%' }}
+          data={rows}
+          overscan={200}
+          components={hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS}
+          itemContent={(_index, row) => (
+            <div className="grid grid-cols-2 gap-2 px-2 pt-2">
+              {row.map((entry) => (
+                <div key={entry.path} className="min-w-0 overflow-hidden rounded-md border border-border [&>[role=option]]:h-full">
+                  {renderItem(entry)}
+                </div>
+              ))}
+            </div>
+          )}
+        />
       </div>
     )
   }

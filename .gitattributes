@@ -1,0 +1,2 @@
+src-tauri/cli/notebook-cli text eol=lf
+scripts/test-notebook-cli.sh text eol=lf

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "application-commands",
+  "description": "Retain the existing local application command surface when application ACLs are enabled.",
+  "windows": ["*"],
+  "permissions": ["allow-application-commands"]
+}

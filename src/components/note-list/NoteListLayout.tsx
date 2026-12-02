@@ -1,4 +1,7 @@
 import { BulkActionBar } from '../BulkActionBar'
+import { useSyncExternalStore } from 'react'
+import { getVaultConfig, subscribeVaultConfig, updateVaultConfigField } from '../../utils/vaultConfigStore'
+import { trackEvent } from '../../lib/telemetry'
 import { FilterPills } from './FilterPills'
 import { NoteListHeader } from './NoteListHeader'
 import { EntityView, ListView } from './NoteListViews'
@@ -7,6 +10,8 @@ import type { useNoteListModel } from './useNoteListModel'
 type NoteListLayoutProps = ReturnType<typeof useNoteListModel> & {
   handleBulkOrganize?: () => void
 }
+
+type PresentationProps = { grid: boolean; onGridChange: (grid: boolean) => void }
 
 const NOTE_LIST_LOADING_ROWS = [
   { id: 'wide', title: 184, line: 254, selected: false },
@@ -105,7 +110,7 @@ function NoteListContent(
   | 'locale'
   | 'loading'
   | 'showFilterPills'
-  >,
+  > & Pick<PresentationProps, 'grid'>,
 ) {
   const {
     entitySelection,
@@ -125,6 +130,7 @@ function NoteListContent(
     locale,
     loading,
     showFilterPills,
+    grid,
   } = options
   return (
     <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
@@ -144,6 +150,7 @@ function NoteListContent(
         />
       ) : (
         <ListView
+          grid={grid}
           isArchivedView={isArchivedView}
           isChangesView={isChangesView}
           isInboxView={isInboxView}
@@ -188,7 +195,7 @@ function NoteListBody(
   | 'filterCounts'
   | 'onNoteListFilterChange'
   | 'loading'
-  >,
+  > & Pick<PresentationProps, 'grid'>,
 ) {
   const {
     handleListKeyDown,
@@ -216,6 +223,7 @@ function NoteListBody(
     filterCounts,
     onNoteListFilterChange,
     loading,
+    grid,
   } = options
   return (
     <div
@@ -232,6 +240,7 @@ function NoteListBody(
       data-testid="note-list-container"
     >
       <NoteListContent
+        grid={grid}
         entitySelection={entitySelection}
         searchedGroups={searchedGroups}
         query={query}
@@ -289,7 +298,7 @@ function NoteListLayoutHeader(
   | 'toggleSearch'
   | 'setSearch'
   | 'handleSearchKeyDown'
-  >,
+  > & PresentationProps,
 ) {
   const {
     title,
@@ -315,9 +324,13 @@ function NoteListLayoutHeader(
     toggleSearch,
     setSearch,
     handleSearchKeyDown,
+    grid,
+    onGridChange,
   } = options
   return (
     <NoteListHeader
+      grid={grid}
+      onGridChange={onGridChange}
       title={title}
       typeDocument={typeDocument}
       isEntityView={isEntityView}
@@ -390,6 +403,12 @@ export function NoteListLayout({
   handleNoteListPanelFocusCapture,
   ...contentProps
 }: NoteListLayoutProps) {
+  const config = useSyncExternalStore(subscribeVaultConfig, getVaultConfig, getVaultConfig)
+  const grid = config.note_list_view === 'grid'
+  const onGridChange = (next: boolean) => {
+    updateVaultConfigField('note_list_view', next ? 'grid' : 'list')
+    trackEvent('note_list_presentation_changed', { mode: next ? 'grid' : 'list' })
+  }
   return (
     <div
       ref={noteListPanelRef}
@@ -398,8 +417,8 @@ export function NoteListLayout({
       onBlurCapture={handleNoteListPanelBlurCapture}
       onFocusCapture={handleNoteListPanelFocusCapture}
     >
-      <NoteListLayoutHeader {...contentProps} />
-      <NoteListBody {...contentProps} />
+      <NoteListLayoutHeader {...contentProps} grid={grid} onGridChange={onGridChange} />
+      <NoteListBody {...contentProps} grid={grid} />
       <NoteListFooter {...contentProps} />
     </div>
   )

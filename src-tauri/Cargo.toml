@@ -1,5 +1,5 @@
 [package]
-name = "tolaria"
+name = "notebook"
 version = "0.1.0"
 description = "Personal knowledge and life management app"
 authors = ["Luca Rossi"]
@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "tolaria_lib"
+name = "notebook_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -21,8 +21,9 @@ serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.9"
 log = "0.4"
 notify = "6.1"
-tauri = { version = "2.11.5", features = ["macos-private-api", "protocol-asset", "image-png"] }
+tauri = { version = "2.11.5", features = ["macos-private-api", "protocol-asset", "image-png", "tray-icon"] }
 tauri-plugin-log = "2"
+tauri-plugin-autostart = "2"
 gray_matter = "0.2"
 walkdir = "2"
 chrono = { version = "0.4", features = ["serde"] }
@@ -41,6 +42,7 @@ tauri-plugin-prevent-default = "4.0.4"
 sentry = "0.37"
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
+fs2 = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 tauri-plugin-deep-link = "2.4.9"
 tauri-plugin-single-instance = { version = "2.4.2", features = ["deep-link"] }
@@ -53,3 +55,7 @@ objc2-foundation = "0.3.2"
 png = "0.17.16"
 
 [dev-dependencies]
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+ai-config-sync = { path = "../../2-ai-config-manager/integrations/rust" }
+tauri-plugin-global-shortcut = "=2.3.1"

@@ -1,5 +1,57 @@
 # Abstractions
 
+## Desktop portable preference sync
+
+- `PreferencesAdapter` implements the shared `ConfigAdapter` contract with a
+  strict typed allowlist, canonical digest CAS, and a merge preserving local-only
+  and unknown JSON fields. It uses `settings::with_settings_lock` and
+  `atomic_settings_write`, also used by ordinary saves.
+- `SettingsSnapshot` flattens settings plus an IPC-only `settings_revision`.
+  `save_draft` rejects stale revisions with `SYNC_LOCAL_CHANGED`.
+- `PreferenceSync` retains the shared bridge for the desktop process. Four
+  explicitly permissioned blocking commands expose status, manual sync,
+  enablement and per-app automatic participation without rewriting global policy.
+- `PreferenceSyncSection` reuses existing settings controls. `useSettings` listens
+  for `preferences-changed`; Settings drafts retain their original revision when
+  edited, and a failed save stays open. The only new analytics event is
+  `preference_sync_manual` with categorical `success` / `failure` results.
+
+## Desktop Shell and Launch at Login
+
+`desktop_shell` owns the tray lifecycle, close-to-tray behavior, login
+registration and silent-start decision. The tray icon is the themed NOTE icon
+(light/dark plus vault tint), not a separate asset. Settings store
+`launch_at_login` and `start_silently`; the native layer mirrors the former to the
+operating system and applies the latter only when the `--autostart` argument is
+present. See ADR 0284.
+`desktop_shell` also registers a configurable shortcut (Alt+N by default) and
+restores a hidden or minimized main window, or hides a visible one when a tray is
+available. See ADR 0291.
+
+`window_state` preserves the normal frame and maximized state across restarts.
+`LinuxTitlebar` supplies custom titlebar controls and resizing on all desktop
+platforms. The single-instance plugin handles every desktop launch; separate
+vault processes are disabled while in-process note windows remain available.
+See ADRs 0289 and 0290.
+
+`SettingsBodyNav` renders horizontal tabs, preserving drafts across sections.
+`NoteListLayout` stores list/grid presentation in the vault configuration;
+grid rows use the existing virtual list and selection model. CLI packaging and
+the shared text icon are described in ADRs 0288 and 0292.
+
+## notebook Desktop Preferences and Updates
+
+`SettingsPanel` saves language selection immediately through `useSettings` while
+retaining unrelated settings drafts. `useAppPreferences` applies the persisted
+locale to the interface and document language. `translate` replaces the legacy
+brand in catalog templates before inserting user values, preserving note and
+vault names.
+
+Desktop settings normalize legacy `release_channel` values to null. The native
+`app_updater` uses explicit updater endpoints; startup installs its plugin only
+when an endpoint is configured. Installer resources preserve relative directory
+paths. See ADR 0282 and [NOTEBOOK-CHANGES.md](./NOTEBOOK-CHANGES.md).
+
 ## Desktop Note Save Transport
 
 `persistContent` sends native desktop saves through `save_note_content_bytes`
@@ -1960,7 +2012,7 @@ No indexing step required — search runs directly against the filesystem.
 - Supports adding, removing, hiding/restoring vaults
 - MCP `attach_vault` and `clone_vault` write through the same registry, preserve the current active vault, update the calling MCP service immediately, and notify running renderers to reload mounted-workspace metadata. Attach never initializes Git; clone stages into a temporary sibling before atomic publication and delegates authentication to system Git.
 - Persists workspace aliases, colors, mount state, and the default new-note destination for the unified graph. `src/shared/workspaceColorContract.json` owns the ordered renderer color keys and the optional light/dark native icon tint for each key; Rust uses the same contract to normalize persisted colors and launch arguments, so these boundaries cannot drift from the picker.
-- Opens a vault in a separate application process through `open_vault_in_new_window`; on macOS this produces an independent Dock and Command-Tab identity whose droplet icon uses the vault accent color. Contract colors without a native tint (`pink` and `gray`) explicitly use the contract's default blue tint.
+- Opens a vault in a separate application process through `open_vault_in_new_window`; on macOS this produces an independent Dock and Command-Tab identity whose cloud icon uses the vault accent color. Contract colors without a native tint (`pink` and `gray`) explicitly use the contract's default blue tint.
 - Default vault: public Getting Started starter vault cloned on demand
 
 Mounted workspaces are loaded together by `useVaultLoader` for note-list, quick-open, keyword search, wikilink navigation, and saved View discovery. Workspace switching remains a focus operation for per-vault capabilities (Git status, folders, AutoGit, watchers, and repair commands), not a graph isolation boundary.

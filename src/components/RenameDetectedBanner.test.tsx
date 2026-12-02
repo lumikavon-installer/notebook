@@ -17,7 +17,7 @@ describe('RenameDetectedBanner', () => {
 
   it('shows banner with rename count', () => {
     render(<RenameDetectedBanner renames={renames} onUpdate={vi.fn()} onDismiss={vi.fn()} />)
-    expect(screen.getByText(/2 files? renamed/i)).toBeInTheDocument()
+    expect(screen.getByText('Files renamed outside notebook: 2. Update wikilinks?')).toBeInTheDocument()
   })
 
   it('shows Update wikilinks button', () => {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Settings } from '../types'
@@ -36,6 +36,7 @@ describe('SettingsPanel persisted updates', () => {
     const view = render(
       <SettingsPanel open={true} settings={settings} onSave={vi.fn()} onClose={vi.fn()} />
     )
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Content' }), { button: 0 })
     const initialControl = within(screen.getByTestId('settings-all-notes-show-images')).getByRole('switch')
     const scrollArea = screen.getByTestId('settings-scroll-area')
     scrollArea.scrollTop = 420

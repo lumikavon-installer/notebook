@@ -3,6 +3,7 @@ use std::process::Command;
 
 #[cfg(desktop)]
 use crate::menu;
+#[cfg(not(desktop))]
 use crate::settings::Settings;
 use crate::vault_list;
 use crate::vault_list::VaultList;
@@ -391,14 +392,73 @@ pub fn get_build_number(app_handle: tauri::AppHandle) -> String {
     parse_build_label(&version)
 }
 
+#[cfg(not(desktop))]
 #[tauri::command]
 pub fn get_settings() -> Result<Settings, String> {
     crate::settings::get_settings()
 }
 
+#[cfg(desktop)]
 #[tauri::command]
-pub fn save_settings(settings: Settings) -> Result<(), String> {
-    crate::settings::save_settings(settings)
+pub fn get_launch_at_login(app_handle: tauri::AppHandle) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+
+    app_handle
+        .autolaunch()
+        .is_enabled()
+        .map_err(|error| format!("Failed to read launch-at-login state: {error}"))
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub fn get_launch_at_login(_app_handle: tauri::AppHandle) -> Result<bool, String> {
+    Ok(false)
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub fn save_settings(app_handle: tauri::AppHandle, settings: Settings) -> Result<(), String> {
+    let launch_at_login = settings.launch_at_login;
+    crate::settings::save_settings(settings)?;
+
+    #[cfg(desktop)]
+    if let Err(error) = crate::desktop_shell::sync_autostart(&app_handle, launch_at_login) {
+        log::warn!("{error}");
+    }
+
+    #[cfg(not(desktop))]
+    let _ = (&app_handle, launch_at_login);
+
+    Ok(())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn get_settings() -> Result<crate::preference_sync::SettingsSnapshot, String> {
+    super::blocking::run_blocking(crate::preference_sync::snapshot)
+        .await
+        .map_err(|_| "SYNC_CONFIG")?
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn save_settings(
+    app_handle: tauri::AppHandle,
+    settings: crate::preference_sync::SettingsSnapshot,
+) -> Result<crate::preference_sync::SettingsSnapshot, String> {
+    super::blocking::run_blocking(move || {
+        let shortcut = settings.settings.window_shortcut.clone();
+        let saved = crate::desktop_shell::save_with_shortcut(&app_handle, shortcut.as_deref(), || crate::preference_sync::save_draft(settings))?;
+        if let Err(error) =
+            crate::desktop_shell::sync_autostart(&app_handle, saved.settings.launch_at_login)
+        {
+            log::warn!("{error}");
+        }
+        crate::preference_sync_runtime::local_changed(&app_handle);
+        Ok(saved)
+    })
+    .await
+    .map_err(|_| "SYNC_CONFIG")?
 }
 
 #[tauri::command]

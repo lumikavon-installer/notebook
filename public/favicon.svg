@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🌳</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="216" fill="#f7f7f7"/>
+  <g fill="#202020">
+    <path d="M190 192h72l120 153V192h70v256h-70L260 292v156h-70z"/>
+    <path fill-rule="evenodd" d="M692 192h22c68 0 120 52 120 120v16c0 68-52 120-120 120h-22c-68 0-120-52-120-120v-16c0-68 52-120 120-120zm1 68c-31 0-49 21-49 54v12c0 33 18 54 49 54h20c31 0 49-21 49-54v-12c0-33-18-54-49-54z"/>
+    <path d="M190 510h262v67h-95v189h-72V577h-95z"/>
+    <rect x="572" y="510" width="72" height="256"/>
+    <rect x="572" y="510" width="262" height="67"/>
+    <rect x="572" y="607" width="224" height="63"/>
+    <rect x="572" y="699" width="262" height="67"/>
+  </g>
+  <rect x="190" y="840" width="644" height="48" rx="24" fill="#12a78d"/>
+</svg>

@@ -75,7 +75,7 @@ const CONTRIBUTION_BUTTON_ACTIONS = [
 		url: UNBLOCKED_HOME_URL,
 	},
 	{
-		buttonLabel: "how I develop Tolaria",
+		buttonLabel: "how I develop notebook",
 		action: "sponsors_development_article",
 		url: TOLARIA_DEVELOPMENT_ARTICLE_URL,
 	},
@@ -152,7 +152,7 @@ describe("FeedbackDialog", () => {
 			/>,
 		);
 		expect(screen.getByTestId("feedback-dialog")).toBeInTheDocument();
-		expect(screen.getByText("Contribute to Tolaria")).toBeInTheDocument();
+		expect(screen.getByText("Contribute to notebook")).toBeInTheDocument();
 		expect(
 			screen.getByText(
 				"Pick the path that fits what you want to do! Any type of help is appreciated",
@@ -161,17 +161,17 @@ describe("FeedbackDialog", () => {
 		expect(screen.getByText("Join Refactoring")).toBeInTheDocument();
 		expect(screen.getByText("Sponsors")).toBeInTheDocument();
 		expect(screen.getByText("Feature requests")).toBeInTheDocument();
-		expect(screen.getByText("Join the Tolaria Discord")).toBeInTheDocument();
+		expect(screen.getByText("Join the notebook Discord")).toBeInTheDocument();
 		expect(screen.getByText("Contribute code")).toBeInTheDocument();
 		expect(screen.getByText("Report a bug")).toBeInTheDocument();
 		expect(
 			screen.getByText(/Refactoring is my newsletter and community/i),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText(/Tolaria is supported by a panel of tools/i),
+			screen.getByText(/notebook is supported by a panel of tools/i),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("button", { name: "how I develop Tolaria" }),
+			screen.getByRole("button", { name: "how I develop notebook" }),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "Open Codacy" }),
@@ -227,7 +227,7 @@ describe("FeedbackDialog", () => {
 			/>,
 		);
 
-		expect(screen.getByText("参与 Tolaria 贡献")).toBeInTheDocument();
+		expect(screen.getByText("参与 notebook 贡献")).toBeInTheDocument();
 		expect(screen.getByText("功能请求")).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "打开产品看板" }),
@@ -235,7 +235,7 @@ describe("FeedbackDialog", () => {
 		expect(
 			screen.getByRole("button", { name: "复制诊断" }),
 		).toBeInTheDocument();
-		expect(screen.queryByText("Contribute to Tolaria")).not.toBeInTheDocument();
+		expect(screen.queryByText("Contribute to notebook")).not.toBeInTheDocument();
 		expect(screen.queryByText("Feature requests")).not.toBeInTheDocument();
 	});
 

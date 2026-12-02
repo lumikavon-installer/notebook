@@ -11,6 +11,7 @@ const getSettingsFocusableElements = (panel: HTMLElement): HTMLElement[] => {
     .filter(hasFocusableTabIndex)
     .filter(isAriaEnabled)
     .filter(isNativeEnabled)
+    .filter((element) => !element.closest('[hidden]'))
 }
 
 const settingsBoundaryElement = (focusableElements: HTMLElement[], shiftKey: boolean): HTMLElement | undefined => {
@@ -55,7 +56,11 @@ const trapSettingsPanelFocus = (event: KeyboardEvent, panel: HTMLElement | null)
 export function useSettingsPanelAutofocus(panelRef: RefObject<HTMLDivElement | null>): void {
   useEffect(() => {
     const timer = setTimeout(() => {
-      const focusTarget = panelRef.current?.querySelector<HTMLElement>('[data-settings-autofocus="true"]')
+      const panel = panelRef.current
+      const autofocus = panel?.querySelector<HTMLElement>('[data-settings-autofocus="true"]')
+      const focusTarget = autofocus && !autofocus.closest('[hidden]')
+        ? autofocus
+        : panel?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
       focusTarget?.focus()
     }, 50)
     return () => { clearTimeout(timer); }

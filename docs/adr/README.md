@@ -277,3 +277,15 @@ proposed → active → superseded
 | [0278](0278-desktop-note-save-byte-transport.md) | Desktop note saves use UTF-8 byte transport | active |
 | [0279](0279-mobile-preview-configuration-tolerance.md) | Mobile preview configuration tolerance | active |
 | [0280](0280-debounced-push-and-background-fetch.md) | Debounced push and background fetch for Tolaria remote | active |
+| [0287](0287-notebook-cli-distribution.md) | notebook command-line launcher distribution | superseded → [0292](0292-windows-system32-cli-shim.md) |
+| [0288](0288-notebook-text-icon.md) | NOTE desktop text icon | active |
+| [0289](0289-custom-macos-window-chrome.md) | Custom desktop window chrome | active |
+| [0290](0290-strict-single-desktop-instance.md) | Strict single desktop instance | active |
+| [0291](0291-configurable-window-shortcut.md) | Configurable global window shortcut | active |
+| [0292](0292-windows-system32-cli-shim.md) | Windows System32 CLI shim ownership | active |
+| [0287](0287-notebook-cli-distribution.md) | notebook command-line launcher distribution | active |
+| [0288](0288-notebook-text-icon.md) | NOTE desktop text icon | active |
+| [0289](0289-custom-macos-window-chrome.md) | Custom desktop window chrome | active |
+| [0290](0290-strict-single-desktop-instance.md) | Strict single desktop instance | active |
+| [0291](0291-configurable-window-shortcut.md) | Configurable global window shortcut | active |
+| [0292](0292-windows-system32-cli-shim.md) | Windows System32 CLI shim ownership | active |

@@ -35,14 +35,14 @@ describe('WelcomeScreen', () => {
   describe('welcome mode', () => {
     it('renders welcome title and subtitle', () => {
       render(<WelcomeScreen {...defaultProps} />)
-      expect(screen.getByText('Welcome to Tolaria')).toBeInTheDocument()
+      expect(screen.getByText('Welcome to notebook')).toBeInTheDocument()
       expect(screen.getByText('Markdown knowledge management for the age of AI')).toBeInTheDocument()
     })
 
-    it('renders the local Tolaria branding icon', () => {
+    it('renders the local notebook branding icon', () => {
       render(<WelcomeScreen {...defaultProps} />)
 
-      const brandIcon = screen.getByAltText('Tolaria icon')
+      const brandIcon = screen.getByAltText('notebook icon')
       expect(brandIcon).toHaveAttribute('src', tolariaIcon)
     })
 
@@ -190,7 +190,7 @@ describe('WelcomeScreen', () => {
 
     it('keeps the missing-vault state framed as welcome', () => {
       render(<WelcomeScreen {...missingProps} />)
-      expect(screen.getByText('Welcome to Tolaria')).toBeInTheDocument()
+      expect(screen.getByText('Welcome to notebook')).toBeInTheDocument()
       expect(screen.getByText(/folder may have moved or been deleted/)).toBeInTheDocument()
     })
 

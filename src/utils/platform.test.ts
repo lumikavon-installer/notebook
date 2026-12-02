@@ -42,7 +42,7 @@ describe('platform helpers', () => {
     expect(isWindows()).toBe(false)
   })
 
-  it('enables custom desktop chrome on Linux and Windows inside Tauri', () => {
+  it('enables custom desktop chrome on desktop platforms inside Tauri', () => {
     setUserAgent('Mozilla/5.0 (X11; Linux x86_64)')
     vi.mocked(isTauri).mockReturnValue(false)
     expect(shouldUseCustomWindowChrome()).toBe(false)
@@ -54,6 +54,9 @@ describe('platform helpers', () => {
     expect(shouldUseCustomWindowChrome()).toBe(true)
 
     setUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
+    expect(shouldUseCustomWindowChrome()).toBe(true)
+
+    setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile')
     expect(shouldUseCustomWindowChrome()).toBe(false)
   })
 })

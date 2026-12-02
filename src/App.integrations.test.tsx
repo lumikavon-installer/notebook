@@ -35,7 +35,7 @@ describe("App.integrations", () => {
 
 		await waitFor(() => {
 			expect(
-				screen.getByText("Tolaria 2026.4.25 is available"),
+				screen.getByText("notebook 2026.4.25 is available"),
 			).toBeInTheDocument();
 		});
 	});
@@ -62,7 +62,7 @@ describe("App.integrations", () => {
 
 		await waitFor(() => {
 			expect(
-				screen.getByText("No newer stable update is available right now"),
+				screen.getByText("No newer update is available right now"),
 			).toBeInTheDocument();
 		});
 	});
@@ -106,7 +106,7 @@ describe("App.integrations", () => {
 
 		await waitFor(() => {
 			expect(
-				screen.getByText("No newer stable update is available right now"),
+				screen.getByText("No newer update is available right now"),
 			).toBeInTheDocument();
 		});
 	});

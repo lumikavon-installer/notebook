@@ -1,0 +1,32 @@
+# Before preference sync introduced application ACLs, these existing app commands
+# were available to every local app window. Retain that surface explicitly.
+[[permission]]
+identifier = "allow-application-commands"
+description = "Preserve access to the existing application command surface."
+commands.allow = [
+  "list_vault", "read_vault_snapshot", "get_startup_elapsed_ms", "record_startup_milestone", "get_startup_trace",
+  "list_vault_folders", "get_note_content", "validate_note_content", "create_note_content", "save_note_content",
+  "save_note_content_bytes", "update_frontmatter", "delete_frontmatter_property", "rename_note", "rename_note_filename",
+  "move_note_to_folder", "move_note_to_workspace", "auto_rename_untitled", "detect_renames", "update_wikilinks_for_renames",
+  "get_file_history", "get_modified_files", "get_file_diff", "get_file_diff_at_commit", "get_vault_pulse",
+  "git_commit", "git_author_identity", "get_build_number", "get_last_commit_info", "git_pull", "git_push",
+  "git_remote_status", "git_file_url", "git_provider_status", "test_git_provider", "git_add_remote",
+  "get_conflict_files", "get_conflict_mode", "git_resolve_conflict", "git_commit_conflict_resolution", "git_discard_file",
+  "is_git_repo", "git_workspace_info", "init_git_repo", "check_claude_cli", "get_ai_agents_status",
+  "get_ai_agent_model_catalog", "get_agent_docs_path", "get_vault_ai_guidance_status", "restore_vault_ai_guidance",
+  "stream_claude_chat", "stream_ai_agent", "abort_ai_agent_stream", "stream_ai_model", "save_ai_model_provider_api_key",
+  "delete_ai_model_provider_api_key", "test_ai_model_provider", "reload_vault", "reload_vault_entry",
+  "sync_vault_asset_scope_for_window", "open_vault_file_external", "reveal_path_in_file_manager", "sync_note_title",
+  "save_image", "copy_image_to_vault", "rename_attachment", "download_remote_image_to_vault", "delete_note",
+  "batch_delete_notes", "batch_delete_notes_async", "migrate_is_a_to_type", "create_vault_folder", "rename_vault_folder",
+  "delete_vault_folder", "batch_archive_notes", "get_settings", "get_launch_at_login",
+  "set_macos_dismissable_escape_surface_open", "get_ai_workspace_sessions", "check_for_app_update", "update_menu_state",
+  "update_app_icon", "open_vault_in_new_window", "trigger_menu_command", "update_current_window_min_size",
+  "perform_current_window_titlebar_double_click", "save_settings", "save_ai_workspace_sessions", "download_and_install_app_update",
+  "load_vault_list", "save_vault_list", "clone_git_repo", "search_vault", "create_empty_vault", "create_getting_started_vault",
+  "check_vault_exists", "get_default_vault_path", "register_mcp_tools", "remove_mcp_tools", "check_mcp_status",
+  "get_mcp_config_snippet", "get_opencode_mcp_config_snippet", "copy_text_to_clipboard", "read_text_from_clipboard",
+  "sync_mcp_bridge_vault", "get_process_memory_snapshot", "repair_vault", "reinit_telemetry", "should_use_external_media_preview",
+  "print_current_webview", "can_export_current_webview_pdf", "export_current_webview_pdf", "resolve_sheet_external_formula_inputs",
+  "list_views", "save_view_cmd", "delete_view_cmd", "start_vault_watcher", "stop_vault_watcher"
+]

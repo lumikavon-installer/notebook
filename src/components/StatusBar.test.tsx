@@ -490,10 +490,7 @@ describe('StatusBar', () => {
 
     const item = screen.getByTestId('vault-menu-item-Work Vault')
     const removeAction = screen.getByTestId('vault-menu-remove-Work Vault')
-    const openAction = screen.getByRole('button', { name: 'Open Work Vault in a new window' })
-
     expect(item.className).toContain('hover:bg-[var(--hover)]')
-    expect(openAction.compareDocumentPosition(removeAction) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(item.lastElementChild).toBe(removeAction)
     expect(removeAction.className).not.toContain('absolute')
     expect(removeAction.className).not.toContain('right-1')
@@ -503,33 +500,21 @@ describe('StatusBar', () => {
     expect(screen.getByRole('button', { name: 'Remove Work Vault from list' })).toBeInTheDocument()
   })
 
-  it('opens a vault in a separate app window with its configured accent color', async () => {
-    const openVaultWindow = vi.fn()
-    window.__mockHandlers = {
-      ...window.__mockHandlers,
-      open_vault_in_new_window: openVaultWindow,
-    }
+  it('switches vaults without offering a separate application process', () => {
+    const onSwitchVault = vi.fn()
     render(
       <StatusBar
         noteCount={100}
         vaultPath="/Users/luca/Laputa"
-        vaults={[
-          vaults[0],
-          { ...vaults[1], color: 'red' },
-        ]}
-        onSwitchVault={vi.fn()}
+        vaults={vaults}
+        onSwitchVault={onSwitchVault}
       />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch vault' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Open Work Vault in a new window' }))
-
-    await vi.waitFor(() => {
-      expect(openVaultWindow).toHaveBeenCalledWith({
-        vaultPath: '/Users/luca/Work',
-        vaultColor: 'red',
-      })
-    })
+    expect(screen.queryByRole('button', { name: 'Open Work Vault in a new window' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('vault-menu-item-label-Work Vault'))
+    expect(onSwitchVault).toHaveBeenCalledWith('/Users/luca/Work')
   })
 
   it('confirms before removing a vault from the vault menu', () => {

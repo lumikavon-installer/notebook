@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
+use std::path::Path;
 use std::path::PathBuf;
 
 use crate::ai_models::{normalize_ai_model_providers, AiModelProvider};
@@ -123,6 +125,9 @@ pub struct Settings {
     pub all_notes_show_images: Option<bool>,
     pub all_notes_show_unsupported: Option<bool>,
     pub multi_workspace_enabled: Option<bool>,
+    pub launch_at_login: Option<bool>,
+    pub start_silently: Option<bool>,
+    pub window_shortcut: Option<String>,
 }
 
 fn normalize_optional_string(value: Option<String>) -> Option<String> {
@@ -135,11 +140,8 @@ fn normalize_optional_positive_u32(value: Option<u32>) -> Option<u32> {
     value.filter(|candidate| *candidate > 0)
 }
 
-pub fn normalize_release_channel(value: Option<&str>) -> Option<String> {
-    match value.map(|candidate| candidate.trim().to_ascii_lowercase()) {
-        Some(channel) if channel == "alpha" => Some(channel),
-        _ => None,
-    }
+pub fn normalize_release_channel(_value: Option<&str>) -> Option<String> {
+    None
 }
 
 pub fn effective_release_channel(value: Option<&str>) -> &'static str {
@@ -214,7 +216,7 @@ pub fn normalize_ui_language(value: Option<&str>) -> Option<String> {
         .find_map(|(alias, canonical)| (*alias == language).then(|| (*canonical).to_string()))
 }
 
-fn normalize_settings(settings: Settings) -> Settings {
+pub(crate) fn normalize_settings(settings: Settings) -> Settings {
     Settings {
         auto_pull_interval_minutes: settings.auto_pull_interval_minutes,
         git_enabled: settings.git_enabled,
@@ -254,6 +256,9 @@ fn normalize_settings(settings: Settings) -> Settings {
         all_notes_show_images: settings.all_notes_show_images,
         all_notes_show_unsupported: settings.all_notes_show_unsupported,
         multi_workspace_enabled: settings.multi_workspace_enabled,
+        launch_at_login: settings.launch_at_login,
+        start_silently: settings.start_silently,
+        window_shortcut: settings.window_shortcut,
     }
 }
 
@@ -296,11 +301,11 @@ fn resolve_existing_or_preferred_app_config_path(file_name: &str) -> Result<Path
     crate::app_config::resolve_existing_or_preferred_app_config_path(file_name)
 }
 
-fn settings_path() -> Result<PathBuf, String> {
+pub(crate) fn settings_path() -> Result<PathBuf, String> {
     resolve_existing_or_preferred_app_config_path("settings.json")
 }
 
-fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
+pub(crate) fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
     if !path.exists() {
         return Ok(Settings::default());
     }
@@ -316,7 +321,7 @@ fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
     if removed_hidden_defaults {
         let json = serde_json::to_string_pretty(&value)
             .map_err(|e| format!("Failed to serialize settings: {}", e))?;
-        fs::write(path, json).map_err(|e| format!("Failed to update settings: {}", e))?;
+        atomic_settings_write(path, json.as_bytes())?;
     }
 
     let settings =
@@ -334,15 +339,45 @@ fn save_settings_at(path: &PathBuf, settings: Settings) -> Result<(), String> {
 
     let json = serde_json::to_string_pretty(&cleaned)
         .map_err(|e| format!("Failed to serialize settings: {}", e))?;
-    fs::write(path, json).map_err(|e| format!("Failed to write settings: {}", e))
+    atomic_settings_write(path, json.as_bytes())
 }
 
 pub fn get_settings() -> Result<Settings, String> {
-    get_settings_at(&settings_path()?)
+    let path = preferred_app_config_path("settings.json")?;
+    with_settings_lock(&path, || get_settings_at(&settings_path()?))
 }
 
 pub fn save_settings(settings: Settings) -> Result<(), String> {
-    save_settings_at(&preferred_app_config_path("settings.json")?, settings)
+    let path = preferred_app_config_path("settings.json")?;
+    with_settings_lock(&path, || save_settings_at(&path, settings))
+}
+
+/// All settings mutations, including sync callbacks, use the same cross-process lock.
+pub(crate) fn with_settings_lock<T>(
+    path: &Path,
+    work: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let parent = path.parent().ok_or("SYNC_CONFIG")?;
+    fs::create_dir_all(parent).map_err(|_| "SYNC_CONFIG")?;
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path.with_extension("lock"))
+        .map_err(|_| "SYNC_CONFIG")?;
+    fs2::FileExt::lock_exclusive(&lock).map_err(|_| "SYNC_CONFIG")?;
+    work()
+}
+
+pub(crate) fn atomic_settings_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or("SYNC_CONFIG")?;
+    fs::create_dir_all(parent).map_err(|_| "SYNC_CONFIG")?;
+    let mut staged = tempfile::NamedTempFile::new_in(parent).map_err(|_| "SYNC_CONFIG")?;
+    staged.write_all(bytes).map_err(|_| "SYNC_CONFIG")?;
+    staged.as_file().sync_all().map_err(|_| "SYNC_CONFIG")?;
+    staged.persist(path).map_err(|_| "SYNC_CONFIG")?;
+    Ok(())
 }
 
 fn ai_workspace_sessions_path() -> Result<PathBuf, String> {

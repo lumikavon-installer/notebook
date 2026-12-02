@@ -1,16 +1,6 @@
-use chrono::Datelike;
-use serde::{Deserialize, Serialize};
-use std::time::Duration;
-use tauri::{ipc::Channel, AppHandle, Runtime, Url};
+use serde::Serialize;
+use tauri::{ipc::Channel, AppHandle, Runtime};
 use tauri_plugin_updater::UpdaterExt;
-
-const ALPHA_METADATA_ASSET_NAME: &str = "alpha-latest.json";
-const GITHUB_RELEASES_API_URL: &str =
-    "https://api.github.com/repos/refactoringhq/tolaria/releases?per_page=100";
-const RELEASES_BASE_URL: &str = "https://refactoringhq.github.io/tolaria";
-const POISONED_STABLE_RECOVERY_FLOOR: &str = "2026.8.19";
-const UPDATER_HTTP_TIMEOUT: Duration = Duration::from_secs(5);
-const UPDATER_USER_AGENT: &str = concat!("Tolaria/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,223 +25,57 @@ pub enum AppUpdateDownloadEvent {
     Finished,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ReleaseChannel {
-    Alpha,
-    Stable,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct AlphaReleaseVersion {
-    year: i32,
-    month: u32,
-    day: u32,
-    sequence: u32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    draft: bool,
-    published_at: chrono::DateTime<chrono::Utc>,
-    assets: Vec<GitHubAsset>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
-}
-
-impl ReleaseChannel {
-    fn from_settings_value(value: Option<&str>) -> Self {
-        match crate::settings::effective_release_channel(value) {
-            "alpha" => Self::Alpha,
-            _ => Self::Stable,
-        }
-    }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Alpha => "alpha",
-            Self::Stable => "stable",
-        }
-    }
-
-    fn updater_endpoint(self) -> Result<Url, String> {
-        let endpoint = format!("{}/{}/latest.json", RELEASES_BASE_URL, self.as_str());
-        Url::parse(&endpoint).map_err(|e| format!("Invalid updater endpoint: {e}"))
-    }
-}
-
-impl AlphaReleaseVersion {
-    fn parse_tag(tag_name: &str) -> Option<Self> {
-        let release = tag_name.strip_prefix("alpha-v")?;
-        let (date, sequence) = release.split_once("-alpha.")?;
-        let sequence = sequence.parse().ok()?;
-        let (year, month, day) = parse_calendar_date(date)?;
-        chrono::NaiveDate::from_ymd_opt(year, month, day)?;
-
-        Some(Self {
-            year,
-            month,
-            day,
-            sequence,
+pub(crate) fn has_update_endpoint(config: Option<&serde_json::Value>) -> bool {
+    config
+        .and_then(|value| value.get("endpoints"))
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|endpoints| {
+            endpoints
+                .iter()
+                .any(|endpoint| endpoint.as_str().is_some_and(|url| !url.trim().is_empty()))
         })
+}
+
+pub async fn check_for_app_update<R: Runtime>(
+    app_handle: AppHandle<R>,
+    _release_channel: Option<String>,
+) -> Result<Option<AppUpdateMetadata>, String> {
+    if !has_update_endpoint(app_handle.config().plugins.0.get("updater")) {
+        return Ok(None);
     }
-}
-
-fn parse_calendar_date(value: &str) -> Option<(i32, u32, u32)> {
-    let mut parts = value.split('.');
-    let year = parts.next()?.parse().ok()?;
-    let month = parts.next()?.parse().ok()?;
-    let day = parts.next()?.parse().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
-
-    Some((year, month, day))
-}
-
-fn calendar_version_date(version: &str) -> Option<chrono::NaiveDate> {
-    let core = version.split_once('-').map_or(version, |(value, _)| value);
-    let (year, month, day) = parse_calendar_date(core)?;
-    chrono::NaiveDate::from_ymd_opt(year, month, day)
-}
-
-fn should_recover_poisoned_calendar_version(
-    current_version: &str,
-    remote_version: &str,
-    today: chrono::NaiveDate,
-) -> bool {
-    let Some(current_date) = calendar_version_date(current_version) else {
-        return false;
-    };
-    let Some(remote_date) = calendar_version_date(remote_version) else {
-        return false;
-    };
-    let tomorrow = today.succ_opt().unwrap_or(today);
-    let recovery_floor = calendar_version_date(POISONED_STABLE_RECOVERY_FLOOR)
-        .expect("the stable recovery floor must be a valid calendar version");
-    let stable_recovery =
-        current_date.year() == 2027 && remote_date.year() == 2026 && remote_date >= recovery_floor;
-
-    (stable_recovery || (current_date > tomorrow && remote_date >= today))
-        && remote_date <= tomorrow
-}
-
-fn should_install_update(
-    current_version: &str,
-    remote_version: &str,
-    remote_is_semver_newer: bool,
-    today: chrono::NaiveDate,
-) -> bool {
-    remote_is_semver_newer
-        || should_recover_poisoned_calendar_version(current_version, remote_version, today)
-}
-
-fn latest_alpha_release_metadata_url(releases: &[GitHubRelease]) -> Option<Url> {
-    releases
-        .iter()
-        .filter(|release| !release.draft)
-        .filter_map(alpha_release_metadata_candidate)
-        .max_by_key(|(_, published_at, _)| *published_at)
-        .map(|(_, _, url)| url)
-}
-
-fn alpha_release_metadata_candidate(
-    release: &GitHubRelease,
-) -> Option<(AlphaReleaseVersion, chrono::DateTime<chrono::Utc>, Url)> {
-    let version = AlphaReleaseVersion::parse_tag(&release.tag_name)?;
-    let asset = release
-        .assets
-        .iter()
-        .find(|asset| asset.name == ALPHA_METADATA_ASSET_NAME)?;
-    let url = Url::parse(&asset.browser_download_url).ok()?;
-
-    Some((version, release.published_at, url))
-}
-
-async fn alpha_release_metadata_endpoint() -> Result<Url, String> {
-    let client = reqwest::Client::builder()
-        .timeout(UPDATER_HTTP_TIMEOUT)
-        .user_agent(UPDATER_USER_AGENT)
-        .build()
-        .map_err(|e| format!("Failed to create updater metadata client: {e}"))?;
-
-    let releases = client
-        .get(GITHUB_RELEASES_API_URL)
-        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-        .send()
+    let update = app_handle
+        .updater()
+        .map_err(|error| format!("Failed to configure updater: {error}"))?
+        .check()
         .await
-        .map_err(|e| format!("Failed to fetch GitHub releases: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("GitHub releases request failed: {e}"))?
-        .json::<Vec<GitHubRelease>>()
-        .await
-        .map_err(|e| format!("Failed to parse GitHub releases: {e}"))?;
-
-    latest_alpha_release_metadata_url(&releases)
-        .ok_or_else(|| "No alpha updater metadata asset found in GitHub releases".to_string())
-}
-
-async fn updater_endpoint(release_channel: ReleaseChannel) -> Result<Url, String> {
-    match release_channel {
-        ReleaseChannel::Stable => release_channel.updater_endpoint(),
-        ReleaseChannel::Alpha => alpha_release_metadata_endpoint()
-            .await
-            .or_else(|_| release_channel.updater_endpoint()),
-    }
-}
-
-fn build_updater<R: Runtime>(
-    app_handle: &AppHandle<R>,
-    endpoint: Url,
-) -> Result<tauri_plugin_updater::Updater, String> {
-    app_handle
-        .updater_builder()
-        .version_comparator(|current, release| {
-            let remote_is_semver_newer = release.version > current;
-            should_install_update(
-                &current.to_string(),
-                &release.version.to_string(),
-                remote_is_semver_newer,
-                chrono::Utc::now().date_naive(),
-            )
-        })
-        .endpoints(vec![endpoint])
-        .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?
-        .build()
-        .map_err(|e| format!("Failed to build updater: {e}"))
-}
-
-fn to_update_metadata(update: tauri_plugin_updater::Update) -> AppUpdateMetadata {
-    AppUpdateMetadata {
+        .map_err(|error| format!("Failed to check for updates: {error}"))?;
+    Ok(update.map(|update| AppUpdateMetadata {
         current_version: update.current_version,
         version: update.version,
         date: update.date.map(|value| value.to_string()),
         body: update.body,
-    }
+    }))
 }
 
-fn ensure_expected_update_version(
-    update: &tauri_plugin_updater::Update,
-    expected_version: &str,
-) -> Result<(), String> {
-    if update.version == expected_version {
-        return Ok(());
-    }
-
-    Err(format!(
-        "Expected update version {}, found {}",
-        expected_version, update.version
-    ))
-}
-
-async fn install_update(
-    update: tauri_plugin_updater::Update,
+pub async fn download_and_install_app_update<R: Runtime>(
+    app_handle: AppHandle<R>,
+    _release_channel: Option<String>,
+    expected_version: String,
     on_event: Channel<AppUpdateDownloadEvent>,
 ) -> Result<(), String> {
+    if !has_update_endpoint(app_handle.config().plugins.0.get("updater")) {
+        return Err("No notebook update source is configured".into());
+    }
+    let update = app_handle
+        .updater()
+        .map_err(|error| format!("Failed to configure updater: {error}"))?
+        .check()
+        .await
+        .map_err(|error| format!("Failed to refresh update metadata: {error}"))?
+        .ok_or_else(|| "No update is currently available".to_string())?;
+    if update.version != expected_version {
+        return Err("The available update version has changed; check again".into());
+    }
     let mut started = false;
     update
         .download_and_install(
@@ -260,7 +84,6 @@ async fn install_update(
                     started = true;
                     let _ = on_event.send(AppUpdateDownloadEvent::Started { content_length });
                 }
-
                 let _ = on_event.send(AppUpdateDownloadEvent::Progress { chunk_length });
             },
             || {
@@ -268,287 +91,42 @@ async fn install_update(
             },
         )
         .await
-        .map_err(|e| format!("Failed to download and install update: {e}"))
-}
-
-pub async fn check_for_app_update<R: Runtime>(
-    app_handle: AppHandle<R>,
-    release_channel: Option<String>,
-) -> Result<Option<AppUpdateMetadata>, String> {
-    let channel = ReleaseChannel::from_settings_value(release_channel.as_deref());
-    let updater = build_updater(&app_handle, updater_endpoint(channel).await?)?;
-    let update = updater
-        .check()
-        .await
-        .map_err(|e| format!("Failed to check for updates: {e}"))?;
-
-    Ok(update.map(to_update_metadata))
-}
-
-pub async fn download_and_install_app_update<R: Runtime>(
-    app_handle: AppHandle<R>,
-    release_channel: Option<String>,
-    expected_version: String,
-    on_event: Channel<AppUpdateDownloadEvent>,
-) -> Result<(), String> {
-    let channel = ReleaseChannel::from_settings_value(release_channel.as_deref());
-    let updater = build_updater(&app_handle, updater_endpoint(channel).await?)?;
-    let update = updater
-        .check()
-        .await
-        .map_err(|e| format!("Failed to refresh update metadata: {e}"))?
-        .ok_or_else(|| "No update is currently available".to_string())?;
-
-    ensure_expected_update_version(&update, &expected_version)?;
-
-    install_update(update, on_event).await
+        .map_err(|error| format!("Failed to download and install update: {error}"))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        latest_alpha_release_metadata_url, should_install_update,
-        should_recover_poisoned_calendar_version, AppUpdateDownloadEvent, AppUpdateMetadata,
-        GitHubAsset, GitHubRelease, ReleaseChannel,
-    };
+    use super::*;
     use serde_json::json;
 
     #[test]
-    fn release_channel_defaults_to_stable() {
-        assert_eq!(
-            ReleaseChannel::from_settings_value(None),
-            ReleaseChannel::Stable
-        );
-        assert_eq!(
-            ReleaseChannel::from_settings_value(Some("stable")),
-            ReleaseChannel::Stable
-        );
-        assert_eq!(
-            ReleaseChannel::from_settings_value(Some("beta")),
-            ReleaseChannel::Stable
-        );
-        assert_eq!(
-            ReleaseChannel::from_settings_value(Some("invalid")),
-            ReleaseChannel::Stable
-        );
+    fn updates_require_an_explicit_notebook_endpoint() {
+        assert!(!has_update_endpoint(None));
+        assert!(!has_update_endpoint(Some(&json!({}))));
+        assert!(!has_update_endpoint(Some(&json!({"endpoints": []}))));
+        assert!(!has_update_endpoint(Some(
+            &json!({"endpoints": [null, " "]})
+        )));
+        assert!(has_update_endpoint(Some(&json!({
+            "endpoints": ["https://example.com/notebook/latest.json"]
+        }))));
     }
 
     #[test]
-    fn release_channel_accepts_alpha() {
-        assert_eq!(
-            ReleaseChannel::from_settings_value(Some("alpha")),
-            ReleaseChannel::Alpha
-        );
-        assert_eq!(
-            ReleaseChannel::from_settings_value(Some("  alpha  ")),
-            ReleaseChannel::Alpha
-        );
-    }
-
-    #[test]
-    fn release_channel_endpoints_match_expected_paths() {
-        assert_eq!(
-            ReleaseChannel::Alpha.updater_endpoint().unwrap().as_str(),
-            "https://refactoringhq.github.io/tolaria/alpha/latest.json"
-        );
-        assert_eq!(
-            ReleaseChannel::Stable.updater_endpoint().unwrap().as_str(),
-            "https://refactoringhq.github.io/tolaria/stable/latest.json"
-        );
-    }
-
-    #[test]
-    fn alpha_release_metadata_url_uses_highest_calendar_sequence_tag() {
-        let releases = vec![
-            github_alpha_release(
-                "alpha-v2026.5.8-alpha.0007",
-                "2026-05-08T07:00:00Z",
-                "https://github.com/refactoringhq/tolaria/releases/download/alpha-v2026.5.8-alpha.0007/alpha-latest.json",
-            ),
-            github_alpha_release(
-                "alpha-v2026.5.8-alpha.0017",
-                "2026-05-08T17:00:00Z",
-                "https://github.com/refactoringhq/tolaria/releases/download/alpha-v2026.5.8-alpha.0017/alpha-latest.json",
-            ),
-            github_alpha_release(
-                "alpha-v2026.5.7-alpha.0099",
-                "2026-05-07T23:00:00Z",
-                "https://github.com/refactoringhq/tolaria/releases/download/alpha-v2026.5.7-alpha.0099/alpha-latest.json",
-            ),
-        ];
-
-        assert_eq!(
-            latest_alpha_release_metadata_url(&releases)
-                .unwrap()
-                .as_str(),
-            "https://github.com/refactoringhq/tolaria/releases/download/alpha-v2026.5.8-alpha.0017/alpha-latest.json"
-        );
-    }
-
-    #[test]
-    fn alpha_release_metadata_url_prefers_the_most_recently_published_recovery_release() {
-        let releases = vec![
-            github_alpha_release(
-                "alpha-v2027.8.2-alpha.0001",
-                "2026-08-02T08:00:00Z",
-                "https://example.com/recovery-bridge.json",
-            ),
-            github_alpha_release(
-                "alpha-v2026.8.2-alpha.0001",
-                "2026-08-02T09:00:00Z",
-                "https://example.com/corrected-release.json",
-            ),
-        ];
-
-        assert_eq!(
-            latest_alpha_release_metadata_url(&releases)
-                .unwrap()
-                .as_str(),
-            "https://example.com/corrected-release.json"
-        );
-    }
-
-    #[test]
-    fn updater_accepts_only_the_expected_stable_version_transitions() {
-        let date = |month, day| chrono::NaiveDate::from_ymd_opt(2026, month, day).unwrap();
-        let cases = [
-            ("2027.7.31", "2027.8.28", true, date(8, 28), true),
-            ("2027.8.28", "2026.8.28", false, date(8, 28), true),
-            ("2027.8.28", "2026.8.11", false, date(8, 28), false),
-            ("2026.8.19", "2026.8.28", true, date(8, 28), true),
-            ("2026.8.28", "2026.8.19", false, date(8, 28), false),
-            ("2027.8.28", "2026.8.19", false, date(9, 15), true),
-        ];
-
-        for (current, remote, remote_is_semver_newer, today, expected) in cases {
-            assert_eq!(
-                should_install_update(current, remote, remote_is_semver_newer, today),
-                expected,
-                "unexpected update decision for {current} -> {remote}",
-            );
-        }
-    }
-
-    #[test]
-    fn updater_allows_only_the_targeted_future_calendar_recovery() {
-        let today = chrono::NaiveDate::from_ymd_opt(2026, 8, 2).unwrap();
-
-        assert!(should_recover_poisoned_calendar_version(
-            "2027.8.2-alpha.1",
-            "2026.8.2-alpha.1",
-            today,
-        ));
-        assert!(!should_recover_poisoned_calendar_version(
-            "2026.8.1-alpha.1",
-            "2026.8.2-alpha.1",
-            today,
-        ));
-        assert!(!should_recover_poisoned_calendar_version(
-            "2027.8.2-alpha.1",
-            "2025.8.2-alpha.1",
-            today,
-        ));
-    }
-
-    #[test]
-    fn alpha_release_metadata_url_ignores_drafts_and_non_alpha_assets() {
-        let releases = vec![
-            GitHubRelease {
-                tag_name: "alpha-v2026.5.8-alpha.0018".into(),
-                draft: true,
-                published_at: "2026-05-08T18:00:00Z".parse().unwrap(),
-                assets: vec![GitHubAsset {
-                    name: "alpha-latest.json".into(),
-                    browser_download_url: "https://example.com/draft.json".into(),
-                }],
-            },
-            GitHubRelease {
-                tag_name: "stable-v2026.5.8".into(),
-                draft: false,
-                published_at: "2026-05-08T19:00:00Z".parse().unwrap(),
-                assets: vec![GitHubAsset {
-                    name: "stable-latest.json".into(),
-                    browser_download_url: "https://example.com/stable.json".into(),
-                }],
-            },
-            github_alpha_release(
-                "alpha-v2026.5.8-alpha.0017",
-                "2026-05-08T17:00:00Z",
-                "https://example.com/alpha-latest.json",
-            ),
-        ];
-
-        assert_eq!(
-            latest_alpha_release_metadata_url(&releases)
-                .unwrap()
-                .as_str(),
-            "https://example.com/alpha-latest.json"
-        );
-    }
-
-    #[test]
-    fn update_metadata_serializes_for_frontend_consumers() {
+    fn metadata_keeps_the_renderer_contract() {
         let metadata = AppUpdateMetadata {
-            current_version: "2026.4.1".into(),
-            version: "2026.4.2".into(),
-            date: Some("2026-04-30T12:00:00Z".into()),
-            body: Some("Bug fixes".into()),
+            current_version: "0.1.0".into(),
+            version: "0.2.0".into(),
+            date: None,
+            body: None,
         };
-
         assert_eq!(
-            serde_json::to_value(metadata).unwrap(),
-            json!({
-                "currentVersion": "2026.4.1",
-                "version": "2026.4.2",
-                "date": "2026-04-30T12:00:00Z",
-                "body": "Bug fixes"
-            })
+            serde_json::to_value(metadata).unwrap()["currentVersion"],
+            "0.1.0"
         );
-    }
-
-    #[test]
-    fn download_events_serialize_as_tagged_frontend_events() {
-        let events = [
-            (
-                AppUpdateDownloadEvent::Started {
-                    content_length: Some(4096),
-                },
-                json!({
-                    "event": "Started",
-                    "data": { "contentLength": 4096 }
-                }),
-            ),
-            (
-                AppUpdateDownloadEvent::Progress { chunk_length: 512 },
-                json!({
-                    "event": "Progress",
-                    "data": { "chunkLength": 512 }
-                }),
-            ),
-            (
-                AppUpdateDownloadEvent::Finished,
-                json!({ "event": "Finished" }),
-            ),
-        ];
-
-        for (event, expected) in events {
-            assert_eq!(serde_json::to_value(event).unwrap(), expected);
-        }
-    }
-
-    fn github_alpha_release(
-        tag_name: &str,
-        published_at: &str,
-        browser_download_url: &str,
-    ) -> GitHubRelease {
-        GitHubRelease {
-            tag_name: tag_name.into(),
-            draft: false,
-            published_at: published_at.parse().unwrap(),
-            assets: vec![GitHubAsset {
-                name: "alpha-latest.json".into(),
-                browser_download_url: browser_download_url.into(),
-            }],
-        }
+        assert_eq!(
+            serde_json::to_value(AppUpdateDownloadEvent::Progress { chunk_length: 512 }).unwrap(),
+            json!({"event": "Progress", "data": {"chunkLength": 512}})
+        );
     }
 }

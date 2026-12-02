@@ -7,5 +7,13 @@ fn main() {
         std::fs::create_dir_all(path).ok();
         std::fs::write(path.join(".placeholder"), "").ok();
     }
-    tauri_build::build()
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "preference_sync_status",
+            "preference_sync_now",
+            "preference_sync_set_enabled",
+            "preference_sync_set_auto",
+        ]),
+    ))
+    .expect("Tauri build failed")
 }

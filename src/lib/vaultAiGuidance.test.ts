@@ -85,7 +85,7 @@ describe('vaultAiGuidance helpers', () => {
     })
 
     expect(vaultAiGuidanceNeedsRestore(restoreable)).toBe(true)
-    expect(getVaultAiGuidanceSummary(restoreable)).toBe('Tolaria guidance missing or broken')
+    expect(getVaultAiGuidanceSummary(restoreable)).toBe('notebook guidance missing or broken')
     expect(vaultAiGuidanceUsesCustomFiles(custom)).toBe(true)
     expect(getVaultAiGuidanceSummary(custom)).toBe('Using custom AGENTS.md')
   })
@@ -108,6 +108,14 @@ describe('vaultAiGuidance helpers', () => {
     expect(getVaultAiGuidanceSummary(missing)).toBe('Gemini guidance can be created')
     expect(vaultAiGuidanceUsesCustomFiles(custom)).toBe(true)
     expect(getVaultAiGuidanceSummary(custom)).toBe('Using custom GEMINI.md')
+  })
+
+  it('uses the selected language for notebook guidance summaries', () => {
+    const status = normalizeVaultAiGuidanceStatus({
+      agents_state: 'managed', claude_state: 'managed', gemini_state: 'managed',
+    })
+    expect(getVaultAiGuidanceSummary(status, 'zh-CN')).toBe('notebook 指引已就绪')
+    expect(getVaultAiGuidanceSummary({ ...status, agentsState: 'missing' }, 'zh-CN')).toBe('notebook 指引缺失或损坏')
   })
 
   it('builds a refresh key from AGENTS and CLAUDE entries only', () => {

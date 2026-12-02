@@ -1,5 +1,52 @@
 # Architecture
 
+## Desktop portable preference sync
+
+Desktop startup retains the sibling `ai-config-sync` Rust bridge and registers
+`notebook/preferences` with AI Config Manager. Manager availability is nonfatal;
+the shared bridge owns retry, callback transport, timestamps and scheduling.
+`preference_sync.rs` exports a typed 15-field allowlist and applies incoming
+preferences by merging under the settings file lock after a digest comparison.
+Both user saves and remote application atomically replace the preferred
+`settings.json`; user drafts carry a full-settings revision to reject stale saves.
+Remote application emits `preferences-changed`, which `useSettings` reloads for
+runtime/UI consumers while an edited Settings panel retains its draft and revision.
+Vaults, credentials, provider metadata, conversations, telemetry, Git policy,
+updater preferences and OS launch registration are outside this integration.
+See [ADR 0285](adr/0285-desktop-portable-preference-sync.md).
+
+The desktop distribution is now named notebook. Language switching, legacy
+settings compatibility and update-source configuration are documented in
+[NOTEBOOK-CHANGES.md](./NOTEBOOK-CHANGES.md).
+
+## Desktop Shell and Launch at Login
+
+The desktop app is tray-resident. `src-tauri/src/desktop_shell.rs` builds the
+native tray from the bundled NOTE icon, keeps the tray icon in sync with the
+window icon and vault accent, hides the main window on close, and exits only from
+the tray's Quit item. The same module registers `tauri-plugin-autostart` with an
+`--autostart` marker argument and synchronizes the saved `launch_at_login`
+preference on startup and after settings saves. When `start_silently` is enabled,
+only an `--autostart` launch hides the window; manual launches stay visible. A
+platform without a usable tray keeps the ordinary close behavior. See ADR 0284.
+The desktop global shortcut plugin registers the locally configured shortcut
+(Alt+N by default) to toggle the main window; registration errors do not block
+startup. See ADR 0291.
+
+All desktop launches use the single-instance plugin. New launches focus the
+existing main window, and opening a vault in a separate process is disabled;
+in-process note windows remain supported (ADR 0290). Main window geometry and
+the maximized state are restored on restart. Windows, macOS and Linux use the
+shared custom titlebar and resizing controls (ADR 0289).
+
+Settings sections use horizontal tabs. The note list saves its list/grid
+presentation per vault and virtualizes grid rows. `notebook-cli` provides a
+command to start or show the application. DEB/RPM packages map it to
+`/usr/local/bin`; the per-machine Windows installer owns a guarded
+`System32\notebook-cli.cmd` shim and records its installation directory in the
+64-bit HKLM registry view. See ADRs 0288 and 0292 for NOTE assets and CLI
+distribution.
+
 ## Desktop Note Save Transport
 
 `persistContent` sends native desktop saves through `save_note_content_bytes`
@@ -160,7 +207,7 @@ The registered vault list can act as a mounted-workspace set. `useVaultSwitcher`
 
 External MCP clients share that registry boundary. `attach_vault` registers an existing canonical directory without initializing Git, while `clone_vault` uses non-interactive system Git in a temporary sibling and publishes the destination only after clone success. Both preserve the current active vault, add the new root to the calling MCP process immediately, and broadcast a registry-change intent so running renderers reload mounted-workspace metadata without relaunching or switching focus. See [ADR-0175](./adr/0175-mcp-vault-lifecycle-uses-app-registry.md).
 
-The status-bar vault menu can open a registered vault as an independent desktop application instance. `VaultMenu` owns rendering, while `vaultMenuInteractions`, `vaultMenuActions`, and `vaultMenuTrigger` isolate mounted-workspace behavior, action construction, and trigger styling. Ordinary launches still register the single-instance plugin, while an explicit vault-instance launch bypasses it and scopes that process's active vault without changing the shared registry's ordinary startup selection. Packaged macOS builds use Launch Services `open -n` so each vault receives its own Dock tile and Command-Tab entry. `src/shared/workspaceColorContract.json` is the cross-runtime source for renderer picker keys, launch validation, persisted vault-color normalization, and light/dark native icon tints. Each process's AppKit icon is generated from the bundled Tolaria icon by recoloring its droplet with the launched or active vault's declared native tint; renderer-only `pink` and `gray` colors explicitly fall back to the contract's default blue tint. See [ADR-0171](./adr/0171-separate-vault-application-instances.md).
+The status-bar vault menu can open a registered vault as an independent desktop application instance. `VaultMenu` owns rendering, while `vaultMenuInteractions`, `vaultMenuActions`, and `vaultMenuTrigger` isolate mounted-workspace behavior, action construction, and trigger styling. Ordinary launches still register the single-instance plugin, while an explicit vault-instance launch bypasses it and scopes that process's active vault without changing the shared registry's ordinary startup selection. Packaged macOS builds use Launch Services `open -n` so each vault receives its own Dock tile and Command-Tab entry. `src/shared/workspaceColorContract.json` is the cross-runtime source for renderer picker keys, launch validation, persisted vault-color normalization, and light/dark native icon tints. Each process's AppKit icon is generated from the bundled notebook icon by recoloring its cloud with the launched or active vault's declared native tint; renderer-only `pink` and `gray` colors explicitly fall back to the contract's default blue tint. See [ADR-0171](./adr/0171-separate-vault-application-instances.md) and [ADR-0283](./adr/0283-notebook-cloud-icon.md).
 
 Vault item deep links use the registered vault list as their resolver namespace. `src/utils/deepLinks.ts` builds `tolaria://<vault-slug>/<relative-path-with-extension>` URLs from workspace aliases, labels, and paths, appending a short stable hash when generated slugs would collide. `useDeepLinks` validates incoming links, broadcasts cross-window route requests so an already-open matching vault instance can claim and focus the link, then falls back to switching the receiving process's vault when no matching window answers. The owning window reloads the vault index once for recently changed files and opens the matching `VaultEntry` through the normal note-selection path.
 
@@ -321,10 +368,10 @@ The mobile command palette mirrors the desktop command boundary without importin
 The mobile launcher name is `Tolaria`; the existing package and bundle identifiers
 remain unchanged so native updates retain their application data.
 The Expo launcher icon uses opaque 1024px light/dark variants in
-`apps/mobile/assets/icon-light.png` and `icon-dark.png`. They preserve the desktop
-droplet paths and gradients from `src-tauri/icons/icon-source-dark.svg`, replacing
-only its macOS rounded tile, shadow and transparent outer margin with full-bleed
-light/dark backgrounds. iOS owns the launcher mask, avoiding an inset white tile.
+`apps/mobile/assets/icon-light.png` and `icon-dark.png`. They share the notebook
+cloud from `src-tauri/icons/icon-source.svg` and `icon-source-dark.svg`, with
+full-bleed light/dark backgrounds instead of the macOS rounded tile, shadow and
+transparent outer margin. iOS owns the launcher mask, avoiding an inset white tile.
 Expo supplies the native sizes and appearance catalog. Desktop assets remain
 unchanged. Rebuild the native app after changing these assets or configuration.
 

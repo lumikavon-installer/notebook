@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-preference-sync"
+description = "Manage this desktop application's portable preference synchronization."
+commands.allow = ["preference_sync_status", "preference_sync_now", "preference_sync_set_enabled", "preference_sync_set_auto"]

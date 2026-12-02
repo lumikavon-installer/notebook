@@ -100,6 +100,26 @@ function expectAutoGitControlsDisabled() {
 }
 
 describe('SettingsPanel', () => {
+  it('keeps a rejected draft open with a visible save failure', async () => {
+    const close = vi.fn()
+    render(<SettingsPanel open settings={emptySettings} onSave={async () => false} onClose={close} />)
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your draft is preserved')
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('preserves an unsaved draft and its revision when synced settings arrive', () => {
+    const save = vi.fn()
+    const initial = { ...emptySettings, settings_revision: 'before-sync' }
+    const view = render(<SettingsPanel open settings={initial} onSave={save} onClose={vi.fn()} />)
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Git' }), { button: 0 })
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable AutoGit' }))
+    view.rerender(<SettingsPanel open settings={{ ...initial, settings_revision: 'after-sync', theme_mode: 'dark' }} onSave={save} onClose={vi.fn()} />)
+    expect(screen.getByRole('switch', { name: 'Enable AutoGit' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ settings_revision: 'before-sync', autogit_enabled: true }))
+  })
+
   const onSave = vi.fn()
   const onClose = vi.fn()
   const localStorageMock = createStorageMock()
@@ -133,7 +153,12 @@ describe('SettingsPanel', () => {
   }
 
   function selectThemeMode(label: string) {
+    openSettingsTab('Appearance')
     fireEvent.click(screen.getByRole('radio', { name: label }))
+  }
+
+  function openSettingsTab(name: string) {
+    fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 })
   }
 
   beforeEach(() => {
@@ -183,6 +208,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('AI Agents')
     expect(screen.getByText('Recognized local agents')).toBeInTheDocument()
     expect(screen.getByText('Claude Code')).toBeInTheDocument()
     expect(screen.getByText('2.1.18')).toBeInTheDocument()
@@ -208,6 +234,7 @@ describe('SettingsPanel', () => {
 
   it('supports API key storage for local model providers', async () => {
     renderOpenSettings()
+    openSettingsTab('AI Agents')
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Local model' }), { button: 0, ctrlKey: false })
     expect(screen.getByText('Local providers are called from this device. If your local server requires a key, save it locally or read it from an environment variable.')).toBeInTheDocument()
@@ -215,7 +242,7 @@ describe('SettingsPanel', () => {
 
     fireEvent.change(screen.getByLabelText('Model ID'), { target: { value: 'local-llama' } })
     fireEvent.pointerDown(screen.getByText('No key').closest('button')!, { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Save locally in Tolaria' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Save locally in notebook' }))
     fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'lm-secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add local model' }))
     await waitFor(() => expect(screen.getByText('Ollama · local-llama')).toBeInTheDocument())
@@ -243,6 +270,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('AI Agents')
     expect(within(screen.getByTestId('settings-ai-features-enabled')).getByRole('switch')).toHaveAttribute('aria-checked', 'false')
     expect(screen.queryByText('Recognized local agents')).not.toBeInTheDocument()
 
@@ -313,6 +341,7 @@ describe('SettingsPanel', () => {
       />,
     )
 
+    openSettingsTab('Vaults')
     expect(screen.getAllByText('Vaults').length).toBeGreaterThan(0)
     expect(screen.queryByTestId('settings-workspace-row-personal')).not.toBeInTheDocument()
 
@@ -377,6 +406,7 @@ describe('SettingsPanel', () => {
       />,
     )
 
+    openSettingsTab('Vaults')
     expect(screen.getByRole('button', { name: 'Remove vault Personal Notes' })).toBeDisabled()
     const teamRow = screen.getByTestId('settings-workspace-row-team')
     fireEvent.click(within(teamRow).getByRole('button', { name: 'Remove vault Team Vault' }))
@@ -384,7 +414,7 @@ describe('SettingsPanel', () => {
     const confirmation = within(teamRow).getByTestId('settings-workspace-remove-confirm-team')
     expect(screen.queryByTestId('confirm-delete-dialog')).not.toBeInTheDocument()
     expect(confirmation).toHaveTextContent('Remove vault?')
-    expect(confirmation).toHaveTextContent("This removes Team Vault from Tolaria's vault list. Files on disk are not deleted.")
+    expect(confirmation).toHaveTextContent("This removes Team Vault from notebook's vault list. Files on disk are not deleted.")
 
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
     expect(onRemoveVault).not.toHaveBeenCalled()
@@ -415,6 +445,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     expect(screen.getByText('Show PDFs')).toBeInTheDocument()
     expect(within(screen.getByTestId('settings-all-notes-show-pdfs')).getByRole('switch')).toHaveAttribute('aria-checked', 'false')
     expect(within(screen.getByTestId('settings-all-notes-show-images')).getByRole('switch')).toHaveAttribute('aria-checked', 'false')
@@ -436,6 +467,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Content')
     expect(within(screen.getByTestId('settings-all-notes-show-pdfs')).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     expect(within(screen.getByTestId('settings-all-notes-show-images')).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     expect(within(screen.getByTestId('settings-all-notes-show-unsupported')).getByRole('switch')).toHaveAttribute('aria-checked', 'false')
@@ -446,6 +478,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     const pdfSwitch = within(screen.getByTestId('settings-all-notes-show-pdfs')).getByRole('switch')
     fireEvent.click(pdfSwitch)
     fireEvent.keyDown(screen.getByTestId('settings-panel'), { key: 'Escape' })
@@ -463,6 +496,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     fireEvent.click(within(screen.getByTestId('settings-all-notes-show-images')).getByRole('switch'))
 
     expect(trackEventMock).toHaveBeenCalledWith('all_notes_visibility_changed', {
@@ -480,6 +514,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Appearance')
     expect(screen.getByTestId('settings-theme-mode')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'false')
@@ -507,6 +542,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     expect(screen.getByTestId('settings-date-display-format')).toHaveAttribute('data-value', 'friendly')
     expect(screen.getByTestId('settings-default-note-width')).toHaveAttribute('data-value', 'normal')
     expect(
@@ -529,6 +565,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Content')
     expect(screen.getByTestId('settings-date-display-format')).toHaveAttribute('data-value', 'iso')
     expect(screen.getByTestId('settings-default-note-width')).toHaveAttribute('data-value', 'wide')
     expect(
@@ -541,6 +578,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     fireEvent.pointerDown(screen.getByTestId('settings-date-display-format'), { button: 0, pointerType: 'mouse' })
     fireEvent.click(screen.getByRole('option', { name: 'ISO (2026-05-11)' }))
     fireEvent.pointerDown(screen.getByTestId('settings-default-note-width'), { button: 0, pointerType: 'mouse' })
@@ -561,11 +599,12 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Appearance')
     const trigger = screen.getByTestId('settings-ui-language')
     trigger.focus()
     fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
 
-    expect(screen.getByRole('option', { name: 'Simplified Chinese' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '中文（简体） / Chinese' })).toBeInTheDocument()
   })
 
   it('saves the selected UI language and updates visible settings text', () => {
@@ -574,15 +613,103 @@ describe('SettingsPanel', () => {
     )
 
     fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Simplified Chinese' }))
+    fireEvent.click(screen.getByRole('option', { name: '中文（简体） / Chinese' }))
 
     expect(screen.getByText('设置')).toBeInTheDocument()
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ ui_language: 'zh-CN' }))
 
     fireEvent.click(screen.getByTestId('settings-save'))
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       ui_language: 'zh-CN',
     }))
+  })
+
+  it('offers Chinese and English under their own language names', () => {
+    renderOpenSettings()
+    fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
+    expect(screen.getByRole('option', { name: '中文（简体） / Chinese' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'English / 英文' })).toBeInTheDocument()
+  })
+
+  it('saves only the language without applying other unsaved preferences', () => {
+    renderOpenSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
+    fireEvent.click(screen.getByRole('option', { name: '中文（简体） / Chinese' }))
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+      ui_language: 'zh-CN', automatic_update_checks_enabled: null,
+    }))
+    expect(trackEventMock).toHaveBeenCalledWith('ui_language_changed', { language: 'zh-CN' })
+  })
+
+  it('keeps unsaved settings after the saved language is received from the backend', () => {
+    const view = renderOpenSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
+    fireEvent.click(screen.getByRole('option', { name: '中文（简体） / Chinese' }))
+    view.rerender(<SettingsPanel open={true} settings={{ ...emptySettings, ui_language: 'zh-CN' }} onSave={onSave} onClose={onClose} />)
+    fireEvent.click(screen.getByTestId('settings-save'))
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+      ui_language: 'zh-CN', automatic_update_checks_enabled: false,
+    }))
+  })
+
+  it('keeps unsaved settings when switching back to the system language', () => {
+    const chineseSettings = { ...emptySettings, ui_language: 'zh-CN' as const }
+    const view = render(<SettingsPanel open={true} settings={chineseSettings} onSave={onSave} onClose={onClose} />)
+    fireEvent.click(screen.getByTestId('settings-automatic-update-checks'))
+    fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
+    fireEvent.click(screen.getByRole('option', { name: /系统/ }))
+    view.rerender(<SettingsPanel open={true} settings={{ ...chineseSettings, ui_language: null }} onSave={onSave} onClose={onClose} />)
+    fireEvent.click(screen.getByTestId('settings-save'))
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+      ui_language: null, automatic_update_checks_enabled: false,
+    }))
+  })
+
+  it('saves launch-at-login and silent-start preferences', () => {
+    renderOpenSettings()
+
+    fireEvent.click(screen.getByTestId('settings-launch-at-login'))
+    fireEvent.click(screen.getByTestId('settings-start-silently'))
+    saveSettingsPanel()
+
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+      launch_at_login: true,
+      start_silently: true,
+    }))
+  })
+
+  it('defaults the global window shortcut and saves a changed shortcut with other settings', () => {
+    renderOpenSettings({ ...emptySettings, git_path: '/existing/git' })
+    const shortcut = screen.getByRole('textbox', { name: 'Show or hide window shortcut' })
+    expect(shortcut).toHaveValue('Alt+N')
+    fireEvent.change(shortcut, { target: { value: 'Ctrl+Shift+N' } })
+    saveSettingsPanel()
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+      window_shortcut: 'Ctrl+Shift+N', git_path: '/existing/git',
+    }))
+    expect(trackEventMock).toHaveBeenCalledWith('window_shortcut_changed')
+  })
+
+  it('keeps the shortcut draft when saving is rejected', async () => {
+    const close = vi.fn()
+    render(<SettingsPanel open settings={emptySettings} onSave={async () => false} onClose={close} />)
+    const shortcut = screen.getByRole('textbox', { name: 'Show or hide window shortcut' })
+    fireEvent.change(shortcut, { target: { value: 'Alt+M' } })
+    fireEvent.click(screen.getByTestId('settings-save'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(shortcut).toHaveValue('Alt+M')
+    expect(close).not.toHaveBeenCalled()
+    expect(trackEventMock).not.toHaveBeenCalledWith('window_shortcut_changed')
+  })
+
+  it('restores the saved launch-at-login and silent-start switches', () => {
+    renderOpenSettings({ ...emptySettings, launch_at_login: true, start_silently: true })
+
+    expect(screen.getAllByRole('switch', { name: 'Launch at login' })[0]).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getAllByRole('switch', { name: 'Start silently' })[0]).toHaveAttribute('aria-checked', 'true')
   })
 
   it('uses the stored color mode mirror when settings have no saved mode', () => {
@@ -592,6 +719,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Appearance')
     expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -644,6 +772,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Appearance')
     expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -652,12 +781,12 @@ describe('SettingsPanel', () => {
     }))
   })
 
-  it('defaults the release channel trigger to stable', () => {
+  it('does not offer an upgrade channel selector', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
-    expect(screen.getByTestId('settings-release-channel')).toHaveAttribute('data-value', 'stable')
+    expect(screen.queryByTestId('settings-release-channel')).not.toBeInTheDocument()
     expect(screen.queryByText(/Beta\/Stable/i)).not.toBeInTheDocument()
   })
 
@@ -700,6 +829,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('AI Agents')
     const trigger = screen.getByTestId('settings-default-ai-agent')
     trigger.focus()
     fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
@@ -718,11 +848,11 @@ describe('SettingsPanel', () => {
       />
     )
 
-    expect(screen.getByTestId('settings-release-channel')).toHaveAttribute('data-value', 'stable')
+    expect(screen.queryByTestId('settings-release-channel')).not.toBeInTheDocument()
     expect(screen.queryByText('Beta')).not.toBeInTheDocument()
   })
 
-  it('preserves alpha when alpha is already selected', () => {
+  it('clears a previously selected alpha channel when saving', () => {
     const alphaSettings: Settings = {
       ...emptySettings,
       release_channel: 'alpha',
@@ -735,7 +865,7 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByTestId('settings-save'))
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      release_channel: 'alpha',
+      release_channel: null,
     }))
   })
 
@@ -743,6 +873,7 @@ describe('SettingsPanel', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
+    openSettingsTab('Workflow')
     expect(screen.getByRole('switch', { name: 'Organize notes explicitly' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -750,6 +881,7 @@ describe('SettingsPanel', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
+    openSettingsTab('Workflow')
     expect(screen.getByRole('switch', { name: 'Auto-advance to next Inbox item' })).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -757,6 +889,7 @@ describe('SettingsPanel', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
+    openSettingsTab('Content')
     expect(screen.getByRole('switch', { name: 'Auto-rename untitled notes from first H1' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -765,6 +898,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Git')
     expect(screen.getAllByText('Git')).not.toHaveLength(0)
     expect(screen.getByRole('switch', { name: 'Enable Git features' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('switch', { name: 'Enable AutoGit' })).toHaveAttribute('aria-checked', 'false')
@@ -834,6 +968,7 @@ describe('SettingsPanel', () => {
   it('keeps the Git provider selector keyboard accessible', () => {
     renderOpenSettings()
 
+    openSettingsTab('Git')
     const trigger = screen.getByTestId('settings-git-provider')
     trigger.focus()
     fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
@@ -846,6 +981,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Git')
     fireEvent.click(screen.getByRole('switch', { name: 'Enable Git features' }))
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -864,6 +1000,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Git')
     expect(screen.getByRole('switch', { name: 'Enable Git features' })).toHaveAttribute('aria-checked', 'false')
     expectAutoGitControlsDisabled()
   })
@@ -873,6 +1010,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Git')
     fireEvent.click(screen.getByRole('switch', { name: 'Enable AutoGit' }))
     fireEvent.change(screen.getByTestId('settings-autogit-idle-threshold'), { target: { value: '120' } })
     fireEvent.change(screen.getByTestId('settings-autogit-inactive-threshold'), { target: { value: '45' } })
@@ -890,6 +1028,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Git')
     fireEvent.click(screen.getByRole('switch', { name: 'Use AI for AutoGit commit messages' }))
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -912,6 +1051,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Git')
     expectAutoGitControlsDisabled()
   })
 
@@ -937,6 +1077,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Git')
     const root = await screen.findByTestId('settings-git-root')
     expect(root).toHaveTextContent('/repo')
     expect(root).toBeVisible()
@@ -950,6 +1091,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Content')
     fireEvent.click(screen.getByRole('switch', { name: 'Auto-rename untitled notes from first H1' }))
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -971,6 +1113,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('Workflow')
     fireEvent.click(screen.getByRole('switch', { name: 'Organize notes explicitly' }))
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -982,6 +1125,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('Workflow')
     fireEvent.click(screen.getByRole('switch', { name: 'Auto-advance to next Inbox item' }))
     fireEvent.click(screen.getByTestId('settings-save'))
 
@@ -1068,6 +1212,7 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
+    openSettingsTab('AI Agents')
     act(() => {
       fireEvent.pointerDown(screen.getByTestId('settings-default-ai-agent'), { button: 0, pointerType: 'mouse' })
     })
@@ -1098,6 +1243,7 @@ describe('SettingsPanel', () => {
       />
     )
 
+    openSettingsTab('AI Agents')
     fireEvent.click(screen.getByRole('button', { name: 'Copy MCP config' }))
 
     expect(onCopyMcpConfig).toHaveBeenCalledOnce()
@@ -1124,6 +1270,7 @@ describe('SettingsPanel', () => {
         <SettingsPanel open={true} settings={withTelemetry} onSave={onSave} onClose={onClose} />
       )
 
+      openSettingsTab('Telemetry')
       const crashCheckbox = within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox')
       const analyticsCheckbox = within(screen.getByTestId('settings-analytics')).getByRole('checkbox')
 
@@ -1136,6 +1283,7 @@ describe('SettingsPanel', () => {
         <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
       )
 
+      openSettingsTab('Telemetry')
       fireEvent.click(within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox'))
       fireEvent.click(screen.getByTestId('settings-save'))
 

@@ -290,7 +290,7 @@ function getWelcomeScreenPresentation(
   if (mode === 'welcome') {
     return {
       heroBackground: 'transparent',
-      heroIcon: <img src={tolariaIcon} alt="Tolaria icon" style={BRAND_ICON_STYLE} />,
+      heroIcon: <img src={tolariaIcon} alt="notebook icon" style={BRAND_ICON_STYLE} />,
       openFolderLabel: translate(locale, 'onboarding.welcome.openExisting'),
       subtitle: translate(locale, 'onboarding.welcome.subtitle'),
       templateDescription: isOffline
@@ -304,7 +304,7 @@ function getWelcomeScreenPresentation(
 
   return {
     heroBackground: 'transparent',
-    heroIcon: <img src={tolariaIcon} alt="Tolaria icon" style={BRAND_ICON_STYLE} />,
+    heroIcon: <img src={tolariaIcon} alt="notebook icon" style={BRAND_ICON_STYLE} />,
     openFolderLabel: translate(locale, 'onboarding.welcome.openExisting'),
     subtitle: translate(locale, 'onboarding.welcome.missingSubtitle'),
     templateDescription: isOffline

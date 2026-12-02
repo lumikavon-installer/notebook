@@ -25,6 +25,10 @@ type AiAgentResponseTextFlag = 'had_text' | 'had_partial_response'
 type SheetFormulaFunctionName = string
 type StartupSource = 'scan' | 'snapshot'
 
+export function trackPreferenceSync(result: 'success' | 'failure') {
+  trackEvent('preference_sync_manual', { result })
+}
+
 const ALL_NOTES_VISIBILITY_CATEGORIES: ReadonlyArray<keyof AllNotesFileVisibility> = [
   'pdfs',
   'images',
