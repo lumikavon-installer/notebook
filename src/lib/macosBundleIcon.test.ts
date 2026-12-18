@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -87,11 +88,16 @@ describe("macOS bundled app icon", () => {
 		);
 	});
 
-	it("configures light and dark artwork in the appearance-aware icon package", () => {
+	it("bundles the Notebook macOS icon", () => {
 		const config = tauriConfig as { bundle: { icon: string[] } };
-		const iconPath = "icons/Tolaria.icon";
+		const iconPath = "icons/icon.icns";
 		expect(config.bundle.icon).toContain(iconPath);
+		const icon = readFileSync(resolve(process.cwd(), "src-tauri", iconPath));
+		expect(icon.toString("ascii", 0, 4)).toBe("icns");
+		expect(icon.readUInt32BE(4)).toBe(icon.length);
+	});
 
+	it("retains the inherited light and dark icon artwork", () => {
 		const icon = iconConfig as {
 			groups: {
 				layers: {
