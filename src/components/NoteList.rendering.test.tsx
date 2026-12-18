@@ -74,7 +74,6 @@ describe("NoteList rendering", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Create new note" }));
 
 		expect(onCreateNote).toHaveBeenCalledWith(undefined, {
-			creationPath: "folder_header",
 			folderPath: "Projects/2026 Planning",
 			vaultPath: "/Users/luca/Laputa",
 		});

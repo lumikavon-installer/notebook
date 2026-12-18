@@ -69,7 +69,6 @@ interface StatusBarPrimarySectionProps {
   onPullAndPush?: () => void
   onOpenConflictResolver?: () => void
   buildNumber?: string
-  onCheckForUpdates?: () => void
   onRemoveVault?: (path: string) => void
   onReorderVaults?: (orderedPaths: string[]) => void
   onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
@@ -96,39 +95,27 @@ interface StatusBarSecondarySectionProps {
   locale?: AppLocale
 }
 
-function BuildNumberButton({
+function BuildNumber({
   buildNumber,
-  onCheckForUpdates,
   compact,
   locale,
 }: {
   buildNumber?: string
-  onCheckForUpdates?: () => void
   compact: boolean
   locale: AppLocale
 }) {
-  const className = compact
-    ? 'h-6 min-w-0 gap-1 rounded-sm px-1 py-0.5 text-[12px] font-medium text-muted-foreground hover:bg-[var(--hover)] hover:text-foreground'
-    : 'h-auto gap-1 rounded-sm px-1 py-0.5 text-[12px] font-medium text-muted-foreground hover:bg-[var(--hover)] hover:text-foreground'
-
+  const version = buildNumber ?? translate(locale, 'status.build.unknown')
   return (
-    <ActionTooltip copy={{ label: translate(locale, 'status.update.check') }} side="top">
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className={className}
-        onClick={onCheckForUpdates}
-        aria-label={translate(locale, 'status.update.check')}
-        aria-disabled={onCheckForUpdates ? undefined : true}
-        data-testid="status-build-number"
-      >
-        <span style={ICON_STYLE}>
-          <Package size={13} weight="regular" />
-          {compact ? null : (buildNumber ?? translate(locale, 'status.build.unknown'))}
-        </span>
-      </Button>
-    </ActionTooltip>
+    <span
+      className="inline-flex shrink-0 items-center px-1 py-0.5 text-[12px] font-medium text-muted-foreground"
+      data-testid="status-build-number"
+      title={compact ? version : undefined}
+    >
+      <span style={ICON_STYLE}>
+        <Package size={13} weight="regular" aria-hidden="true" />
+        {compact ? null : version}
+      </span>
+    </span>
   )
 }
 
@@ -383,7 +370,7 @@ function StatusBarGitControls(
 }
 
 export function StatusBarPrimarySection(options: StatusBarPrimarySectionProps) {
-  const { vaultPath, defaultWorkspacePath, vaults, multiWorkspaceEnabled, onSwitchVault, onSetDefaultWorkspace, onOpenVaultSettings, onOpenLocalFolder, onCreateEmptyVault, onCloneVault, onCloneGettingStarted, buildNumber, onCheckForUpdates, onRemoveVault, onReorderVaults, onUpdateWorkspaceIdentity, syncPill, locale = 'en', stacked = false, compact = false } = options
+  const { vaultPath, defaultWorkspacePath, vaults, multiWorkspaceEnabled, onSwitchVault, onSetDefaultWorkspace, onOpenVaultSettings, onOpenLocalFolder, onCreateEmptyVault, onCloneVault, onCloneGettingStarted, buildNumber, onRemoveVault, onReorderVaults, onUpdateWorkspaceIdentity, syncPill, locale = 'en', stacked = false, compact = false } = options
   return (
     <div style={primarySectionStyle(stacked, compact)}>
       <VaultMenu
@@ -403,9 +390,8 @@ export function StatusBarPrimarySection(options: StatusBarPrimarySectionProps) {
         locale={locale}
       />
       <PrimarySeparator compact={compact} />
-      <BuildNumberButton
+      <BuildNumber
         buildNumber={buildNumber}
-        onCheckForUpdates={onCheckForUpdates}
         compact={compact}
         locale={locale}
       />

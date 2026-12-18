@@ -13,13 +13,13 @@ import {
 describe('i18n', () => {
   it('uses notebook branding without changing user-supplied values', () => {
     expect(translate('en', 'onboarding.welcome.title')).toBe('Welcome to notebook')
-    expect(translate('zh-CN', 'onboarding.welcome.title')).toBe('欢迎使用 笔记本')
-    expect(translate('zh-CN', 'settings.sync.description')).toContain('笔记本')
-    expect(translate('zh-CN', 'status.vault.removeConfirmMessage', { label: 'notebook Research' }))
-      .toContain('notebook Research')
-    expect(translate('en', 'status.vault.removeConfirmMessage', { label: 'Tolaria Research' }))
-      .toContain('Tolaria Research from notebook')
+    expect(translate('zh-CN', 'onboarding.welcome.title')).toBe('欢迎使用 notebook')
+    expect(translate('zh-TW', 'onboarding.welcome.title')).toBe('歡迎使用 notebook')
+    expect(translate('pl-PL', 'onboarding.welcome.title')).toBe('Witamy w notebook')
+    expect(translate('zh-CN', 'status.vault.removeConfirmMessage', { label: 'Tolaria 笔记本' }))
+      .toContain('Tolaria 笔记本')
   })
+
   it('uses supported system languages before falling back to English', () => {
     expect(resolveEffectiveLocale(null, ['zh-CN'])).toBe('zh-CN')
     expect(resolveEffectiveLocale(null, ['zh-TW'])).toBe('zh-TW')
@@ -71,8 +71,11 @@ describe('i18n', () => {
     expect(EN_TRANSLATIONS['locale.skSK']).toBe('Slovak')
   })
 
-  it('loads a translation catalog for every configured locale', () => {
+  it('loads a translation catalog with notebook branding for every configured locale', () => {
     expect(localeCatalogLocales()).toEqual(APP_LOCALES)
+    for (const locale of APP_LOCALES) {
+      expect(translate(locale, 'onboarding.welcome.title'), locale).toContain('notebook')
+    }
   })
 
   it('localizes the untitled callout heading', () => {

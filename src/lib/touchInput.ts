@@ -20,11 +20,7 @@ export const LONG_PRESS_MS = 500;
 const MOVE_TOLERANCE_PX = 10;
 /** After the menu opens, the click the lifted finger sends must not open the note. */
 const CLICK_SUPPRESSION_MS = 400;
-/** Where a long press opens a menu: [selector, surface reported to analytics]. */
-const LONG_PRESS_SURFACES: readonly (readonly [string, string])[] = [
-	[".app__sidebar", "sidebar"],
-	[".app__note-list", "note_list"],
-];
+const LONG_PRESS_SURFACE_SELECTOR = ".app__sidebar, .app__note-list";
 const TEXT_ENTRY_SELECTOR = 'input, textarea, [contenteditable="true"]';
 const SUPPRESSED_AFTER_LONG_PRESS = ["mousedown", "mouseup", "click"] as const;
 /** The `contextmenu` events a long press dispatched, told apart from the browser's own. */
@@ -35,20 +31,13 @@ interface Press {
 	x: number;
 	y: number;
 	target: Element;
-	surface: string;
 	timer: ReturnType<typeof setTimeout>;
 	opened: boolean;
 }
 
-export type LongPressListener = (surface: string) => void;
-
-function longPressSurface(target: EventTarget | null): string | null {
-	if (!(target instanceof Element) || target.closest(TEXT_ENTRY_SELECTOR))
-		return null;
-	const match = LONG_PRESS_SURFACES.find(([selector]) =>
-		target.closest(selector),
-	);
-	return match ? match[1] : null;
+function canLongPress(target: EventTarget | null): target is Element {
+	return target instanceof Element && !target.closest(TEXT_ENTRY_SELECTOR)
+		&& target.closest(LONG_PRESS_SURFACE_SELECTOR) !== null;
 }
 
 function movedTooFar(press: Press, event: PointerEvent): boolean {
@@ -101,7 +90,7 @@ function followTouchInput(win: Window): () => void {
  * pen keep the right click. Where the browser sends its own `contextmenu` for the press
  * (Android), that one opens the menu and the timer stands down.
  */
-function installLongPress(win: Window, onOpen: LongPressListener): () => void {
+function installLongPress(win: Window): () => void {
 	let press: Press | null = null;
 	let suppressClicksUntil = 0;
 	let pressedTarget: Element | null = null;
@@ -114,22 +103,15 @@ function installLongPress(win: Window, onOpen: LongPressListener): () => void {
 		if (!press) return;
 		press.opened = true;
 		openContextMenu(press);
-		onOpen(press.surface);
 	};
 	const handlePointerDown = (event: PointerEvent) => {
 		cancel();
-		const surface =
-			event.pointerType === "touch" && event.isPrimary
-				? longPressSurface(event.target)
-				: null;
-		if (!surface) return;
-		const target = event.target as Element;
+		if (event.pointerType !== "touch" || !event.isPrimary || !canLongPress(event.target)) return;
 		press = {
 			pointerId: event.pointerId,
 			x: event.clientX,
 			y: event.clientY,
-			target,
-			surface,
+			target: event.target,
 			timer: setTimeout(open, LONG_PRESS_MS),
 			opened: false,
 		};
@@ -184,20 +166,11 @@ function installLongPress(win: Window, onOpen: LongPressListener): () => void {
 	};
 }
 
-function trackLongPressMenu(surface: string): void {
-	void import("./telemetry").then(({ trackEvent }) => {
-		trackEvent("web_touch_long_press_menu_opened", { surface });
-	});
-}
-
 /** Installs touch-first input for the web build; returns the uninstaller. */
-export function installTouchInput(
-	win: Window = window,
-	onOpen: LongPressListener = trackLongPressMenu,
-): () => void {
+export function installTouchInput(win: Window = window): () => void {
 	if (typeof win.matchMedia !== "function") return () => {};
 	const stopFollowing = followTouchInput(win);
-	const stopLongPress = installLongPress(win, onOpen);
+	const stopLongPress = installLongPress(win);
 	const stopTooltipGate = installTooltipTouchGate(win);
 	return () => {
 		stopFollowing();

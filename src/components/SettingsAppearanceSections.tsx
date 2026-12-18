@@ -1,73 +1,11 @@
 import { Monitor, Moon, Sun } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { APP_LOCALES, SYSTEM_UI_LANGUAGE, type AppLocale, type TranslationKey, type UiLanguagePreference, localeDisplayName } from '../lib/i18n'
-import type { ReleaseChannel } from '../lib/releaseChannel'
 import type { ThemeMode } from '../lib/themeMode'
 import { DATE_DISPLAY_FORMATS, type DateDisplayFormat } from '../utils/dateDisplay'
-import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
-import { PULL_INTERVAL_OPTIONS, type SettingsBodyProps, type Translate } from './settingsPanelModel'
+import { SelectControl, SettingsRow } from './SettingsControls'
+import type { SettingsBodyProps, Translate } from './settingsPanelModel'
 import { Button } from './ui/button'
-
-type SyncAndUpdatesSectionProps = Pick<
-  SettingsBodyProps,
-  | 't'
-  | 'pullInterval'
-  | 'setPullInterval'
-  | 'releaseChannel'
-  | 'setReleaseChannel'
-  | 'automaticUpdateChecksEnabled'
-  | 'setAutomaticUpdateChecksEnabled'
-  | 'platformCapabilities'
->
-
-export function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, releaseChannel, setReleaseChannel, automaticUpdateChecksEnabled, setAutomaticUpdateChecksEnabled, platformCapabilities }: SyncAndUpdatesSectionProps) {
-  return (
-    <>
-      <SectionHeading title={t('settings.sync.title')} />
-
-      <SettingsGroup>
-        <SettingsRow label={t('settings.pullInterval')} description={t('settings.pullIntervalDescription')}>
-          <SelectControl
-            ariaLabel={t('settings.pullInterval')}
-            value={`${pullInterval}`}
-            onValueChange={(value) => setPullInterval(Number(value))}
-            options={PULL_INTERVAL_OPTIONS.map((value) => ({
-              value: `${value}`,
-              label: `${value}`,
-            }))}
-            testId="settings-pull-interval"
-            autoFocus={true}
-          />
-        </SettingsRow>
-
-        {platformCapabilities?.updater !== false && (
-          <>
-            <SettingsRow label={t('settings.releaseChannel')} description={t('settings.releaseChannelDescription')}>
-              <SelectControl
-                ariaLabel={t('settings.releaseChannel')}
-                value={releaseChannel}
-                onValueChange={(value) => setReleaseChannel(value as ReleaseChannel)}
-                options={[
-                  { value: 'stable', label: t('settings.releaseStable') },
-                  { value: 'alpha', label: t('settings.releaseAlpha') },
-                ]}
-                testId="settings-release-channel"
-              />
-            </SettingsRow>
-
-            <SettingsSwitchRow
-              label={t('settings.automaticUpdateChecks')}
-              description={t('settings.automaticUpdateChecksDescription')}
-              checked={automaticUpdateChecksEnabled}
-              onChange={setAutomaticUpdateChecksEnabled}
-              testId="settings-automatic-update-checks"
-            />
-          </>
-        )}
-      </SettingsGroup>
-    </>
-  )
-}
 
 export function AppearanceSettingsSection({
   t,

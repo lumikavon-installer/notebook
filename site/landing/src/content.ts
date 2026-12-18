@@ -32,7 +32,7 @@ export const NEWSLETTER_SUBSCRIBERS = "175K" // Refactoring newsletter audience,
 export const STARS = "20.3k" // GitHub stargazers 20,345 on 2026-10-26 (fact sheet + GitHub API)
 
 export const DOCS = [
-  { title: "Start with a vault", body: "Install Tolaria, open the Getting Started vault, and understand the first launch flow.", href: `${SITE}/start/install` },
+  { title: "Start with a vault", body: "Install notebook, open the Getting Started vault, and understand the first launch flow.", href: `${SITE}/start/install` },
   { title: "Understand the model", body: "Learn how notes, properties, types, relationships, custom views, Git, and AI fit together.", href: `${SITE}/concepts/vaults` },
   { title: "Follow workflows", body: "Capture notes, organize the inbox, use wikilinks, create types, push changes, and configure AI.", href: `${SITE}/guides/capture-a-note` },
   { title: "Keep docs current", body: "The maintenance checklist for when code changes affect commands, models, integrations, or platforms.", href: `${SITE}/reference/docs-maintenance` },

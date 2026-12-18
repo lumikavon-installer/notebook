@@ -5,7 +5,6 @@ import App from "./App";
 
 import {
 	CLAUDE_CODE_ONBOARDING_DISMISSED_STORAGE_NAME,
-	createSettings,
 	expectedDefaultVaultPath,
 	mockCommandResults,
 	type mockVaultList,
@@ -14,10 +13,7 @@ import {
 } from "./App.testUtils";
 
 describe("App.onboarding", () => {
-	it("shows onboarding after telemetry consent when no active vault is configured", async () => {
-		mockCommandResults.get_settings = createSettings({
-			telemetry_consent: null,
-		});
+	it("shows onboarding directly when no active vault is configured", async () => {
 		mockCommandResults.load_vault_list = {
 			vaults: [],
 			active_vault: null,
@@ -31,12 +27,28 @@ describe("App.onboarding", () => {
 
 		await waitFor(
 			() => {
-				expect(screen.getByText("Help improve notebook")).toBeInTheDocument();
+				expect(screen.getByTestId("welcome-screen")).toBeInTheDocument();
 			},
 			{ timeout: SLOW_APP_READY_TIMEOUT_MS },
 		);
+		expect(screen.getByTestId("welcome-open-folder")).toHaveTextContent(
+			"Open existing vault",
+		);
+	});
 
-		fireEvent.click(screen.getByTestId("telemetry-accept"));
+	it("ignores a remembered default vault when onboarding was never completed", async () => {
+		const rememberedDefaultVaultPath = expectedDefaultVaultPath;
+		localStorage.setItem("tolaria_welcome_dismissed", "1");
+		mockCommandResults.get_default_vault_path = rememberedDefaultVaultPath;
+		mockCommandResults.load_vault_list = {
+			vaults: [],
+			active_vault: rememberedDefaultVaultPath,
+			hidden_defaults: [],
+		};
+		mockCommandResults.check_vault_exists = (args?: { path?: string }) =>
+			args?.path === rememberedDefaultVaultPath;
+
+		render(<App />);
 
 		await waitFor(
 			() => {
@@ -48,49 +60,6 @@ describe("App.onboarding", () => {
 			"Open existing vault",
 		);
 	});
-
-	it.each([
-		["telemetry-accept", "Allow anonymous reporting"],
-		["telemetry-decline", "No thanks"],
-	])(
-		"ignores a remembered default vault after %s when onboarding was never completed",
-		async (buttonTestId) => {
-			const rememberedDefaultVaultPath = expectedDefaultVaultPath;
-			localStorage.setItem("tolaria_welcome_dismissed", "1");
-			mockCommandResults.get_default_vault_path = rememberedDefaultVaultPath;
-			mockCommandResults.get_settings = createSettings({
-				telemetry_consent: null,
-			});
-			mockCommandResults.load_vault_list = {
-				vaults: [],
-				active_vault: rememberedDefaultVaultPath,
-				hidden_defaults: [],
-			};
-			mockCommandResults.check_vault_exists = (args?: { path?: string }) =>
-				args?.path === rememberedDefaultVaultPath;
-
-			render(<App />);
-
-			await waitFor(
-				() => {
-					expect(screen.getByText("Help improve notebook")).toBeInTheDocument();
-				},
-				{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-			);
-
-			fireEvent.click(screen.getByTestId(buttonTestId));
-
-			await waitFor(
-				() => {
-					expect(screen.getByTestId("welcome-screen")).toBeInTheDocument();
-				},
-				{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-			);
-			expect(screen.getByTestId("welcome-open-folder")).toHaveTextContent(
-				"Open existing vault",
-			);
-		},
-	);
 
 	it("keeps one startup shell visible while the last vault is still resolving", async () => {
 		localStorage.setItem("tolaria_welcome_dismissed", "1");

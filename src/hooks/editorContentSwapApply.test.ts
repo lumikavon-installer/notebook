@@ -1,7 +1,6 @@
 import { BlockNoteEditor } from '@blocknote/core'
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { trackEvent } from '../lib/telemetry'
 import { schema } from '../components/editorSchema'
 import {
   applyBlocksToEditor,
@@ -11,9 +10,6 @@ import {
   PROGRESSIVE_INITIAL_BLOCK_APPLY_CHUNK_SIZE,
 } from './editorContentSwapApply'
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: vi.fn(),
-}))
 
 function makeFrameRef<T>(current: T) {
   return { current }
@@ -150,9 +146,6 @@ describe('applyBlocksToEditor', () => {
       '[editor] Recovered rich-editor content swap:',
       staleBlockError,
     )
-    expect(trackEvent).toHaveBeenCalledWith('rich_editor_transform_error_recovered', {
-      reason: 'stale_block_reference',
-    })
     expect(editor.blocksToHTMLLossy).toHaveBeenCalledWith(nextBlocks)
     expect(editor._tiptapEditor.chain).toHaveBeenCalledOnce()
     expect(editor._tiptapEditor.chain().setContent).toHaveBeenCalledOnce()

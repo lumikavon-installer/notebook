@@ -5,6 +5,7 @@ import { APP_STORAGE_KEYS, LEGACY_APP_STORAGE_KEYS } from '../constants/appStora
 const DEFAULT_GETTING_STARTED_PATH = '/mock/Documents/Getting Started'
 const DEFAULT_PARENT_PATH = '/mock/Documents'
 const MISSING_VAULT_PATH = '/vault/missing'
+const WINDOWS_DEFAULT_PATH = 'D:\\@note'
 
 type MockArgs = Record<string, unknown> | undefined
 type MockOverride = unknown | ((args?: MockArgs) => unknown)
@@ -23,8 +24,12 @@ Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock, wri
 
 const mockInvokeFn = vi.fn()
 
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: (...args: unknown[]) => mockInvokeFn(...args),
+}))
+
 vi.mock('../mock-tauri', () => ({
-  isTauri: () => false,
+  isTauri: vi.fn(() => false),
   mockInvoke: (...args: unknown[]) => mockInvokeFn(...args),
 }))
 
@@ -39,6 +44,7 @@ vi.mock('../utils/vault-dialog', async (importOriginal) => {
 })
 
 import { NativeFolderPickerBlockedError, pickFolder } from '../utils/vault-dialog'
+import { isTauri } from '../mock-tauri'
 import { useOnboarding } from './useOnboarding'
 
 function mockCommands(overrides: Record<string, MockOverride> = {}) {
@@ -112,6 +118,7 @@ async function expectCancelledPickerLeavesWelcome(
 describe('useOnboarding', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(isTauri).mockReturnValue(false)
     localStorage.clear()
   })
 
@@ -155,6 +162,47 @@ describe('useOnboarding', () => {
     const { result } = await renderOnboarding()
 
     expect(result.current.state).toEqual({ status: 'welcome', defaultPath: DEFAULT_GETTING_STARTED_PATH })
+  })
+
+  describe('native Windows startup', () => {
+    beforeEach(() => {
+      vi.mocked(isTauri).mockReturnValue(true)
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+    })
+
+    afterEach(() => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockRestore()
+    })
+
+    it('opens an existing selected workspace when resolving the default fails', async () => {
+      mockCommands({
+        get_default_vault_path: () => { throw 'Access denied' },
+        check_vault_exists: true,
+      })
+
+      const { result } = await renderOnboarding('C:\\Work')
+
+      expect(result.current.state).toEqual({ status: 'ready', vaultPath: 'C:\\Work' })
+      expect(mockInvokeFn).toHaveBeenCalledWith('check_vault_exists', { path: 'C:\\Work' })
+    })
+
+    it('opens recovery with the default directory error when it cannot start', async () => {
+      mockCommands({ get_default_vault_path: () => { throw 'D:\\@note: Access denied' } })
+
+      const { result } = await renderOnboarding('')
+
+      expect(result.current.state.status).toBe('vault-missing')
+      expect(result.current.error).toContain('D:\\@note: Access denied')
+    })
+
+    it('opens recovery when a resolved directory disappears', async () => {
+      mockCommands({ get_default_vault_path: WINDOWS_DEFAULT_PATH })
+
+      const { result } = await renderOnboarding(WINDOWS_DEFAULT_PATH)
+
+      expect(result.current.state).toMatchObject({ status: 'vault-missing', vaultPath: WINDOWS_DEFAULT_PATH })
+      expect(result.current.error).toContain(WINDOWS_DEFAULT_PATH)
+    })
   })
 
   it('shows vault-missing when a previously configured active vault is missing', async () => {
@@ -361,7 +409,8 @@ describe('useOnboarding', () => {
 
   it('shows the restart-required picker message instead of crashing the welcome flow', async () => {
     mockCommands()
-    vi.mocked(pickFolder).mockRejectedValue(new NativeFolderPickerBlockedError())
+    const pickerError = new NativeFolderPickerBlockedError()
+    vi.mocked(pickFolder).mockRejectedValue(pickerError)
 
     const { result } = await renderOnboarding()
 
@@ -370,9 +419,7 @@ describe('useOnboarding', () => {
       await result.current.handleOpenFolder()
     })
 
-    expect(result.current.error).toBe(
-      'notebook needs a restart before macOS can open another folder picker. Restart to apply the downloaded update and try again.',
-    )
+    expect(result.current.error).toBe(pickerError.message)
     expect(result.current.state.status).toBe('welcome')
   })
 

@@ -11,7 +11,7 @@ Both user saves and remote application atomically replace the preferred
 `settings.json`; user drafts carry a full-settings revision to reject stale saves.
 Remote application emits `preferences-changed`, which `useSettings` reloads for
 runtime/UI consumers while an edited Settings panel retains its draft and revision.
-Vaults, credentials, provider metadata, conversations, telemetry, Git policy,
+Vaults, credentials, provider metadata, conversations, Git policy,
 updater preferences and OS launch registration are outside this integration.
 See [ADR 0285](adr/0285-desktop-portable-preference-sync.md).
 
@@ -491,7 +491,9 @@ flowchart TD
 
 - **AI workspace** (docked panel or native window): `AiWorkspace` owns the multi-chat orchestration, sidebar tabs, combined agent/model target picker, permission-mode picker, and dock/pop-out controls. Header/guidance chrome lives in `AiWorkspaceChrome`, edge-resize handles in `AiWorkspaceResizeHandles`, conversation metadata/settings persistence in `aiWorkspaceConversations`, and sizing/class/style helpers in `aiWorkspaceSizing`. `AiTargetModelPicker` groups each installed agent with adapter capabilities from `useAiAgentModelCatalog`, followed by separate direct local/API model target groups. It stores an installation-local preference per agent and keeps each conversation's explicit model selection independent; removed catalog entries visibly fall back to Agent default before another prompt runs. The status-bar AI affordance opens this workspace instead of changing the default target inline. Side mode defaults to 360 px, clamps legacy and resized widths to a 320 px minimum, and keeps the combined selector, permission control, and settings action visible on one composer row. Pop-out mode opens a dedicated undecorated transparent Tauri webview window labeled `ai-workspace` and boots the lightweight `AiWorkspaceWindowApp` route instead of the full vault shell. The chat header and sidebar header are draggable in native-window mode; closing the pop-out only closes that window, while the dock control emits a dock request back to the main window before closing the pop-out. Chat sessions reuse `AiPanelView` for transcript/composer rendering with the old panel header disabled; target, model, and permission controls live in the composer toolbar so there is one workspace header per active chat. AI workspace cross-window localStorage, BroadcastChannel, storage-event, and subscriber-set plumbing is owned by `createCrossWindowPersistedStore`; domain stores keep only sanitization, mutation, and native persistence behavior. Transcript localStorage writes and cross-window broadcasts are coalesced to one per second while updates remain immediate in memory, with the latest snapshot flushed on window close or reload.
 
-Panels are separated by `ResizeHandle` components that support drag-to-resize. `useLayoutPanels` clamps the sidebar, note-list, and inspector widths before applying them, keeps the side panes from flex-shrinking below their protected widths, and persists the last chosen widths in installation-local localStorage under `tolaria:layout-panels`. The main window also restores the Properties panel's last open/closed state from `tolaria:right-panel-collapsed`; auxiliary note windows keep their collapsed override without replacing that main-window preference. Once the startup vault graph is ready, `useLastActiveNote` reopens the last available note recorded under `tolaria:last-active-note-path`; missing notes clear the stale value, and auxiliary windows neither restore nor replace it.
+`ResizeHandle` supports drag and keyboard resizing. `useLayoutPanels` clamps the sidebar, note-list, and inspector widths and stores them under `tolaria:layout-panels`. The main window uses the last sidebar layout until the vault configuration loads. It also restores the Properties panel visibility and the AI panel's visibility, expanded state, and side width. Auxiliary note windows keep their own layout overrides.
+
+After the initial vault scan, `useLastActiveNote` reopens the last available file recorded under `tolaria:last-active-note-path`. The editor restores the scroll and selection saved for the active document and editor mode after its content is ready.
 
 The main Tauri window derives its minimum width from the visible panes instead of a single fixed floor. `useMainWindowSizeConstraints` treats the editor-only shell as the 480px baseline, adds the current sidebar / note-list / expanded-inspector widths on top with minimum floors, and calls the native `update_current_window_min_size` command whenever view mode, inspector visibility, or restored pane widths change. That same native command can grow the current window back out when a wider pane combination is restored, but Windows keeps grow-to-fit disabled and skips min-size mutation while fullscreen or maximized so navigation/sidebar interactions do not unfullscreen or reposition the main window. Note windows skip this path and keep their dedicated 800×700 initial sizing.
 
@@ -505,7 +507,7 @@ The startup document has no external font or stylesheet requests. Vite packages 
 
 Desktop startup registers `tauri-plugin-deep-link` and `tauri-plugin-single-instance` before setup so `tolaria://` links can focus the existing main window and deliver URL events to the renderer. `tauri.conf.json` declares the `tolaria` scheme for bundled desktop builds; Windows and Linux also run `register_all()` as a runtime repair path, while macOS relies on bundle registration.
 
-Linux and Windows use custom React-rendered window chrome instead of the native Tauri menu bar. `setup_custom_window_chrome()` drops server-side decorations on the main window, `openNoteInNewWindow()` does the same for detached note windows, and `LinuxTitlebar`/`LinuxMenuButton` route both window controls and menu actions back through the same shared command pipeline that the desktop native menus use. The native app menu is macOS-only so Services/Hide/Quit, the reserved `WINDOW_SUBMENU_ID`, and its predefined `Cmd+Ctrl+F` fullscreen item keep behaving like normal NSApp menu items, while cross-platform custom items such as Check for Updates emit Tolaria command IDs with visible updater feedback from the renderer menu. An audited local AppKit key monitor consumes physical Escape only while the main window is fullscreen and the renderer has registered a visible dismissable surface, then redispatches Escape into the webview so the surface closes before native fullscreen handles the next bare Escape.
+Linux and Windows use custom React-rendered window chrome. `setup_custom_window_chrome()` drops server-side decorations on the main window, and `openNoteInNewWindow()` does the same for detached note windows. `LinuxTitlebar` and `LinuxMenuButton` route window controls and menu actions through the shared command pipeline. On macOS, the native app menu preserves Services, Hide, Quit, the reserved `WINDOW_SUBMENU_ID`, and the `Cmd+Ctrl+F` fullscreen item. A local AppKit key monitor redispatches Escape into the webview when the fullscreen window contains a dismissable surface.
 On Linux, `run()` applies WebKitGTK startup safeguards before Tauri creates the webview. Native Wayland launches and AppImage launches inject `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` independently unless the user already set either variable, covering compositor-specific WebKit crashes without changing native X11 launches. AppImage launches keep the additional AppImage-only safeguards: on Wayland sessions Tolaria re-execs once with the first architecture-matching system `libwayland-client.so` in `LD_PRELOAD` when the user has not provided their own preload. The candidate order prefers Fedora-style `lib64` and Debian-style `x86_64-linux-gnu` paths before generic `/usr/lib`, and the ELF header is checked so a 64-bit Tolaria process does not retry with a 32-bit Wayland client library. Runtime startup writes a mount-path-specific `GTK_IM_MODULE_FILE` cache when fcitx is configured via `GTK_IM_MODULE=fcitx` or common fcitx environment hints; release packaging currently uses Tauri's stock linuxdeploy AppImage output plugin instead of Tolaria's experimental output-plugin shim. If the user has not already chosen `GTK_IM_MODULE`, Tolaria sets `GTK_IM_MODULE=fcitx` before WebKit starts. The same AppImage path checks whether `fc-match` resolves the default emoji font to `Noto-COLRv1.ttf`; when the user has not provided `FONTCONFIG_FILE` or `FONTCONFIG_PATH`, Tolaria writes a cache-local fontconfig file that rejects only that matched font file and exports it before WebKit starts. The rendering overrides keep WebViews from blanking or crashing after accelerated compositing/DMA-BUF failures, the re-exec addresses AppImage library-order failures that can surface as `Could not create default EGL display: EGL_BAD_PARAMETER`, and the fontconfig guard avoids known WebKit crashes in COLRv1 emoji font rendering while leaving other emoji fonts available.
 
 ## Multi-Window (Note Windows)
@@ -826,7 +828,9 @@ Per-vault UI settings stored locally per vault path (currently in browser/Tauri 
 
 ### Getting Started Vault
 
-On first launch, `useOnboarding` checks if the default vault exists. If not, it shows `WelcomeScreen` with three options:
+On Windows, the desktop app creates `D:\@note` when needed. The vault switcher uses it when there is no saved workspace selection. The app opens the workspace without the vault welcome page. The missing-folder screen provides recovery if a vault cannot be opened.
+
+On the other desktop platforms, `useOnboarding` checks if the default vault exists. If it does not exist, `WelcomeScreen` offers three options:
 - **Create a new vault** → creates an empty git repo in a folder the user chooses
 - **Open an existing folder** → system file picker; plain Markdown folders without `.git` open immediately in supported non-git mode
 - **Get started with a template** → pick a parent folder, then call `create_getting_started_vault()` with the derived `.../Getting Started` child path so the cloned vault opens into the populated repo root immediately
@@ -893,9 +897,13 @@ sequenceDiagram
     T->>MCP: start background initial ws-bridge sync<br/>(if active vault exists)
     T->>A: App mounts
 
-    A->>A: useOnboarding — vault exists?
+    A->>T: get_default_vault_path
+    opt Windows desktop
+        T->>T: Create D:\@note if missing
+    end
+    A->>A: Resolve and check the selected vault
     alt Vault missing
-        A-->>U: WelcomeScreen
+        A-->>U: Vault selection or missing-folder recovery
     else Vault found
         A->>VL: useVaultLoader fires
         VL->>T: invoke('reload_vault') → allow requested vault roots in asset scope + scan_vault_cached()
@@ -1225,7 +1233,7 @@ No Redux or global context. State lives in the root `App.tsx` and custom hooks:
 | `useNoteActions` | `tabs`, `activeTabPath` | Composes `useNoteCreation` + `useNoteRename` + `frontmatterOps` |
 | `useNoteWindowLifecycle` | note-window open/title side effects | Opens `tauri://` note windows without full vault scans and keeps the native title current |
 | `useVaultRefreshHandlers` | pull/watcher vault refresh callbacks | Routes pulled and watcher-changed paths through `refreshPulledVaultState()` in the main window and `refreshNoteWindowVaultChanges()` in note windows, comparing the active tab with disk first |
-| `useStartupScreenState` | startup visibility booleans | Keeps onboarding, telemetry-consent, missing-vault, and initial indexing decisions out of `App.tsx` |
+| `useStartupScreenState` | startup visibility booleans | Handles onboarding, missing-vault recovery, and initial indexing |
 | `useAppWindowControls` | view mode, panel visibility, command refs, zoom/build labels | Keeps main-window sizing and editor command ref plumbing out of `App.tsx` |
 | `useAppViewActions` | saved-view/type creation and saved-view mutation callbacks | Keeps saved-view persistence and Type auto-creation orchestration out of `App.tsx` |
 | `useAiWorkspacePublishedContext` | AI workspace note-list snapshot and BroadcastChannel context publishing | Coalesces editor bursts with a cancellable 300 ms publication delay |
@@ -1250,7 +1258,7 @@ No Redux or global context. State lives in the root `App.tsx` and custom hooks:
 | `useCommitFlow` | Commit dialog state, generated commit-message drafts, shared manual/automatic checkpoint runner | Git commit/push orchestration |
 | `useGitRemoteStatus` | `remoteStatus`, `refreshRemoteStatus()` | On-demand remote detection for commit UI |
 | `useUnifiedSearch` | Query, results, loading state | Keyword search |
-| `useSettings` | App settings (telemetry, release channel, theme mode, UI language, date display format, auto-sync interval, Git visibility, AutoGit thresholds, default AI agent, Gitignored-content visibility, All Notes file visibility) | Persistent settings |
+| `useSettings` | App preferences for appearance, language, sync, Git, AI, and file visibility | Persistent settings |
 | `useVaultConfig` | Per-vault UI preferences, Git setup prompt preference, AI permission mode | Vault-specific config |
 | `appCommandDispatcher` | Manifest-backed shortcut/menu command IDs | Shared execution path for renderer and native menu commands |
 
@@ -1382,104 +1390,15 @@ Linux AppImage release jobs pin Tauri CLI 2.12.1 or newer so packaging uses the 
 - The workflows stamp the computed version into `tauri.conf.json` and `Cargo.toml` at build time.
 - This keeps display strings clean while preserving semver monotonicity when a user switches between Stable and Alpha.
 
-### In-App Updates
+### Desktop Upgrades
 
-```
-App startup (3s delay)
-  → useUpdater.check()
-    → idle (no update) → no UI
-    → available → UpdateBanner with release notes + "Update Now"
-      → downloading → progress bar
-        → ready → "Restart to apply" + Restart Now
-    → network error → fail silently
-```
+Install a new desktop version with the standalone installer. The desktop app displays its installed version in the status bar.
 
-Alpha metadata discovery follows GitHub publication time rather than the highest embedded calendar
-version. This lets a corrected release supersede a future-dated recovery bridge. Normal updater
-checks still require a semver increase; the only exception lets an installed calendar version
-beyond tomorrow accept a candidate dated today or tomorrow, which is the bounded recovery path
-defined by ADR-0173. The one-shot operator bridge `v2027-08-28` is permitted only on 2026-08-28,
-and any installed `2027.*` calendar build can accept a `2026` candidate from `2026.8.19` through
-tomorrow; this keeps the poisoned cohort recoverable without accepting older or arbitrarily
-future-dated metadata.
+### Desktop DevTools and Feature Flags
 
-### Telemetry (Opt-in)
+The development title bar exposes a button that invokes `toggle_devtools` for the current webview. On Windows this opens or closes the WebView2 inspector.
 
-Anonymous crash reporting (Sentry) and usage analytics (PostHog), both **opt-in only**.
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant App
-    participant Settings
-    participant Sentry
-    participant PostHog
-
-    Note over App: First launch or upgrade
-    App->>User: TelemetryConsentDialog
-    alt Accept
-        User->>Settings: telemetry_consent=true, anonymous_id=UUID
-        Settings->>Sentry: init(DSN, release, anonymous_id)
-        Settings->>PostHog: init(key, anonymous_id)
-    else Decline
-        User->>Settings: telemetry_consent=false
-        Note over Sentry,PostHog: Zero network requests
-    end
-
-    Note over App: Settings panel toggle change
-    User->>Settings: crash_reporting_enabled=false
-    Settings->>Sentry: teardown()
-    Settings->>App: reinit_telemetry (Tauri cmd)
-```
-
-**Privacy guarantees:**
-- No vault content, note titles, or file paths in payloads (regex scrubber in `beforeSend`)
-- `anonymous_id` is a locally-generated UUID, never tied to identity
-- `send_default_pii: false` on both SDKs
-- PostHog: `autocapture: false`, `persistence: 'memory'`, no cookies
-- Product events use categorical metadata only: file preview kind/action, AI agent id/permission mode/counts/status, update-check preference state, and All Notes visibility category/enabled state.
-
-**Architecture:**
-- **Rust:** `sentry` crate initialized in `lib.rs::setup()` via `telemetry::init_sentry_from_settings()`
-- **JS:** `@sentry/react` + `posthog-js` initialized lazily by `useTelemetry` hook; the React root also wires `onCaughtError`, `onUncaughtError`, and `onRecoverableError` through `Sentry.reactErrorHandler()` so production React invariants include component stack context when crash reporting is enabled.
-- **Release grouping:** packaged release workflows pass `VITE_SENTRY_RELEASE` from the computed build version, but the app only assigns Sentry's `release` field for stable calendar builds (`YYYY.M.D`). Alpha/prerelease/internal builds omit `release` so they do not create normal Sentry Releases entries, while both frontend and Rust Sentry scopes tag `tolaria.build_version` and `tolaria.release_kind` for diagnostics.
-- **Settings:** `telemetry_consent`, `crash_reporting_enabled`, `analytics_enabled`, `anonymous_id` in `Settings` struct
-- **Consent:** `TelemetryConsentDialog` shown when `telemetry_consent === null`
-
-### Updates
-
-Tolaria uses the Tauri updater plugin for automatic updates:
-
-- `src-tauri/tauri.conf.json` points the default desktop feed at `stable/latest.json`
-- `useUpdater(releaseChannel, automaticChecksEnabled)` waits 3 seconds after launch when automatic checks are enabled, then calls Rust commands instead of hard-coding one updater endpoint in the frontend
-- `automatic_update_checks_enabled` is an installation-local Settings flag that defaults to enabled; disabling it skips only the startup/background probe, not manual status-bar update checks
-- `src-tauri/src/app_updater.rs` maps the selected channel to `alpha/latest.json` or `stable/latest.json`
-- `download_and_install_app_update` streams progress events back into `UpdateBanner`
-
-### Feature Flags (PostHog + Release Channels)
-
-Feature flags are backed by PostHog and evaluated per release channel:
-
-- **Alpha**: all features always enabled (no PostHog lookup)
-- **Stable** (default): PostHog rules decide which features are enabled
-- **Beta cohorts**: modeled in PostHog as tags or person-property targeting, not as a separate updater build or Settings option
-
-```typescript
-import { useFeatureFlag } from './hooks/useFeatureFlag'
-
-const enabled = useFeatureFlag('example_flag') // boolean
-```
-
-**Resolution order:**
-1. `localStorage` override: key `ff_<name>` with value `"true"` or `"false"`
-2. `isFeatureEnabled(flag)` in `telemetry.ts` → Alpha short-circuit, then PostHog, then hardcoded defaults
-
-**How to add a new flag:**
-1. Add the flag name to the `FeatureFlagName` union type in `src/hooks/useFeatureFlag.ts`
-2. Create the flag on PostHog with Stable rollout rules and any optional beta-cohort targeting
-3. Use `useFeatureFlag('your_flag')` in components
-
-Release channel is selectable in Settings as `alpha` or `stable` and passed to PostHog as a person property via `identify()`. Beta targeting is managed in PostHog, not in the updater settings. See ADR-0057.
+Feature flags use a local `ff_<name>` override first. `useFeatureFlag` then applies the built-in default for the release channel.
 
 ## Platform Support — iOS / iPadOS (Prototype)
 

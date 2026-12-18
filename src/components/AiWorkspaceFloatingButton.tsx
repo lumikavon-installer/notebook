@@ -26,7 +26,6 @@ interface AiWorkspaceFloatingButtonProps {
 	locale?: AppLocale;
 	providers?: AiModelProvider[];
 	statuses: AiAgentsStatus;
-	updateBannerVisible?: boolean;
 	onOpen: () => void;
 }
 

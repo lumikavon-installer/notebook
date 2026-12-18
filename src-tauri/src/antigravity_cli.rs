@@ -34,7 +34,7 @@ where
 
 fn format_antigravity_error(stderr_output: &str, status: &str) -> String {
     if is_auth_or_setup_error(stderr_output) {
-        return "Antigravity CLI is not ready. Run `agy` in your terminal to finish install and sign-in, then retry in Tolaria.".into();
+        return "Antigravity CLI is not ready. Run `agy` in your terminal to finish install and sign-in, then retry in notebook.".into();
     }
 
     let stderr = stderr_output.trim();

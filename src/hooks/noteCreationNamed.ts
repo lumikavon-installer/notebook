@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import type { VaultOption } from "../components/status-bar/types";
-import { trackEvent } from "../lib/telemetry";
 import type { VaultEntry } from "../types";
 import {
 	resolveWikilinkCreationRequest,
@@ -58,12 +57,10 @@ interface NoteCreationRequest extends CreationDeps {
 	focusEditor?: boolean;
 	title: string;
 	type: string;
-	creationPath?: "plus_button" | "quick_open" | "wikilink";
 }
 
 async function createNamedNote(options: NoteCreationRequest): Promise<boolean> {
 	const {
-		creationPath,
 		defaultWorkspacePath,
 		destination,
 		entries,
@@ -96,12 +93,6 @@ async function createNamedNote(options: NoteCreationRequest): Promise<boolean> {
 	try {
 		await persistResolvedEntry(plan.resolved);
 		if (focusEditor) signalFocusEditor(plan.resolved.entry.path);
-		if (creationPath) {
-			trackEvent("note_created", {
-				has_type: type !== "Note" ? 1 : 0,
-				creation_path: creationPath,
-			});
-		}
 		return true;
 	} catch (error) {
 		setToastMessage(createPersistFailureMessage(plan.resolved.entry, error));
@@ -146,7 +137,6 @@ async function createTypeFromName({
 
 	try {
 		await persistResolvedEntry(plan.resolved);
-		trackEvent("type_created");
 		return true;
 	} catch (error) {
 		setToastMessage(createPersistFailureMessage(plan.resolved.entry, error));
@@ -221,7 +211,6 @@ function useCreateNoteFromWikilink(options: NamedCreationOptions) {
 				focusEditor: true,
 				title: request.title,
 				type: "Note",
-				creationPath: "wikilink",
 			});
 		},
 		[
@@ -292,7 +281,6 @@ function useNamedNoteHandlers(options: NamedCreationOptions) {
 		(
 			title: string,
 			type: string,
-			creationPath: "plus_button" | "quick_open" = "plus_button",
 		) =>
 			createNamedNote({
 				entries,
@@ -303,7 +291,6 @@ function useNamedNoteHandlers(options: NamedCreationOptions) {
 				persistResolvedEntry,
 				title,
 				type,
-				creationPath,
 			}),
 		[
 			entries,

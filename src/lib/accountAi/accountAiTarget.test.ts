@@ -23,7 +23,7 @@ describe('the account model as the web AI target', () => {
 
   it('still has a target before a model is saved, so a question fails with a clear error', () => {
     const target = resolveAiTarget(withAccountAiModel({} as Settings, { status: 'unknown', model: null }))
-    expect(target).toMatchObject({ kind: 'api_model', label: 'Tolaria · AI' })
+    expect(target).toMatchObject({ kind: 'api_model', label: 'notebook · AI' })
   })
 
   it('never saves the account model, and keeps the AI fields it replaced as they were stored', () => {

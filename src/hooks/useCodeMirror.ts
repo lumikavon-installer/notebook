@@ -10,7 +10,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
-import { EditorSelection, EditorState, Prec, type SelectionRange } from '@codemirror/state'
+import { EditorSelection, EditorState, Prec, Text, type SelectionRange } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands'
 import { indentUnit } from '@codemirror/language'
 import { rawEditorLanguageExtensionsForPath } from '../extensions/rawEditorLanguage'
@@ -22,6 +22,8 @@ import { rawEditorTextInputAttributes } from '../lib/nativeTextAssistance'
 import { isInsideMarkdownFence } from '../utils/markdownFences'
 import { isWindows } from '../utils/platform'
 import { applyRawMarkdownChanges } from '../utils/rawMarkdownSource'
+import { readEditorPosition, type EditorPosition } from './editorPositionStore'
+import { clampEditorSelection, restoreEditorScroll, syncRestoredSelectionOnFocus, trackEditorPosition } from './editorPositionTracking'
 
 const FONT_FAMILY = '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
 const RAW_EDITOR_COLORS = {
@@ -331,15 +333,40 @@ function readRefCurrent<T>(ref: React.RefObject<T>): T | null {
   return ref.current
 }
 
+function ownRawEditorPosition(view: EditorView, path: string, saved: EditorPosition | null) {
+  let tracker: ReturnType<typeof trackEditorPosition> | undefined
+  let disposed = false
+  const removeFocusSync = saved ? syncRestoredSelectionOnFocus(view.contentDOM, () => view.focus()) : undefined
+  const attach = () => {
+    if (disposed || !view.dom.isConnected) return
+    if (saved) restoreEditorScroll(view.scrollDOM, saved)
+    tracker = trackEditorPosition(path, 'raw', view.scrollDOM, () => view.state.selection.main)
+  }
+  if (saved) {
+    // Allow CodeMirror to measure its virtual document before setting the scroll offsets.
+    view.requestMeasure({ read: () => undefined, write: attach })
+  } else {
+    attach()
+  }
+  return {
+    capture: () => tracker?.capture(),
+    dispose: () => {
+      disposed = true
+      removeFocusSync?.()
+      tracker?.dispose()
+    },
+  }
+}
+
 export function useCodeMirror(
   containerRef: React.RefObject<HTMLElement | null>,
   content: string,
   callbacks: CodeMirrorCallbacks,
   sourcePath?: string | null,
+  persistEditorPosition = false,
 ) {
   const viewRef = useRef<EditorView | null>(null)
   const callbacksRef = useRef(callbacks)
-  const initialContentRef = useRef(content)
   const sourceContentRef = useRef(content)
   useEffect(() => {
     callbacksRef.current = callbacks
@@ -350,21 +377,26 @@ export function useCodeMirror(
   // Sync content prop changes to the editor (e.g. after frontmatter update on disk)
   useEffect(() => {
     const view = viewRef.current
+    sourceContentRef.current = content
     if (!view) return
     const current = view.state.doc.toString()
-    sourceContentRef.current = content
     if (current === content.replace(/\r\n?|\n/g, '\n')) return
     externalSyncRef.current = true
     view.dispatch({ changes: { from: 0, to: current.length, insert: content } })
     externalSyncRef.current = false
-  }, [content])
+  }, [content, sourcePath])
 
   useEffect(() => {
     const parent = readRefCurrent(containerRef)
     if (!parent) return
 
+    const positionPath = persistEditorPosition ? sourcePath : null
+    const saved = positionPath ? readEditorPosition(positionPath, 'raw') : null
+    const doc = Text.of(sourceContentRef.current.split(/\r\n?|\n/g))
+    let position: ReturnType<typeof ownRawEditorPosition> | undefined
     const state = EditorState.create({
-      doc: initialContentRef.current,
+      doc,
+      selection: saved ? clampEditorSelection(saved, doc.length) : undefined,
       extensions: [
         lineNumbers(),
         highlightActiveLine(),
@@ -387,6 +419,7 @@ export function useCodeMirror(
             callbacksRef.current.onDocChange(sourceContentRef.current)
           }
           if (update.selectionSet || update.docChanged) {
+            if (!externalSyncRef.current) position?.capture()
             callbacksRef.current.onCursorActivity(update.view)
           }
         }),
@@ -395,6 +428,7 @@ export function useCodeMirror(
 
     const view = new EditorView({ state, parent })
     viewRef.current = view
+    if (positionPath) position = ownRawEditorPosition(view, positionPath, saved)
     // Expose EditorView on the parent DOM for Playwright test access
     Reflect.set(parent, '__cmView', view)
 
@@ -406,12 +440,13 @@ export function useCodeMirror(
     window.addEventListener('laputa-zoom-change', handleZoomChange)
 
     return () => {
+      position?.dispose()
       window.removeEventListener('laputa-zoom-change', handleZoomChange)
       Reflect.deleteProperty(parent, '__cmView')
       view.destroy()
       viewRef.current = null
     }
-  }, [containerRef, sourcePath])
+  }, [containerRef, sourcePath, persistEditorPosition])
 
   return viewRef
 }

@@ -2,7 +2,6 @@ import { useCallback, useEffect } from 'react'
 import type { MutableRefObject } from 'react'
 import type { SidebarSelection, VaultEntry } from '../types'
 import type { NoteListFilter } from '../utils/noteListHelpers'
-import { trackEvent } from '../lib/telemetry'
 import {
   focusNoteListContainer,
   isEditableElement,
@@ -61,7 +60,6 @@ export function useNeighborhoodEntry({
   return useCallback((entry: VaultEntry) => {
     const currentSelection = selectionRef.current
     const nextSelection = resolveNeighborhoodSelection(currentSelection, entry)
-    trackEvent('neighborhood_mode_toggled', { action: nextSelection.action })
 
     if (nextSelection.action === 'exit') {
       const { previousSelection, nextHistory } = popNeighborhoodHistory(neighborhoodHistoryRef.current)

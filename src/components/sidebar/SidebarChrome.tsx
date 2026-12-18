@@ -1,4 +1,4 @@
-import { ArrowsClockwise, DiscordLogo, GearSix, MagnifyingGlass, Megaphone, NotePencil, type Icon } from '@phosphor-icons/react'
+import { ArrowsClockwise, GearSix, MagnifyingGlass, NotePencil, type Icon } from '@phosphor-icons/react'
 import { useEffect, useState, type MouseEventHandler } from 'react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { rememberFeedbackDialogOpener } from '../../lib/feedbackDialogOpener'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import type { SyncStatus } from '../../types'
 import type { GitRepositoryOption } from '../../utils/gitRepositories'
@@ -173,11 +172,9 @@ function SidebarSyncMenu(props: SidebarSyncMenuProps) {
   )
 }
 
-export function SidebarUtilities({ sync, onOpenSettings, onContribute, onDiscord }: {
+export function SidebarUtilities({ sync, onOpenSettings }: {
   sync: SidebarSyncMenuProps
   onOpenSettings: () => void
-  onContribute: () => void
-  onDiscord: () => void
 }) {
   const { locale } = sync
   return (
@@ -185,13 +182,6 @@ export function SidebarUtilities({ sync, onOpenSettings, onContribute, onDiscord
       <SidebarSyncMenu {...sync} />
       <SidebarIconButton floating icon={GearSix} label={translate(locale, 'status.settings.open')}
         onClick={onOpenSettings} testId="status-settings" />
-      <SidebarIconButton floating icon={Megaphone} label={translate(locale, 'status.feedback.contribute')}
-        onClick={(event) => {
-          rememberFeedbackDialogOpener(event.currentTarget)
-          onContribute()
-        }} testId="sidebar-contribute" />
-      <SidebarIconButton floating icon={DiscordLogo} label={translate(locale, 'feedback.community.title')}
-        onClick={onDiscord} testId="sidebar-discord" />
     </div>
   )
 }

@@ -6,11 +6,9 @@ import { useMobileStyles } from '../ui/theme/useMobileTheme'
 import type { MobileColors } from '../ui/theme/mobilePalette'
 import type { MobileMetrics } from '../ui/mobileMetrics'
 import { useMobileSettings } from './useMobileSettings'
-import { useMobileAnalytics } from '../analytics/useMobileAnalytics'
 
 export function MobileAppearanceSettings() {
   const preferences = useMobileSettings()
-  const analytics = useMobileAnalytics()
   const styles = useMobileStyles(createStyles)
   const disabled = !preferences.ready || preferences.saving
   return <View style={styles.section}>
@@ -25,9 +23,7 @@ export function MobileAppearanceSettings() {
         variant={preferences.settings.theme === theme ? 'secondary' : 'ghost'}
         style={styles.option}
         testID={`settings-theme-${theme}`}
-        onPress={() => { void preferences.update({ theme }).then(saved => {
-          if (saved) analytics.capture({ name: 'theme_mode_changed', mode: theme })
-        }) }}
+        onPress={() => { void preferences.update({ theme }) }}
       />)}
     </View>
   </View>

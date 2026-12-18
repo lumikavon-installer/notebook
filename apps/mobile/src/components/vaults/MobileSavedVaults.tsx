@@ -10,7 +10,6 @@ import type { useMobileVaults } from '../../workspace/git/useMobileVaults'
 import { createVaultManagerStyles } from './vaultManagerStyles'
 import { optionalNativeWorkspaceAccessModule } from '../../workspace/nativeWorkspaceAccess'
 import { MobileTextInput } from '../../ui/MobileTextInput'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { slugifyMobileWorkspaceAlias } from '../../workspace/mobileWorkspaceAlias'
 
 type Manager = ReturnType<typeof useMobileVaults>
@@ -54,7 +53,6 @@ function SavedVaultRow({ vault, manager, selected, styles, onRemove }: {
   onRemove: () => void
 }) {
   const colors = useMobileColors()
-  const analytics = useMobileAnalytics()
   const [slug, setSlug] = useState(vault.alias ?? slugifyMobileWorkspaceAlias(vault.label) ?? '')
   const [slugError, setSlugError] = useState(false)
   return <View style={rowStyles.vault}>
@@ -71,7 +69,6 @@ function SavedVaultRow({ vault, manager, selected, styles, onRemove }: {
       onChangeText={value => { setSlug(value); setSlugError(false) }}
       onEndEditing={({ nativeEvent }) => {
         void manager.catalog.updateAlias(vault.id, nativeEvent.text ?? '').then(savedAlias => {
-          analytics.capture({ name: 'mobile_setting_changed', setting: 'vaultSlug' })
           setSlug(savedAlias)
           setSlugError(false)
         }).catch(() => setSlugError(true))

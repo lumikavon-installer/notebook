@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import { trackEvent } from '../lib/telemetry'
 import type { useAppWorkspaceRuntime } from './useAppWorkspaceRuntime'
 import type { useAutoSync } from './useAutoSync'
 
@@ -42,7 +41,6 @@ export function useAppSidebarSync(options: AppSidebarSyncOptions) {
       openConflictResolver()
       return
     }
-    trackEvent('sync_triggered')
     void pullAndPush(syncRepositoryPath)
   }, [canSyncFromSidebar, openConflictResolver, pullAndPush, selectedRepositoryHasConflict, sidebarSyncStatus, syncRepositoryPath])
 

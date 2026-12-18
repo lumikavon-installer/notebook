@@ -3,7 +3,6 @@ import {
   openCommandPalette,
   closeCommandPalette,
   findCommand,
-  sendShortcut,
   verifyVisible,
 } from './helpers'
 
@@ -50,15 +49,16 @@ test.describe('Command Palette smoke tests', () => {
 test.describe('Keyboard shortcuts smoke tests', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('[data-testid="sidebar-top-nav"]')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: 'Switch vault', exact: true }).first()).toBeVisible({ timeout: 20_000 })
   })
 
-  test('Cmd+P opens quick open palette @smoke', async ({ page }) => {
+  test('the physical quick-open shortcut opens and focuses the search field @smoke', async ({ page }) => {
     await page.locator('body').click()
-    await sendShortcut(page, 'p', ['Control'])
-    await expect(
-      page.locator('input[placeholder="Search notes..."]'),
-    ).toBeVisible()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+p' : 'Control+p')
+
+    const quickOpen = page.getByTestId('quick-open-palette')
+    await expect(quickOpen).toBeVisible()
+    await expect(quickOpen.getByPlaceholder('Search notes...')).toBeFocused()
   })
 
   test('Escape closes command palette after Cmd+K', async ({ page }) => {

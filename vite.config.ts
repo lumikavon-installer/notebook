@@ -16,7 +16,8 @@ const devServerWatchIgnored = [
 	"**/test-results/**",
 	"**/playwright-report/**",
 	"**/dist/**",
-	"**/src-tauri/target/**",
+	"**/target/**",
+	"**/target-current/**",
 ];
 
 /** WebSocket proxy info endpoint — tells the frontend where the MCP bridge is */
@@ -68,6 +69,7 @@ export default defineConfig({
 
 	// Tauri expects a fixed port
 	server: {
+		host: "127.0.0.1",
 		port: 5202,
 		strictPort: true,
 		allowedHosts: true,

@@ -112,13 +112,12 @@ Other routes: **M** = menu bar, **K** = shortcut (Ctrl on Linux/Windows, Cmd on 
 | Customize ‹Inbox/All Notes/View› columns | Column picker | UI list-header columns button | Inbox / All Notes / saved view | ✓ (listed) |
 | Zoom In / Zoom Out / Reset Zoom | Zoom | M View; K Ctrl+= / Ctrl+- / Ctrl+0; UI status bar zoom | within 80–150% | code ✓ |
 
-### Settings (38) and AI (up to 10 shown)
+### Settings and AI
 | Command | What it does | Other routes | When | Works? |
 |---|---|---|---|---|
 | Open Settings | Settings | K Ctrl+,; M app menu (macOS); UI status bar gear | always | ✓ |
 | Open H1 Auto-Rename Setting | **Same as Open Settings** (no jump) | — | always | ✓ duplicate |
 | Contribute | Feedback dialog | UI status bar "Contribute" | always | code ✓ |
-| Check for Updates | Updater | M app menu (macOS); UI status bar build number | always | code ✓ |
 | Use Light Mode / Use Dark Mode / Use System Theme | Theme | UI status bar moon icon; Settings > Appearance | always | code ✓ |
 | Open Language Settings | **Same as Open Settings** (no jump) | — | always | ✓ duplicate |
 | Use System Language | Language = system | Settings > Appearance | not already System | code ✓ |
@@ -157,7 +156,7 @@ None of these is the only route to its feature. Also worth cleaning up on the sa
 | Switch AI Agent to ‹Agent› (up to 7) | One **"Switch AI Agent…"** picker | Same per-value pattern as language. It grows with every new agent adapter. |
 
 ### Keep
-Search Notes; Go to All Notes/Archived/Changes/History/Inbox; Go Back/Forward; List ‹Type› and New ‹Type›; Show Open/Archived Notes; the 4 folder commands; New Note; **New Sheet** (palette is its only route); New Note in Current Folder; New Type; Save; Undo/Redo; Paste without formatting; Find/Replace in Note; Delete; Archive; Favorites; Organized; Restore Deleted Note; Reveal; Copy File Path; Copy deep link; Export PDF; Open in Default App; Set/Remove Icon; Change Type; Move to Folder; Open in New Window; all Git commands except View Pending Changes; the 3 pane layouts; Show Note List as …; Toggle Properties/Diff/Raw/AI/TOC; note width; New AI chat; Customize columns; Zoom; Open Settings; Contribute; Check for Updates; Light/Dark/System theme; the 4 vault commands; External AI Tools; **Reload Vault** and **Repair Vault** (only other route is the menu bar); Open AI Agents; Restore AI Guidance.
+Search Notes; Go to All Notes/Archived/Changes/History/Inbox; Go Back/Forward; List ‹Type› and New ‹Type›; Show Open/Archived Notes; the 4 folder commands; New Note; **New Sheet** (palette is its only route); New Note in Current Folder; New Type; Save; Undo/Redo; Paste without formatting; Find/Replace in Note; Delete; Archive; Favorites; Organized; Restore Deleted Note; Reveal; Copy File Path; Copy deep link; Export PDF; Open in Default App; Set/Remove Icon; Change Type; Move to Folder; Open in New Window; all Git commands except View Pending Changes; the 3 pane layouts; Show Note List as …; Toggle Properties/Diff/Raw/AI/TOC; note width; New AI chat; Customize columns; Zoom; Open Settings; Contribute; Light/Dark/System theme; the 4 vault commands; External AI Tools; **Reload Vault** and **Repair Vault** (only other route is the menu bar); Open AI Agents; Restore AI Guidance.
 
 ### Luca decides (taste calls, not in the safe list)
 | Commands | Question | Recommendation |

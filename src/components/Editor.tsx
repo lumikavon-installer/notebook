@@ -12,6 +12,7 @@ import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaul
 import type { FrontmatterOpOptions } from "../hooks/frontmatterOps";
 import type { CommitDiffRequest } from "../hooks/useDiffMode";
 import type { ImageImportError } from "../hooks/useImageDrop";
+import { useRichEditorPosition } from "../hooks/useRichEditorPosition";
 import {
 	type AiAgentId,
 	type AiAgentReadiness,
@@ -20,7 +21,6 @@ import {
 import type { AiTarget } from "../lib/aiTargets";
 import { type AppLocale, translate } from "../lib/i18n";
 import type { PlatformCapabilities } from "../lib/platformCapabilities";
-import { trackEvent } from "../lib/telemetry";
 import type { VaultBackend } from "../lib/vaultBackend/types";
 import type {
 	GitCommit,
@@ -30,7 +30,6 @@ import type {
 	WorkspaceIdentity,
 } from "../types";
 import type { NoteListItem } from "../utils/ai-context";
-import type { NotePdfExportSource } from "../utils/notePdfExport";
 import type { RichEditorBlockTypeDefinition } from "../utils/richEditorBlockTypes";
 import {
 	type CollabEditorBinding,
@@ -38,6 +37,9 @@ import {
 	useCollabEditorBinding,
 } from "./collabEditorBinding";
 import { EditorLayout } from "./EditorLayout";
+import { EditorPositionPersistenceContext } from "./editorPositionContext";
+import { EditorAiWritingTools, type EditorAiWritingToolsProps } from "./EditorAiWritingTools";
+import { deriveEditorContentState } from "./editor-content/editorContentState";
 import { useRegisterEditorContentFlushes } from "./editorContentFlushRegistration";
 import type { FrontmatterValue } from "./Inspector";
 import type { RawEditorFindRequest } from "./RawEditorFindBar";
@@ -60,6 +62,7 @@ import "./EditorTheme.css";
 export interface EditorProps {
 	tabs: Tab[];
 	activeTabPath: string | null;
+	persistEditorPosition?: boolean;
 	isVaultLoading?: boolean;
 	entries: VaultEntry[];
 	onNavigateWikilink: (target: string) => void;
@@ -75,6 +78,7 @@ export interface EditorProps {
 	inspectorWidth: number;
 	defaultAiAgent?: AiAgentId;
 	defaultAiTarget?: AiTarget;
+	aiWritingTarget?: EditorAiWritingToolsProps['target'];
 	defaultAiAgentReadiness?: AiAgentReadiness;
 	defaultAiAgentReady?: boolean;
 	onInspectorResize: (delta: number) => void;
@@ -130,7 +134,8 @@ export interface EditorProps {
 	onContentChange?: (path: string, content: string) => void;
 	onSave?: () => void;
 	/** Called when the user explicitly renames the filename from the breadcrumb. */
-	onRenameFilename?: (path: string, newFilenameStem: string) => void;
+	onRenameFilename?: (path: string, newFilenameStem: string) => void | boolean | Promise<void | boolean>;
+	onNameGeneratedNote?: (path: string, title: string) => void | Promise<void>;
 	noteWidth?: NoteWidthMode;
 	onToggleNoteWidth?: () => void;
 	canGoBack?: boolean;
@@ -150,7 +155,7 @@ export interface EditorProps {
 	tableOfContentsToggleRef?: React.MutableRefObject<() => void>;
 	/** Mutable ref that Editor registers the PDF export command into, for command palette and native menu access. */
 	pdfExportRef?: React.MutableRefObject<
-		((source?: NotePdfExportSource) => void) | null
+		(() => void) | null
 	>;
 	/** Mutable ref that Editor registers focused-block type changes into, for command palette access. */
 	turnCurrentBlockIntoRef?: React.MutableRefObject<
@@ -229,7 +234,6 @@ function useEditorFindCommand({
 				replace: options.replace === true,
 			};
 			requestIdRef.current = request.id;
-			trackNoteFindUsed(request, rawMode);
 			if (shouldKeepFindInEditorMode(isDesktop, rawMode)) {
 				window.dispatchEvent(
 					new CustomEvent("laputa:rich-editor-find-request", {
@@ -254,16 +258,6 @@ function useEditorFindCommand({
 	}, [findInNoteRef, handleFindInNote]);
 
 	return findRequest;
-}
-
-function trackNoteFindUsed(
-	request: RawEditorFindRequest,
-	rawMode: boolean,
-): void {
-	trackEvent("note_find_used", {
-		mode: rawMode ? "raw" : "rich",
-		replace: request.replace ? 1 : 0,
-	});
 }
 
 type EditorRuntime = ReturnType<typeof useEditorSetup>;
@@ -306,12 +300,14 @@ export const Editor = memo(function Editor(props: EditorProps) {
 	);
 
 	return (
-		<EditorInner
-			key={editorKey}
-			{...props}
-			collabBinding={collabBinding}
-			onImageImportError={handleImageImportError}
-		/>
+		<EditorPositionPersistenceContext.Provider value={props.persistEditorPosition === true}>
+			<EditorInner
+				key={editorKey}
+				{...props}
+				collabBinding={collabBinding}
+				onImageImportError={handleImageImportError}
+			/>
+		</EditorPositionPersistenceContext.Provider>
 	);
 });
 
@@ -373,27 +369,79 @@ function EditorInner(
 		flushPendingRawContentRef: props.flushPendingRawContentRef,
 	});
 	const rightPanel = useRightPanelExclusion(props);
+	const workspaceRef = useRef<HTMLDivElement>(null);
 	const { tableOfContentsToggleRef } = props;
 	useEffect(() => {
 		if (tableOfContentsToggleRef) {
 			tableOfContentsToggleRef.current = rightPanel.handleToggleTableOfContents;
 		}
 	}, [tableOfContentsToggleRef, rightPanel.handleToggleTableOfContents]);
+	const contentState = deriveEditorContentState({
+		activeTab: runtime.activeTab,
+		entries: props.entries,
+		rawMode: runtime.rawMode,
+		activeStatus: runtime.activeStatus,
+	});
+	const entry = runtime.activeTab?.entry;
+	const persistRichPosition = props.persistEditorPosition && !props.isVaultLoading && !runtime.diffMode
+		&& props.collabBinding.kind === 'local' && runtime.richEditorContentReady && contentState.showEditor
+		&& !contentState.isDeletedPreview && !contentState.isSheet && !contentState.isHtmlPreview
+		&& entry?.fileKind !== 'binary' && contentState.path === props.activeTabPath;
+	useRichEditorPosition({
+		editor: runtime.editor,
+		path: persistRichPosition ? contentState.path : null,
+		version: runtime.editorContentVersion,
+		editorPositionVersion: runtime.editorPositionVersion,
+	});
+	const isMarkdownNote = entry?.fileKind === 'markdown'
+		|| (entry?.fileKind == null && /\.md$/i.test(entry?.path ?? ''));
+	const aiWritingPath = isMarkdownNote && !props.isVaultLoading && !props.isConflicted
+		&& !contentState.isDeletedPreview && !contentState.isSheet && !runtime.diffMode
+		&& (contentState.effectiveRawMode || runtime.richEditorContentReady)
+		&& contentState.path === props.activeTabPath ? contentState.path : null;
+	const flushAiWritingContent = (path: string) => {
+		if (!contentState.effectiveRawMode) {
+			runtime.flushPendingEditorChange();
+			return;
+		}
+		const flushRaw = props.flushPendingRawContentRef?.current;
+		if (flushRaw) {
+			flushRaw(path);
+			return;
+		}
+		const content = runtime.rawLatestContentRef.current;
+		if (content !== null && content !== runtime.activeTab?.content) runtime.rawContentChange?.(path, content);
+	};
 
 	return (
 		<>
-			<EditorLayout
-				{...buildEditorLayoutProps(props, runtime, findRequest)}
-				onImageImportError={onImageImportError}
-				onToggleInspector={rightPanel.handleToggleInspectorPanel}
-				showAIChat={props.showAIChat}
-				onToggleAIChat={
-					props.onToggleAIChat ? rightPanel.handleToggleAIChatPanel : undefined
-				}
-				showTableOfContents={rightPanel.showTableOfContents}
-				onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
-				onExportPdf={handleExportPdf}
-			/>
+			<EditorAiWritingTools
+				editor={runtime.editor}
+				scopeRef={workspaceRef}
+				path={aiWritingPath}
+				rawMode={contentState.effectiveRawMode}
+				target={props.aiWritingTarget}
+				vaultPath={props.vaultPath}
+				vaultPaths={props.vaultPaths}
+				locale={props.locale ?? 'en'}
+				flushContent={flushAiWritingContent}
+				renameFilename={props.onRenameFilename}
+				nameGeneratedNote={props.onNameGeneratedNote}
+			>
+				<EditorLayout
+					{...buildEditorLayoutProps(props, runtime, findRequest)}
+					rootRef={workspaceRef}
+					onImageImportError={onImageImportError}
+					onToggleInspector={rightPanel.handleToggleInspectorPanel}
+					showAIChat={props.showAIChat}
+					onToggleAIChat={
+						props.onToggleAIChat ? rightPanel.handleToggleAIChatPanel : undefined
+					}
+					showTableOfContents={rightPanel.showTableOfContents}
+					onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
+					onExportPdf={handleExportPdf}
+				/>
+			</EditorAiWritingTools>
 			<RichEditorFindHost
 				editor={runtime.editor}
 				locale={props.locale}

@@ -4,10 +4,9 @@ import {
   isMarkdownHighlightShortcut,
 } from './markdownHighlightShortcutExtension'
 
-const { mountHighlightControlsMock, toggleDefaultHighlightMock, trackEventMock } = vi.hoisted(() => ({
+const { mountHighlightControlsMock, toggleDefaultHighlightMock } = vi.hoisted(() => ({
   mountHighlightControlsMock: vi.fn(),
   toggleDefaultHighlightMock: vi.fn(),
-  trackEventMock: vi.fn(),
 }))
 
 vi.mock('./markdownHighlightControls', () => ({
@@ -15,9 +14,6 @@ vi.mock('./markdownHighlightControls', () => ({
   toggleDefaultMarkdownHighlight: toggleDefaultHighlightMock,
 }))
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 type ShortcutEventOptions = {
   altKey?: boolean
@@ -87,7 +83,6 @@ function createFixture({ editable = true, composing = false } = {}) {
 
 describe('createMarkdownHighlightShortcutExtension', () => {
   beforeEach(() => {
-    trackEventMock.mockClear()
     mountHighlightControlsMock.mockClear()
     toggleDefaultHighlightMock.mockClear()
   })
@@ -127,7 +122,6 @@ describe('createMarkdownHighlightShortcutExtension', () => {
 
     expect(fixture.editor.focus).toHaveBeenCalledWith()
     expect(toggleDefaultHighlightMock).toHaveBeenCalledWith(fixture.editor)
-    expect(trackEventMock).toHaveBeenCalledWith('markdown_highlight_shortcut_used', { source: 'keyboard' })
     expect(event.preventDefault).toHaveBeenCalledWith()
     expect(event.stopPropagation).toHaveBeenCalledWith()
   })
@@ -138,13 +132,11 @@ describe('createMarkdownHighlightShortcutExtension', () => {
     const composingEvent = composingFixture.fireKeydown()
     expect(composingFixture.editor.toggleStyles).not.toHaveBeenCalled()
     expect(composingEvent.preventDefault).not.toHaveBeenCalled()
-    expect(trackEventMock).not.toHaveBeenCalled()
 
     const readonlyFixture = createFixture({ editable: false })
     readonlyFixture.mount()
     const readonlyEvent = readonlyFixture.fireKeydown()
     expect(readonlyFixture.editor.toggleStyles).not.toHaveBeenCalled()
     expect(readonlyEvent.preventDefault).not.toHaveBeenCalled()
-    expect(trackEventMock).not.toHaveBeenCalled()
   })
 })

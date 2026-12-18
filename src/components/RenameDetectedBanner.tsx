@@ -19,7 +19,7 @@ export function RenameDetectedBanner({ renames, onUpdate, onDismiss }: RenameDet
 
   const count = renames.length
   return (
-    <div className="flex items-center gap-3 border-b border-border bg-muted px-4 py-2 text-[13px]">
+    <div className="flex shrink-0 items-center gap-3 border-b border-border bg-muted px-4 py-2 text-[13px]">
       <ArrowsClockwise size={16} className="shrink-0 text-accent-foreground" />
       <span className="flex-1 text-foreground">
         {translate(locale, 'renameDetected.message', { count })}

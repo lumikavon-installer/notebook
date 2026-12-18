@@ -7,7 +7,6 @@ import { MobileGitControls } from './MobileGitControls'
 type Props = { children?: ReactNode; testID?: string; label?: string; onPress?: () => void; disabled?: boolean;
   checked?: boolean; onCheckedChange?: (checked: boolean) => void }
 const preferences = vi.hoisted(() => ({ settings: { autoGit: true }, ready: true, saving: false, update: vi.fn(async () => true) }))
-const capture = vi.hoisted(() => vi.fn())
 function Surface(props: Props) {
   return createElement('div', { 'data-testid': props.testID }, props.children)
 }
@@ -18,7 +17,6 @@ function Control(props: Props) {
 vi.mock('react-native', () => ({ View: Surface }))
 vi.mock('phosphor-react-native', () => ({ ArrowClockwise: () => null, GitCommit: () => null }))
 vi.mock('../../settings/useMobileSettings', () => ({ useMobileSettings: () => preferences }))
-vi.mock('../../analytics/useMobileAnalytics', () => ({ useMobileAnalytics: () => ({ capture }) }))
 vi.mock('../ui/switch', () => ({ Switch: (props: Props) => createElement('button', {
   type: 'button', 'data-testid': props.testID, disabled: props.disabled, onClick: () => props.onCheckedChange?.(!props.checked),
 }) }))
@@ -38,7 +36,7 @@ beforeEach(() => {
   root = createRoot(host)
 })
 
-it('places the Auto Git switch inside Git and preserves persistence and analytics', async () => {
+it('places the Auto Git switch inside Git and saves the updated preference', async () => {
   preferences.settings.autoGit = true
   await act(async () => root.render(createElement(MobileGitControls, { manager: managerFixture() })))
   const section = host.querySelector('[data-testid="vault-git-controls"]')
@@ -47,7 +45,6 @@ it('places the Auto Git switch inside Git and preserves persistence and analytic
   expect(host.querySelectorAll('[data-testid="settings-auto-git"]')).toHaveLength(1)
   await act(async () => toggle?.click())
   expect(preferences.update).toHaveBeenCalledExactlyOnceWith({ autoGit: false })
-  expect(capture).toHaveBeenCalledExactlyOnceWith({ name: 'mobile_setting_changed', setting: 'autoGit' })
 })
 
 it('keeps the toggle disabled while Git is busy and omits Git controls for local-only vaults', async () => {

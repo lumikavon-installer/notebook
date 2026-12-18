@@ -12,6 +12,7 @@ pub(crate) fn build_command(
     request: &AgentStreamRequest,
     agent_dir: &Path,
 ) -> Result<std::process::Command, String> {
+    let model = request.qualified_model_override()?;
     prepare_agent_dir(agent_dir)?;
     write_mcp_config(
         agent_dir,
@@ -20,15 +21,15 @@ pub(crate) fn build_command(
         request.permission_mode,
     )?;
 
-    let target = crate::cli_agent_runtime::command_target_avoiding_windows_cmd_shim(binary)?;
-    let mut command = crate::hidden_command(&target.program);
-    crate::cli_agent_runtime::configure_agent_command_environment(&mut command, binary);
-    command.args(&target.prefix_args);
+    let mut command = crate::cli_agent_runtime::agent_command(binary)?;
+    command.args(package_args::build_args(
+        agent_dir,
+        Path::new(&request.vault_path),
+    ));
+    if let Some(model) = model {
+        command.args(["--model", model]);
+    }
     command
-        .args(package_args::build_args(
-            agent_dir,
-            Path::new(&request.vault_path),
-        ))
         .arg(build_prompt(request))
         .env("PI_CODING_AGENT_DIR", agent_dir)
         .current_dir(&request.vault_path)
@@ -303,6 +304,7 @@ mod tests {
 
         assert_command_identity(&command, &actual_args);
         assert_command_vault_scope(&command, config_dir, agent_dir.path());
+        assert!(!actual_args.contains(&OsStr::new("--model")));
     }
 
     fn assert_command_identity(command: &std::process::Command, actual_args: &[&OsStr]) {
@@ -333,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn command_avoids_windows_cmd_shim_for_prompt_args() {
+    fn model_override_avoids_windows_cmd_shim_for_prompt_args() {
         let _env_lock = PI_AGENT_ENV_LOCK.lock().unwrap();
         let source_agent_dir = tempfile::tempdir().unwrap();
         let agent_dir = tempfile::tempdir().unwrap();
@@ -356,7 +358,12 @@ mod tests {
         )
         .unwrap();
 
-        let command = build_command(&shim, &request(), agent_dir.path()).unwrap();
+        let model = "openrouter/meta-llama/llama-3.3-70b-instruct";
+        let request = AgentStreamRequest {
+            model: Some(model.into()),
+            ..request()
+        };
+        let command = build_command(&shim, &request, agent_dir.path()).unwrap();
         let actual_args = command.get_args().collect::<Vec<_>>();
 
         assert_eq!(
@@ -373,6 +380,10 @@ mod tests {
                 Some(OsStr::new("Rename the note")),
             ),
             "Pi npm .cmd shims cannot be spawned directly on Windows"
+        );
+        assert_eq!(
+            &actual_args[actual_args.len() - 3..],
+            ["--model", model, "Rename the note"]
         );
     }
 

@@ -14,9 +14,7 @@ import {
 	type ManagedLocalVault,
 } from "./managedLocalVaults";
 
-export async function initializeLocalVaultCatalog(
-	onStarterCreated?: () => void,
-) {
+export async function initializeLocalVaultCatalog() {
 	const catalog = await readManagedGitCatalog();
 	if (catalog.localVaults !== undefined) return catalog;
 	const legacy = await restoreNativeWorkspaceDirectory();
@@ -29,28 +27,14 @@ export async function initializeLocalVaultCatalog(
 				},
 			]
 		: await initialStarterVaults();
-	return registerLocalVaultCatalog(localVaults, !legacy, onStarterCreated);
-}
-
-async function registerLocalVaultCatalog(
-	localVaults: ManagedLocalVault[],
-	mayReportStarter: boolean,
-	onStarterCreated?: () => void,
-) {
-	let starterCreated = false;
-	const registered = await updateManagedGitCatalog((current) => {
+	return updateManagedGitCatalog((current) => {
 		if (current.localVaults !== undefined) return current;
-		starterCreated =
-			mayReportStarter &&
-			localVaults.some((vault) => vault.id === "getting-started");
 		return {
 			...current,
 			localVaults,
 			activeLocalId: current.activeId ? null : (localVaults[0]?.id ?? null),
 		};
 	});
-	if (starterCreated) onStarterCreated?.();
-	return registered;
 }
 
 async function initialStarterVaults(): Promise<ManagedLocalVault[]> {

@@ -1,15 +1,12 @@
-/**
- * Feature flag hook backed by PostHog + release channels.
- *
- * Flags are resolved in order:
- *   1. localStorage override (`ff_<name>`) — for dev/QA testing
- *   2. PostHog feature flags (evaluated by release channel)
- *   3. Alpha channel always returns true (sees all features), except flags listed in `DISABLED_FEATURE_FLAGS` (`graph_layout` is off for now)
- */
-
-import { isFeatureEnabled } from '../lib/telemetry'
+import { normalizeReleaseChannel, type ReleaseChannel } from '../lib/releaseChannel'
 
 export type FeatureFlagName = 'example_flag' | 'graph_layout'
+
+let featureFlagReleaseChannel: ReleaseChannel = 'stable'
+
+export function setFeatureFlagReleaseChannel(channel: string | null | undefined): void {
+  featureFlagReleaseChannel = normalizeReleaseChannel(channel)
+}
 
 function storedOverride(flag: FeatureFlagName): boolean | null {
   try {
@@ -23,14 +20,7 @@ function storedOverride(flag: FeatureFlagName): boolean | null {
 
 /** Reads a flag outside React (registries, command builders); the hook below is the React entry point. */
 export function readFeatureFlag(flag: FeatureFlagName): boolean {
-  const override = storedOverride(flag)
-  if (override !== null) return override
-  try {
-    return isFeatureEnabled(flag)
-  } catch {
-    // Telemetry not initialised (tests, early boot): unreleased features stay off.
-    return false
-  }
+  return storedOverride(flag) ?? (featureFlagReleaseChannel === 'alpha' && flag !== 'graph_layout')
 }
 
 export function useFeatureFlag(flag: FeatureFlagName): boolean {

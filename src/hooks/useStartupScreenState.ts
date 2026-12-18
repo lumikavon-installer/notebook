@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { isNativeWindows } from '../utils/platform'
 
 interface StartupOnboardingState {
   status: string
@@ -19,13 +20,11 @@ interface UseStartupScreenStateArgs {
   selectedVaultPath: string | null
   settingsLoaded: boolean
   showMcpSetupDialog: boolean
-  telemetryConsent: boolean | null
   vaultIsLoading: boolean
   vaultSwitcher: StartupVaultSwitcherState
 }
 
 interface StartupScreenState {
-  isStartupLoading: boolean
   isVaultContentLoading: boolean
   shouldResumeFreshStartOnboarding: boolean
   shouldShowStartupScreen: boolean
@@ -34,13 +33,10 @@ interface StartupScreenState {
 interface ShouldShowStartupScreenArgs {
   aiAgentsPromptVisible: boolean
   isNoteWindow: boolean
-  isStartupLoading: boolean
   onboardingState: StartupOnboardingState
   runtimeMissingVaultPath: string | null
-  settingsLoaded: boolean
   shouldResumeFreshStartOnboarding: boolean
   showMcpSetupDialog: boolean
-  telemetryConsent: boolean | null
 }
 
 function shouldResumeFreshStart(
@@ -48,7 +44,7 @@ function shouldResumeFreshStart(
   selectedVaultPath: string | null,
   vaultSwitcher: StartupVaultSwitcherState,
 ): boolean {
-  if (onboardingState.status !== 'ready' || !vaultSwitcher.loaded) return false
+  if (isNativeWindows() || onboardingState.status !== 'ready' || !vaultSwitcher.loaded) return false
 
   const remembersOnlyImplicitDefaultVault = selectedVaultPath === null
   const hasOneRegisteredVault = vaultSwitcher.allVaults.length === 1
@@ -63,14 +59,6 @@ function shouldResumeFreshStart(
   )
 }
 
-function needsTelemetryConsent(
-  isStartupLoading: boolean,
-  settingsLoaded: boolean,
-  telemetryConsent: boolean | null,
-): boolean {
-  return !isStartupLoading && settingsLoaded && telemetryConsent === null
-}
-
 function needsAiAgentsOnboarding(
   onboardingState: StartupOnboardingState,
   aiAgentsPromptVisible: boolean,
@@ -83,18 +71,14 @@ function shouldShowStartupScreenForState(options: ShouldShowStartupScreenArgs): 
   const {
     aiAgentsPromptVisible,
     isNoteWindow,
-    isStartupLoading,
     onboardingState,
     runtimeMissingVaultPath,
-    settingsLoaded,
     shouldResumeFreshStartOnboarding,
     showMcpSetupDialog,
-    telemetryConsent,
   } = options
   if (isNoteWindow) return false
 
   const startupReasons = [
-    needsTelemetryConsent(isStartupLoading, settingsLoaded, telemetryConsent),
     Boolean(runtimeMissingVaultPath),
     onboardingState.status === 'welcome',
     onboardingState.status === 'vault-missing',
@@ -121,9 +105,7 @@ export function useStartupScreenState(options: UseStartupScreenStateArgs): Start
     onboardingState,
     runtimeMissingVaultPath,
     selectedVaultPath,
-    settingsLoaded,
     showMcpSetupDialog,
-    telemetryConsent,
     vaultIsLoading,
     vaultSwitcher,
   } = options
@@ -136,18 +118,14 @@ export function useStartupScreenState(options: UseStartupScreenStateArgs): Start
   const shouldShowStartupScreen = shouldShowStartupScreenForState({
     aiAgentsPromptVisible,
     isNoteWindow,
-    isStartupLoading,
     onboardingState,
     runtimeMissingVaultPath,
-    settingsLoaded,
     shouldResumeFreshStartOnboarding,
     showMcpSetupDialog,
-    telemetryConsent,
   })
   const vaultContentLoading = isVaultContentLoading(isNoteWindow, isStartupLoading, onboardingState, vaultIsLoading)
 
   return {
-    isStartupLoading,
     isVaultContentLoading: vaultContentLoading,
     shouldResumeFreshStartOnboarding,
     shouldShowStartupScreen,

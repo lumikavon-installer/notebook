@@ -10,13 +10,7 @@ import { queueAiPrompt } from '../utils/aiPromptBridge'
 import type { NoteReference } from '../utils/ai-context'
 import { bindVaultConfigStore, getVaultConfig, resetVaultConfigStore } from '../utils/vaultConfigStore'
 
-const { trackEventMock } = vi.hoisted(() => ({
-  trackEventMock: vi.fn(),
-}))
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 // Mock the hooks and utils to isolate component tests
 let mockMessages: ReturnType<typeof import('../hooks/useCliAiAgent').useCliAiAgent>['messages'] = []
@@ -145,7 +139,6 @@ describe('AiPanel', () => {
     mockClearConversation.mockReset()
     mockAddLocalMarker.mockReset()
     mockUseCliAiAgent.mockReset()
-    trackEventMock.mockClear()
     resetVaultConfigStore()
     bindVaultConfigStore({
       zoom: null,
@@ -208,10 +201,6 @@ describe('AiPanel', () => {
     expect(mockAddLocalMarker).toHaveBeenCalledWith(
       'AI permission mode changed to Power User. It will apply to the next message.',
     )
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_permission_mode_changed', {
-      agent: 'claude_code',
-      permission_mode: 'power_user',
-    })
   })
 
   it('disables permission mode changes while the AI agent is running', () => {
@@ -297,6 +286,17 @@ describe('AiPanel', () => {
     render(<AiPanel onClose={vi.fn()} vaultPath="/tmp/vault" />)
     fireEvent.click(screen.getByTitle('New AI chat'))
     expect(mockClearConversation).toHaveBeenCalledOnce()
+  })
+
+  it.each(['/clear now', '/CLEAR', 'Please explain /clear'])('sends %s as an ordinary prompt', (text) => {
+    render(<AiPanel onClose={vi.fn()} vaultPath="/tmp/vault" />)
+    const editor = screen.getByTestId('agent-input')
+    editor.textContent = text
+    fireEvent.input(editor)
+    fireEvent.click(screen.getByTestId('agent-send'))
+
+    expect(mockClearConversation).not.toHaveBeenCalled()
+    expect(mockSendMessage).toHaveBeenCalledWith(text, [])
   })
 
   it('keeps the MCP config action out of the AI panel header', () => {

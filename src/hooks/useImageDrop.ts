@@ -58,7 +58,7 @@ export class UnsupportedImageFormatError extends Error implements UnsupportedIma
   readonly kind = 'unsupported-heic'
 
   constructor(fileName: string) {
-    super('HEIC and HEIF images are not supported by Tolaria image import yet.')
+    super('HEIC and HEIF images are not supported by notebook image import yet.')
     this.name = 'UnsupportedImageFormatError'
     this.fileName = fileName
   }

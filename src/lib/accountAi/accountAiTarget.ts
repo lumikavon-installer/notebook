@@ -17,7 +17,7 @@ export const ACCOUNT_AI_PROVIDER_ID = 'account'
 /** The target shown before a model is saved: sending through it fails with "no key". */
 const UNSET_MODEL_ID = 'ai'
 const UNSET_MODEL_NAME = 'AI'
-const UNSET_PROVIDER_NAME = 'Tolaria'
+const UNSET_PROVIDER_NAME = 'notebook'
 
 export function accountAiProvider(model: AccountAiModel | null): AiModelProvider {
   return {

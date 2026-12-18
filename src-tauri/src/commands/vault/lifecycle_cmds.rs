@@ -66,7 +66,7 @@ pub async fn create_getting_started_vault(target_path: Option<String>) -> Result
 fn resolve_getting_started_target(target_path: Option<&str>) -> Result<String, String> {
     match target_path {
         Some(path) if !path.is_empty() => Ok(expand_tilde(path).into_owned()),
-        _ => vault::default_vault_path().map(|path| path.to_string_lossy().to_string()),
+        _ => vault::getting_started_vault_path().map(|path| path.to_string_lossy().into_owned()),
     }
 }
 
@@ -77,8 +77,22 @@ pub fn check_vault_exists(path: String) -> bool {
 }
 
 #[tauri::command]
-pub fn get_default_vault_path() -> Result<String, String> {
-    vault::default_vault_path().map(|path| path.to_string_lossy().to_string())
+pub async fn get_default_vault_path() -> Result<String, String> {
+    crate::commands::blocking::run_blocking(|| {
+        let path = vault::default_vault_path()?;
+        #[cfg(windows)]
+        ensure_default_vault_directory(&path)?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await?
+}
+
+#[cfg(any(windows, test))]
+fn ensure_default_vault_directory(path: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(path)
+        .and_then(|()| std::fs::read_dir(path))
+        .map(|_| ())
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 #[tauri::command]
@@ -151,5 +165,38 @@ mod tests {
             resolve_getting_started_target(explicit.to_str()),
             Ok(explicit.to_string_lossy().to_string())
         );
+    }
+
+    #[test]
+    fn getting_started_without_explicit_target_uses_documents_template_path() {
+        let path = resolve_getting_started_target(None).unwrap();
+
+        assert_eq!(Path::new(&path).file_name().unwrap(), "Getting Started");
+    }
+
+    #[test]
+    fn default_vault_directory_is_created_and_preserves_existing_contents() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let vault_path = dir.path().join("@note");
+        ensure_default_vault_directory(&vault_path).unwrap();
+        assert_eq!(fs::read_dir(&vault_path).unwrap().count(), 0);
+
+        let note = vault_path.join("note.md");
+        fs::write(&note, "# Existing note").unwrap();
+        ensure_default_vault_directory(&vault_path).unwrap();
+        assert_eq!(fs::read_to_string(note).unwrap(), "# Existing note");
+        assert_eq!(fs::read_dir(&vault_path).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn default_vault_directory_rejects_a_file_at_the_configured_path() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let vault_path = dir.path().join("@note");
+        fs::write(&vault_path, "Existing file").unwrap();
+
+        let error = ensure_default_vault_directory(&vault_path).unwrap_err();
+
+        assert!(error.contains(vault_path.to_str().unwrap()));
+        assert_eq!(fs::read_to_string(vault_path).unwrap(), "Existing file");
     }
 }

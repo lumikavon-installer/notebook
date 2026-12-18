@@ -2,6 +2,13 @@ use super::*;
 use ai_config_sync::ConfigAdapter;
 use serde_json::json;
 
+const LEGACY_TELEMETRY_KEYS: &[&str] = &[
+    "telemetry_consent",
+    "crash_reporting_enabled",
+    "analytics_enabled",
+    "anonymous_id",
+];
+
 fn fixture() -> (tempfile::TempDir, PreferencesAdapter) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");
@@ -9,7 +16,8 @@ fn fixture() -> (tempfile::TempDir, PreferencesAdapter) {
         &path,
         serde_json::to_vec(&json!({
             "theme_mode": "light", "git_path": "/private/git", "git_enabled": false,
-            "autogit_enabled": false, "analytics_enabled": false, "anonymous_id": "local-id",
+            "autogit_enabled": false, "telemetry_consent": true, "crash_reporting_enabled": true,
+            "analytics_enabled": false, "anonymous_id": "local-id",
             "launch_at_login": true, "automatic_update_checks_enabled": false,
         "ai_workspace_conversations": [{"id":"one", "title":"private title"}],
         "ai_model_providers": [{"id":"local", "name":"Private", "kind":"open_ai_compatible", "base_url":"http://localhost:9999", "api_key_storage":"env", "api_key_env_var":"PRIVATE_KEY", "headers":{"Authorization":"synthetic-secret"}, "models":[]}],
@@ -22,7 +30,7 @@ fn fixture() -> (tempfile::TempDir, PreferencesAdapter) {
 }
 
 #[test]
-fn remote_preferences_preserve_local_only_data_and_reject_stale_digest() {
+fn remote_preferences_preserve_local_only_data_drop_telemetry_and_reject_stale_digest() {
     let (_dir, adapter) = fixture();
     let before = adapter.read().unwrap();
     assert_eq!(before.as_object().unwrap().len(), 15);
@@ -36,8 +44,9 @@ fn remote_preferences_preserve_local_only_data_and_reject_stale_digest() {
     assert_eq!(saved["git_path"], "/private/git");
     assert_eq!(saved["git_enabled"], false);
     assert_eq!(saved["autogit_enabled"], false);
-    assert_eq!(saved["analytics_enabled"], false);
-    assert_eq!(saved["anonymous_id"], "local-id");
+    for key in LEGACY_TELEMETRY_KEYS {
+        assert!(saved.get(key).is_none(), "Unexpected persisted key {key}");
+    }
     assert_eq!(saved["launch_at_login"], true);
     assert_eq!(saved["automatic_update_checks_enabled"], false);
     assert_eq!(
@@ -94,6 +103,10 @@ fn stale_user_save_cannot_overwrite_remote_preferences() {
 fn local_save_returns_a_fresh_revision_without_persisting_the_ipc_revision() {
     let (_dir, adapter) = fixture();
     let mut draft = snapshot_at(&adapter.path).unwrap();
+    let snapshot = serde_json::to_value(&draft).unwrap();
+    for key in LEGACY_TELEMETRY_KEYS {
+        assert!(snapshot.get(key).is_none(), "Unexpected settings key {key}");
+    }
     let previous_revision = draft.settings_revision.clone();
     draft.settings.theme_mode = Some("dark".into());
     let saved = save_draft_at(&adapter.path, draft).unwrap();
@@ -101,6 +114,12 @@ fn local_save_returns_a_fresh_revision_without_persisting_the_ipc_revision() {
     assert_eq!(saved.settings.theme_mode.as_deref(), Some("dark"));
     let persisted = raw_at(&adapter.path).unwrap();
     assert!(persisted.get("settings_revision").is_none());
+    for key in LEGACY_TELEMETRY_KEYS {
+        assert!(
+            persisted.get(key).is_none(),
+            "Unexpected persisted key {key}"
+        );
+    }
     assert_eq!(persisted["future_local_setting"]["path"], "/private/vault");
     assert_eq!(
         saved.settings_revision,

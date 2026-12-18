@@ -7,8 +7,6 @@ import { AiAgentSettingsSection } from './AiAgentSettingsSection'
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
-const trackEvent = vi.fn()
-vi.mock('../lib/telemetry', () => ({ trackEvent: (...args: unknown[]) => trackEvent(...args) }))
 
 const t = createTranslator('en')
 const SAVED = { provider: 'anthropic', modelId: 'claude-sonnet-4-5', keyHint: '0001' }
@@ -22,7 +20,6 @@ function routeModel(answers: Response[]) {
 beforeEach(() => {
   resetAccountAiForTests()
   Object.assign(window as RemoteWindow, { TOLARIA_REMOTE_URL: 'https://front.test', TOLARIA_REMOTE_TOKEN: 'via-front' })
-  trackEvent.mockClear()
 })
 
 afterEach(() => {
@@ -48,7 +45,6 @@ describe('the web AI model settings', () => {
       method: 'PUT',
       body: JSON.stringify({ provider: 'anthropic', modelId: 'claude-3-5-sonnet-latest', apiKey: 'sk-test-0001' }),
     }))
-    expect(trackEvent).toHaveBeenCalledWith('account_ai_key_saved', { provider: 'anthropic' })
   })
 
   it('shows the saved provider and model once they load, and reads them again when opened', async () => {
@@ -86,13 +82,13 @@ describe('the web AI model settings', () => {
   })
 
   it('removes a saved key', async () => {
-    routeModel([Response.json({ model: SAVED }), new Response(null, { status: 204 })])
+    const fetch = routeModel([Response.json({ model: SAVED }), new Response(null, { status: 204 })])
     render(<AccountAiModelSettings t={t} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
 
     await screen.findByText(/No model key saved yet/)
-    expect(trackEvent).toHaveBeenCalledWith('account_ai_key_removed')
+    expect(fetch).toHaveBeenLastCalledWith('/api/ai/model', expect.objectContaining({ method: 'DELETE' }))
   })
 
   it('says when the server has no AI chat, and offers no save', async () => {
@@ -117,7 +113,6 @@ describe('the web AI model settings', () => {
         defaultAiTarget="agent:claude_code"
         setDefaultAiTarget={vi.fn()}
         aiModelProviders={[]}
-        setAiModelProviders={vi.fn()}
         onCopyMcpConfig={vi.fn()}
       />,
     )
@@ -145,7 +140,6 @@ describe('the desktop AI settings', () => {
         defaultAiTarget="agent:claude_code"
         setDefaultAiTarget={vi.fn()}
         aiModelProviders={[]}
-        setAiModelProviders={vi.fn()}
       />,
     )
     await waitFor(() => expect(screen.getByTestId('settings-default-ai-agent')).toBeInTheDocument())

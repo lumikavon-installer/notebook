@@ -1,7 +1,6 @@
 import { Trash as Trash2 } from "@phosphor-icons/react";
 import { useState } from "react";
 import { type AppLocale, createTranslator } from "../lib/i18n";
-import { trackEvent } from "../lib/telemetry";
 import {
 	canMoveVaultPath,
 	moveVaultPath,
@@ -59,7 +58,7 @@ function WorkspaceRowActions(
 		label: workspace.label,
 	});
 	const setDefault = () =>
-		saveDefaultWorkspace(vault.path, workspace.alias, onSetDefaultWorkspace);
+		saveDefaultWorkspace(vault.path, onSetDefaultWorkspace);
 
 	return (
 		<div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
@@ -113,11 +112,9 @@ function WorkspaceRowActions(
 
 function saveDefaultWorkspace(
 	path: string,
-	alias: string,
 	onSetDefaultWorkspace: WorkspaceSettingsRowsProps["onSetDefaultWorkspace"],
 ) {
 	onSetDefaultWorkspace?.(path);
-	trackEvent("workspace_default_changed", { workspace_alias: alias });
 }
 
 function WorkspaceRemovalConfirmation({

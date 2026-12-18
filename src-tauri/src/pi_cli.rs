@@ -1,10 +1,38 @@
-use crate::ai_agents::{AiAgentAvailability, AiAgentStreamEvent};
+use crate::ai_agents::{
+    qualified_model_options, AiAgentAvailability, AiAgentModelOption, AiAgentStreamEvent,
+    AI_AGENT_MODEL_LIST_TIMEOUT,
+};
 pub use crate::cli_agent_runtime::AgentStreamRequest;
 use std::cell::Cell;
 use std::path::Path;
 
 pub fn check_cli() -> AiAgentAvailability {
     crate::pi_discovery::check_cli()
+}
+
+pub(crate) fn discover_models() -> Option<Vec<AiAgentModelOption>> {
+    let binary = crate::pi_discovery::find_binary().ok()?;
+    let mut command = crate::cli_agent_runtime::agent_command(&binary).ok()?;
+    let output = crate::cli_agent_runtime::read_agent_model_list(
+        command.arg("--list-models"),
+        AI_AGENT_MODEL_LIST_TIMEOUT,
+    )?;
+    Some(parse_model_list(&output))
+}
+
+fn parse_model_list(output: &str) -> Vec<AiAgentModelOption> {
+    let ids = output.lines().filter_map(|line| {
+        let mut columns = line.split_whitespace();
+        let provider = columns.next()?;
+        let model = columns.next()?;
+        let thinking = columns.nth(2)?;
+        let images = columns.next()?;
+        (matches!(thinking, "yes" | "no")
+            && matches!(images, "yes" | "no")
+            && columns.next().is_none())
+        .then(|| format!("{provider}/{model}"))
+    });
+    qualified_model_options(ids)
 }
 
 pub fn run_agent_stream<F>(request: AgentStreamRequest, emit: F) -> Result<String, String>
@@ -58,6 +86,29 @@ where
 mod tests {
     use super::*;
     use crate::ai_agents::AiAgentPermissionMode;
+
+    #[test]
+    fn model_catalog_preserves_provider_and_model_columns() {
+        let models = parse_model_list(concat!(
+            "provider      model        context  max-out  thinking  images\r\n",
+            "openai        gpt-5.2      400K     128K     yes       yes   \r\n",
+            "openai-codex  gpt-5.2      272K     128K     yes       no    \r\n",
+            "openrouter    google/gemini-3-flash  1.0M  65K  no  yes\r\n",
+            "openai        gpt-5.2      400K     128K     yes       yes   \r\n",
+            "warning: catalog was filtered\r\n",
+        ));
+        assert_eq!(
+            models
+                .iter()
+                .map(|model| model.id.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "openai/gpt-5.2",
+                "openai-codex/gpt-5.2",
+                "openrouter/google/gemini-3-flash",
+            ]
+        );
+    }
 
     #[cfg(unix)]
     fn executable_script(dir: &Path, body: &str) -> std::path::PathBuf {

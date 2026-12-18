@@ -130,10 +130,6 @@ let mockSettings: Settings = {
   autogit_idle_threshold_seconds: 90,
   autogit_inactive_threshold_seconds: 30,
   auto_advance_inbox_after_organize: false,
-  telemetry_consent: false,
-  crash_reporting_enabled: null,
-  analytics_enabled: null,
-  anonymous_id: null,
   release_channel: null,
   automatic_update_checks_enabled: null,
   theme_mode: null,
@@ -589,6 +585,8 @@ export const mockHandlers = {
         { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
       ],
     },
+    { agent: 'opencode', models: [{ id: 'openai/gpt-5.4', label: 'openai/gpt-5.4' }] },
+    { agent: 'pi', models: [{ id: 'openai/gpt-4.1', label: 'openai/gpt-4.1' }] },
   ]),
   get_agent_docs_path: () => '/mock/Tolaria/resources/agent-docs',
   get_vault_ai_guidance_status: () => ({ ...mockVaultAiGuidanceStatus }),
@@ -638,10 +636,6 @@ export const mockHandlers = {
       autogit_idle_threshold_seconds: s.autogit_idle_threshold_seconds ?? 90,
       autogit_inactive_threshold_seconds: s.autogit_inactive_threshold_seconds ?? 30,
       auto_advance_inbox_after_organize: s.auto_advance_inbox_after_organize ?? false,
-      telemetry_consent: s.telemetry_consent,
-      crash_reporting_enabled: s.crash_reporting_enabled,
-      analytics_enabled: s.analytics_enabled,
-      anonymous_id: s.anonymous_id,
       release_channel: s.release_channel,
       automatic_update_checks_enabled: s.automatic_update_checks_enabled ?? null,
       theme_mode: s.theme_mode ?? null,
@@ -760,7 +754,6 @@ export const mockHandlers = {
     }
     return 'Vault repaired'
   },
-  reinit_telemetry: (): null => null,
 } satisfies Record<string, (...args: never[]) => unknown>
 
 export function addMockEntry(_entry: VaultEntry, content: string): void {

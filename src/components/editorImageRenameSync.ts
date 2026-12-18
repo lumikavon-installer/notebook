@@ -2,7 +2,6 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { updateBlock } from '@blocknote/core'
 import type { useCreateBlockNote } from '@blocknote/react'
 import { useEffect, useRef } from 'react'
-import { trackEvent } from '../lib/telemetry'
 import { isTauri } from '../mock-tauri'
 import { resolveVaultAttachmentPath } from '../utils/vaultAttachments'
 
@@ -124,11 +123,6 @@ async function synchronizeRename(options: {
       result.newName,
       convertFileSrc(result.newPath),
     )
-    trackEvent('attachment_renamed', {
-      failed_reference_updates: result.failedUpdates,
-      normalized_or_collision_resolved: Number(result.newName !== options.request.requestedName),
-      updated_note_count: result.updatedFiles,
-    })
   } catch (error) {
     updateImageBlockWithoutHistory(
       options.editor,
@@ -136,7 +130,6 @@ async function synchronizeRename(options: {
       options.request.previousName,
       options.request.sourceUrl,
     )
-    trackEvent('attachment_rename_failed')
     console.warn('[attachment] Failed to rename image:', error)
   }
 }

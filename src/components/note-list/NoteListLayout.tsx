@@ -1,6 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
 import { getVaultConfig, subscribeVaultConfig, updateVaultConfigField } from "../../utils/vaultConfigStore";
-import { trackEvent } from "../../lib/telemetry";
 import { BulkActionBar } from "../BulkActionBar";
 import { CollectionLayoutBody } from "./CollectionLayoutBody";
 import { LayoutHeaderControls } from "./CollectionLayoutHeader";
@@ -374,7 +373,6 @@ export function NoteListLayout({
 	const onGridChange = (nextGrid: boolean) => {
 		const mode = nextGrid ? "grid" : "list";
 		updateVaultConfigField("note_list_view", mode);
-		trackEvent("note_list_presentation_changed", { mode });
 	};
 	const { locale } = contentProps;
 	useLayoutPanelOutsideClose({ rootRef: noteListPanelRef, ...layout.panel });

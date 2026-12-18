@@ -8,28 +8,23 @@ type MobileWysiwygLinkHandlers = {
   onOpenLink?: (href: string) => void
 }
 
-export type MobileWysiwygLinkKind = 'deepLink' | 'external' | 'wikilink'
-
 export function routeMobileWysiwygLink(
   href: string,
   handlers: MobileWysiwygLinkHandlers,
-): MobileWysiwygLinkKind | null {
+) {
   const wikilinkPrefix = mobileWikilinkHref('')
   if (href.startsWith(wikilinkPrefix)) {
     const target = decodeWikilinkTarget(href.slice(wikilinkPrefix.length))
-    if (!target || !handlers.onNavigateWikilink) return null
-    handlers.onNavigateWikilink(target)
-    return 'wikilink'
+    if (target) handlers.onNavigateWikilink?.(target)
+    return
   }
 
   if (parseMobileIncomingDeepLink(href).kind === 'note' && handlers.onOpenLink) {
     handlers.onOpenLink(href)
-    return 'deepLink'
+    return
   }
 
-  if (!isSupportedExternalHref(href) || !handlers.onOpenLink) return null
-  handlers.onOpenLink(href)
-  return 'external'
+  if (isSupportedExternalHref(href)) handlers.onOpenLink?.(href)
 }
 
 function decodeWikilinkTarget(encodedTarget: string): string | null {

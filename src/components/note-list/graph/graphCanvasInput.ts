@@ -1,5 +1,4 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-import { trackEvent } from '../../../lib/telemetry'
 import { useLatestRef } from '../../../hooks/useLatestRef'
 import type { VaultEntry } from '../../../types'
 import { fitGraph, revealNodes, zoomGraph } from './graphCamera'
@@ -126,7 +125,6 @@ export function useNodeDrag(renderer: GraphRenderer | null, layout: LayoutContro
     }
     const release = ({ node }: { node: string }) => {
       layout.release(node)
-      trackEvent('graph_node_dragged', { node_count: renderer.getGraph().order })
     }
     renderer.on('nodeDragStart', start)
     renderer.on('nodeDrag', hold)

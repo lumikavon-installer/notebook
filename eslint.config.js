@@ -10,6 +10,7 @@ export default eslintConfig.defineConfig([
 		"dist",
 		"apps/web/dist",
 		"coverage",
+		"target/",
 		"**/target-*/",
 		"site/.vitepress/cache/",
 		"site/.vitepress/dist/",

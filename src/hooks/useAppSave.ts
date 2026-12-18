@@ -490,13 +490,13 @@ function useUntitledRenameCoordinator(options: {
         newTitle: string,
         vaultPath: string,
         onEntryRenamed: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void,
-      ) => Promise<void>
+      ) => Promise<void | boolean>
       handleRenameFilename: (
         path: string,
         newFilenameStem: string,
         vaultPath: string,
         onEntryRenamed: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void,
-      ) => Promise<void>
+      ) => Promise<void | boolean>
       replaceEntry: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void
       resolvedPath: string
       writableVaultPaths?: readonly string[]
@@ -649,8 +649,10 @@ function useRenameHandlers(options: {
   tabsRef: MutableRefObject<TabState[]>
   replaceRenamedEntry: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void
   loadModifiedFiles: AppSaveDeps['loadModifiedFiles']
+  setToastMessage: AppSaveDeps['setToastMessage']
+  locale: AppLocale
 }) {
-  const { resolveCurrentPath, resolvePathBeforeSave, savePendingForPath, cancelPendingUntitledRename, handleRenameNote, handleRenameFilename, resolvedPath, tabsRef, replaceRenamedEntry, loadModifiedFiles } = options
+  const { resolveCurrentPath, resolvePathBeforeSave, savePendingForPath, cancelPendingUntitledRename, handleRenameNote, handleRenameFilename, resolvedPath, tabsRef, replaceRenamedEntry, loadModifiedFiles, setToastMessage, locale } = options
   const handleFilenameRename = useCallback(
     async (path: string, newFilenameStem: string) => {
     const currentPath = await preparePathForManualRename({
@@ -661,9 +663,10 @@ function useRenameHandlers(options: {
       cancelPendingUntitledRename,
     })
     const renameVaultPath = vaultPathForTabPath(tabsRef.current, currentPath, resolvedPath)
-      await handleRenameFilename(currentPath, newFilenameStem, renameVaultPath, replaceRenamedEntry).then(
-        loadModifiedFiles,
-      )
+      const renamed = await handleRenameFilename(currentPath, newFilenameStem, renameVaultPath, replaceRenamedEntry)
+      if (renamed === false) return false
+      loadModifiedFiles()
+      return true
     },
     [
       resolveCurrentPath,
@@ -679,20 +682,23 @@ function useRenameHandlers(options: {
   )
 
   const handleTitleSync = useCallback(
-    (path: string, newTitle: string) => {
-    void preparePathForManualRename({
-      path,
-      resolveCurrentPath,
-      resolvePathBeforeSave,
-      savePendingForPath,
-      cancelPendingUntitledRename,
-    })
-      .then((currentPath) => {
+    async (path: string, newTitle: string) => {
+      try {
+        const currentPath = await preparePathForManualRename({
+          path,
+          resolveCurrentPath,
+          resolvePathBeforeSave,
+          savePendingForPath,
+          cancelPendingUntitledRename,
+        })
         const renameVaultPath = vaultPathForTabPath(tabsRef.current, currentPath, resolvedPath)
-        return handleRenameNote(currentPath, newTitle, renameVaultPath, replaceRenamedEntry)
-      })
-      .then(loadModifiedFiles)
-      .catch((err) => console.error('Title rename failed:', err))
+        const renamed = await handleRenameNote(currentPath, newTitle, renameVaultPath, replaceRenamedEntry)
+        if (renamed !== false) loadModifiedFiles()
+      } catch (error) {
+        console.error('Title rename failed:', error)
+        const message = error instanceof Error ? error.message : String(error)
+        setToastMessage(createTranslator(locale)('save.error.failed', { error: message }))
+      }
     },
     [
       resolveCurrentPath,
@@ -704,6 +710,8 @@ function useRenameHandlers(options: {
       handleRenameNote,
       replaceRenamedEntry,
       loadModifiedFiles,
+      setToastMessage,
+      locale,
     ],
   )
 
@@ -878,6 +886,8 @@ interface AppSaveHandlerOptions {
     tabsRef,
     replaceRenamedEntry,
     loadModifiedFiles,
+    setToastMessage,
+    locale,
   })
   const handleSave = useHandleSaveAction({
     handleSaveRaw,

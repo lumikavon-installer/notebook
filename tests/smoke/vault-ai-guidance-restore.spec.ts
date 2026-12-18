@@ -66,16 +66,16 @@ test('vault guidance restore command recovers missing managed guidance', async (
   await expect(aiBadge).toHaveAttribute('title', /Tolaria guidance missing or broken/)
 
   await openCommandPalette(page)
-  expect(await findCommand(page, 'Restore Tolaria AI Guidance')).toBe(true)
+  expect(await findCommand(page, 'Restore notebook AI Guidance')).toBe(true)
   await page.keyboard.press('Enter')
 
   await expect(page.getByText('Tolaria AI guidance restored')).toBeVisible()
 
   await aiBadge.click()
-  await expect(page.getByTestId('status-ai-guidance-summary')).toHaveText('Tolaria guidance ready')
+  await expect(page.getByTestId('status-ai-guidance-summary')).toHaveText('notebook guidance ready')
   await expect(page.getByTestId('status-ai-guidance-restore')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   await openCommandPalette(page)
-  expect(await findCommand(page, 'Restore Tolaria AI Guidance')).toBe(false)
+  expect(await findCommand(page, 'Restore notebook AI Guidance')).toBe(false)
 })

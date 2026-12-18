@@ -210,7 +210,7 @@ describe('the status bar sharing entry', () => {
     expect(await screen.findByTestId('shared-with-me-empty')).toHaveTextContent('Nothing has been shared with you yet.')
     fireEvent.click(screen.getByTestId('shared-with-me-share-vault'))
 
-    expect(await screen.findByTestId('share-dialog')).toHaveTextContent('Invite people with a Tolaria account to your vault.')
+    expect(await screen.findByTestId('share-dialog')).toHaveTextContent('Invite people with a notebook account to your vault.')
     expect(screen.queryByTestId('share-scope')).toBeNull()
   })
 

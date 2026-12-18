@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { EditorView } from "@codemirror/view";
 import { expect, type Page, test } from "@playwright/test";
@@ -151,8 +152,10 @@ test("@smoke autosave waits for idle typing and persists the latest draft only",
 	await installAutosaveProbe(page);
 
 	const notePath = path.join(tempVaultDir, "note", "note-b.md");
+	const lineBreak = readFileSync(notePath, "utf8").includes("\r\n") ? "\r\n" : "\n";
 	const firstDraft = `# Note B\n\nLow-end autosave first draft ${Date.now()}`;
 	const latestDraft = `${firstDraft}\n\nLatest draft after continued typing`;
+	const savedDraft = latestDraft.replaceAll("\n", lineBreak);
 
 	await openNote(page, "Note B");
 	await openRawMode(page);
@@ -166,13 +169,13 @@ test("@smoke autosave waits for idle typing and persists the latest draft only",
 	await expect
 		.poll(() => readAutosaveProbe(page), { timeout: 5_000 })
 		.toEqual([
-			expect.objectContaining({ path: notePath, content: latestDraft }),
+			expect.objectContaining({ path: notePath, content: savedDraft }),
 		]);
 	const persisted = await page.request.get("/api/vault/content", {
 		params: { path: notePath, vault_path: tempVaultDir },
 	});
 	expect(persisted.ok()).toBe(true);
-	expect(await persisted.json()).toEqual({ content: latestDraft });
+	expect(await persisted.json()).toEqual({ content: savedDraft });
 });
 
 test("@smoke rich autosave preserves a large imported CRLF note across typing pauses", async ({ page }, testInfo) => {

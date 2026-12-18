@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import type { AiAgentId, AiAgentReadiness } from '../lib/aiAgents'
 import type { AiTarget } from '../lib/aiTargets'
 import type { AppLocale } from '../lib/i18n'
-import { trackAiAgentPermissionModeChanged } from '../lib/productAnalytics'
 import {
   aiAgentPermissionModeMarker,
   normalizeAiAgentPermissionMode,
@@ -77,13 +76,11 @@ function useAgentFileCallbacks({
 
 function useAiPermissionModeHandler({
   agent,
-  defaultAiAgent,
   isActive,
   locale,
   permissionMode,
 }: {
   agent: ReturnType<typeof useCliAiAgent>
-  defaultAiAgent: AiAgentId
   isActive: boolean
   locale: AppLocale
   permissionMode: AiAgentPermissionMode
@@ -94,10 +91,9 @@ function useAiPermissionModeHandler({
     if (isActive || nextMode === permissionMode) return
 
     updateVaultConfigField('ai_agent_permission_mode', nextMode)
-    trackAiAgentPermissionModeChanged(defaultAiAgent, nextMode)
     agent.addLocalMarker(aiAgentPermissionModeMarker(nextMode, locale))
     },
-    [agent, defaultAiAgent, isActive, locale, permissionMode],
+    [agent, isActive, locale, permissionMode],
   )
 }
 
@@ -197,7 +193,6 @@ export function useAiPanelController(options: UseAiPanelControllerArgs): AiPanel
 
   const handlePermissionModeChange = useAiPermissionModeHandler({
     agent,
-    defaultAiAgent,
     isActive,
     locale,
     permissionMode,

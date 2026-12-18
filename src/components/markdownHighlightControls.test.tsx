@@ -14,13 +14,7 @@ import {
   toggleDefaultMarkdownHighlight,
 } from './markdownHighlightControls'
 
-const { trackEventMock } = vi.hoisted(() => ({
-  trackEventMock: vi.fn(),
-}))
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 async function editorFromMarkdown(markdown: string) {
   const editor = BlockNoteEditor.create({ schema })
@@ -50,7 +44,6 @@ function textRange(editor: Awaited<ReturnType<typeof editorFromMarkdown>>, text:
 
 afterEach(() => {
   document.body.innerHTML = ''
-  trackEventMock.mockClear()
 })
 
 describe('Markdown highlight color controls', () => {
@@ -73,13 +66,9 @@ describe('Markdown highlight color controls', () => {
     expect(range).not.toBeNull()
     if (!range) throw new Error('Expected a highlight range at the cursor')
 
-    applyMarkdownHighlightColor(editor, 'blue', range, 'cursor')
+    applyMarkdownHighlightColor(editor, 'blue', range)
 
     expect(serializeMarkdownHighlightAwareBlocks(editor, editor.document)).toBe('==🔵red words==')
-    expect(trackEventMock).toHaveBeenCalledWith('markdown_highlight_color_selected', {
-      color: 'blue',
-      source: 'cursor',
-    })
   })
 
   it('notifies the durable editor pipeline after recoloring a boundary', async () => {
@@ -93,7 +82,6 @@ describe('Markdown highlight color controls', () => {
       editor,
       'blue',
       readMarkdownHighlightRange(editor),
-      'cursor',
     )
 
     expect(onExternalChange).toHaveBeenCalledOnce()

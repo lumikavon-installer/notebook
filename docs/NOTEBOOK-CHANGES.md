@@ -6,8 +6,7 @@ storage keys and the legacy application-settings namespace stay compatible.
 
 Settings offers System, 中文（简体） / Chinese and English / 英文. Selecting a
 language saves only the language preference immediately and updates the interface
-without restarting. The consented `ui_language_changed` event contains only the
-language code. Existing translation catalogs remain available for stored language
+without restarting. Existing translation catalogs remain available for stored language
 preferences. The translation boundary applies the current notebook brand to
 older catalog text.
 
@@ -16,14 +15,16 @@ fallbacks, external-rename notices and notebook AI-guidance summaries also use
 the translation catalog for their product name. User-provided text is not
 rewritten.
 
-The desktop upgrade-channel selector is removed and old channel preferences are
-cleared when settings are loaded or saved. The former Tolaria Alpha and Stable
-feeds are removed. Update checks make no request unless a notebook update
-endpoint is explicitly configured in the Tauri updater configuration. Local
-installers do not require an updater signing key. The native updater plugin is
-registered only when an endpoint is present, so an unconfigured local build
-starts normally. Resource directory mappings retain the documentation hierarchy
-in both Windows installer formats. See ADR 0282.
+Install desktop upgrades from a standalone installer. The desktop app has no
+online updater. Resource directory mappings retain the documentation hierarchy
+in both Windows installer formats.
+
+On Windows, notebook creates `D:\@note` when needed and uses it as the default
+workspace. The app opens without the vault welcome page. `Ctrl+P` opens Quick
+Open and focuses the search field.
+
+Run `pnpm tauri dev` to use the DevTools toggle next to the window controls.
+Diagnostics are available through local application logs and the inspector.
 
 The launcher icon is the two-line NOTE text mark. The light and dark sources
 are `src-tauri/icons/icon-source.svg` and `icon-source-dark.svg`; desktop,

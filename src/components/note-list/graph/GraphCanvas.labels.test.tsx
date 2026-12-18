@@ -5,7 +5,6 @@ import GraphCanvas from './GraphCanvas'
 import { lastRenderer, resetGraphCanvasDoubles } from './graphCanvasDoubles'
 import { ada, label, launch, loner, placeNodes, renderCanvas } from './graphCanvasTestSupport'
 
-vi.mock('../../../lib/telemetry', async () => (await import('./graphCanvasDoubles')).telemetryModule)
 vi.mock('./graphLayoutClient', async () => (await import('./graphCanvasDoubles')).layoutClientModule)
 vi.mock('./graphCamera', async () => (await import('./graphCanvasDoubles')).cameraModule)
 vi.mock('./graphRenderer', async () => (await import('./graphCanvasDoubles')).rendererModule)

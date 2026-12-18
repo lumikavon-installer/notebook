@@ -14,7 +14,6 @@ import {
 	getCollectionLayout,
 	getCollectionLayouts,
 } from "../../collections/layoutRegistry";
-import { trackEvent } from "../../lib/telemetry";
 import type { SidebarSelection, VaultEntry } from "../../types";
 import {
 	availableDateProperties,
@@ -166,29 +165,6 @@ function sameLayoutSettings(
 	return JSON.stringify(left) === JSON.stringify(right);
 }
 
-interface ColumnToggleActions {
-	added: string;
-	removed: string;
-}
-
-const COLLAPSE_ACTIONS: ColumnToggleActions = {
-	added: "collapse",
-	removed: "expand",
-};
-const HIDE_ACTIONS: ColumnToggleActions = { added: "hide", removed: "show" };
-
-/** Toggles a column in a collapsed or hidden list and reports which way it went (never the column name). */
-function toggledColumnList(
-	list: readonly string[],
-	group: string,
-	actions: ColumnToggleActions,
-): string[] {
-	trackEvent("kanban_column_visibility_changed", {
-		action: list.includes(group) ? actions.removed : actions.added,
-	});
-	return toggleColumnValue(list, group);
-}
-
 /** The calendar settings to save: a default date property is pinned, so a later new date key never moves the notes. */
 function pinnedCalendar(
 	calendar: CalendarSettings,
@@ -242,12 +218,8 @@ function useLayoutActions({
 		(layout: CollectionPresentationType) => {
 			if (layout === current.layout) return;
 			update(layoutPatch(layout, current, resolvedDateProperty));
-			trackEvent("collection_layout_changed", {
-				layout,
-				collection: source.selection.kind,
-			});
 		},
-		[current, resolvedDateProperty, source.selection.kind, update],
+		[current, resolvedDateProperty, update],
 	);
 	useLayoutShortcut(enabled, current.layout, changeLayout);
 	return {
@@ -258,19 +230,11 @@ function useLayoutActions({
 		changeColumnOrder: (columnOrder: string[]) => update({ columnOrder }),
 		toggleColumnCollapsed: (group: string) =>
 			update({
-				collapsedColumns: toggledColumnList(
-					current.collapsedColumns,
-					group,
-					COLLAPSE_ACTIONS,
-				),
+				collapsedColumns: toggleColumnValue(current.collapsedColumns, group),
 			}),
 		toggleColumnHidden: (group: string) =>
 			update({
-				hiddenColumns: toggledColumnList(
-					current.hiddenColumns,
-					group,
-					HIDE_ACTIONS,
-				),
+				hiddenColumns: toggleColumnValue(current.hiddenColumns, group),
 			}),
 		changeCalendar: (patch: Partial<CalendarSettings>) =>
 			update({
@@ -291,9 +255,6 @@ function graphActions(current: LayoutSettings, { show, save }: LayoutWriters) {
 		// Saved even when a preview already shows the same values (a slider is previewed while dragged, saved on release).
 		changeGraph: (patch: Partial<GraphSettings>) => {
 			save(withGraph(patch));
-			trackEvent("graph_filter_changed", {
-				filter: Object.keys(patch).join(","),
-			});
 		},
 		previewGraph: (patch: Partial<GraphSettings>) => show(withGraph(patch)),
 	};

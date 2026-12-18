@@ -21,6 +21,10 @@ export function isWindows(): boolean {
   return getUserAgent().includes('Windows')
 }
 
+export function isNativeWindows(): boolean {
+  return isWindows() && isTauri()
+}
+
 export function shouldUseCustomWindowChrome(): boolean {
   const desktopMac = isMac() && !/iPhone|iPad|iPod|Mobile/i.test(getUserAgent())
   return isTauri() && (isLinux() || isWindows() || desktopMac)

@@ -263,9 +263,9 @@ function restoreConversationState(current: AiConversation[], id: ConversationId)
   ))
 }
 
-function retargetConversationState(current: AiConversation[], id: ConversationId, targetId: TargetId): AiConversation[] {
+function retargetConversationState(current: AiConversation[], id: ConversationId, targetId: TargetId, modelId: string | null): AiConversation[] {
   return current.map((conversation) => (
-    conversation.id === id ? { ...conversation, targetId, usesDefaultTarget: false } : conversation
+    conversation.id === id ? { ...conversation, targetId, modelId, usesDefaultTarget: false } : conversation
   ))
 }
 
@@ -416,8 +416,8 @@ export function useConversations({
     setConversations((current) => reorderConversationState(current, activeId, overId))
   }, [])
 
-  const setConversationTarget = useCallback((id: ConversationId, targetId: TargetId) => {
-    setConversations((current) => retargetConversationState(current, id, targetId))
+  const setConversationTarget = useCallback((id: ConversationId, targetId: TargetId, modelId: string | null) => {
+    setConversations((current) => retargetConversationState(current, id, targetId, modelId))
   }, [])
 
   const setConversationModel = useCallback((id: ConversationId, modelId: string | null) => {

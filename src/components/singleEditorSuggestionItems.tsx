@@ -7,7 +7,6 @@ import type {
   DefaultReactGridSuggestionItem,
   useCreateBlockNote,
 } from '@blocknote/react'
-import { trackEvent } from '../lib/telemetry'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 import { searchEmojis, type EmojiEntry } from '../utils/emoji'
 import {
@@ -82,15 +81,12 @@ export function useInsertWikilink(
   runEditorAction: (action: SuggestionAction) => void,
 ) {
   return useCallback(
-    (target: string, triggerCharacter: WikilinkAutocompleteTrigger) => {
+    (target: string) => {
       runEditorAction(() => {
         editor.insertInlineContent(
           [{ type: 'wikilink' as const, props: { target } }, ' '],
           { updateSelection: true },
         )
-        trackEvent('wikilink_inserted', {
-          trigger: triggerCharacter === '@' ? 'at' : 'brackets',
-        })
       })
     },
     [editor, runEditorAction],
@@ -149,7 +145,7 @@ interface SuggestionMenuItemsOptions {
   baseItems: ReturnType<typeof buildBaseSuggestionItems>
   editor: ReturnType<typeof useCreateBlockNote>
   entries: VaultEntry[]
-  insertWikilink: (target: string, triggerCharacter: WikilinkAutocompleteTrigger) => void
+  insertWikilink: (target: string) => void
   locale: AppLocale
   onNavigateWikilink: (target: string) => void
   runEditorAction: (action: SuggestionAction) => void
@@ -175,7 +171,7 @@ function matchedWikilinkItems(
 
   const items = attachClickHandlers(
     candidates,
-    (target) => options.insertWikilink(target, triggerCharacter),
+    options.insertWikilink,
     options.vaultPath ?? '',
     options.sourceEntry,
   )
@@ -228,7 +224,7 @@ function useWikilinkSuggestionItems(
           normalizedQuery,
           createNoteLabel(normalizedQuery),
           () => {
-            insertWikilink(normalizedQuery, triggerCharacter)
+            insertWikilink(normalizedQuery)
             onNavigateWikilink(normalizedQuery)
           },
         ),
@@ -271,7 +267,6 @@ function useEmojiSuggestionItems(
         onItemClick: () => {
           runEditorAction(() => {
             editor.insertInlineContent(entry.emoji, { updateSelection: true })
-            trackEvent('emoji_shortcode_inserted', { group: entry.group })
           })
         },
       }))

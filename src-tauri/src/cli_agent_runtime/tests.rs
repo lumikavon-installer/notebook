@@ -27,6 +27,26 @@ fn parse_json_line_reports_read_errors_and_skips_blank_or_invalid_lines() {
 }
 
 #[test]
+fn model_list_reads_large_output_and_times_out_slow_cli() {
+    let node = crate::mcp::find_node().unwrap();
+    let mut catalog = crate::hidden_command(&node);
+    catalog.args([
+        "-e",
+        "process.stdout.write('provider/model\\n'.repeat(8192))",
+    ]);
+    let output = read_agent_model_list(&mut catalog, Duration::from_secs(5)).unwrap();
+    assert_eq!(output.lines().count(), 8192);
+    assert_eq!(output.lines().last(), Some("provider/model"));
+
+    let mut slow_catalog = crate::hidden_command(node);
+    slow_catalog.args([
+        "-e",
+        "setTimeout(() => console.log('provider/model'), 2000)",
+    ]);
+    assert!(read_agent_model_list(&mut slow_catalog, Duration::from_millis(50)).is_none());
+}
+
+#[test]
 fn agent_command_environment_keeps_homebrew_shims_available() {
     let mut command = Command::new("/opt/homebrew/bin/codex");
     configure_agent_command_environment(&mut command, Path::new("/opt/homebrew/bin/codex"));

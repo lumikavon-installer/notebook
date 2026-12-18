@@ -1,5 +1,4 @@
 import { lazy, StrictMode, Suspense, type ReactNode } from 'react'
-import * as Sentry from '@sentry/react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/jetbrains-mono/wght.css'
@@ -172,8 +171,6 @@ window.__laputaTest = {
   },
 }
 
-const sentryReactErrorHandler = Sentry.reactErrorHandler()
-
 function isResizeObserverLoopError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error)
   return message.includes('ResizeObserver loop completed with undelivered notifications')
@@ -216,7 +213,7 @@ function showFatalRenderError(
 ): void {
   const overlay = fatalRenderOverlay()
   overlay.textContent = [
-    'Tolaria render error',
+    'notebook render error',
     '',
     errorText(error),
     '',
@@ -234,17 +231,8 @@ function captureReactRootError(
 
   const componentStack = errorInfo.componentStack ?? ''
   showFatalRenderError(error, { componentStack })
-  sentryReactErrorHandler(error, { componentStack })
+  console.error(error, { componentStack })
   reloadFrontendOnceIfStartupFailed()
-}
-
-function reportNonFatalReactRootError(
-  error: unknown,
-  errorInfo: { componentStack?: string },
-): void {
-  if (isResizeObserverLoopError(error)) return
-
-  sentryReactErrorHandler(error, { componentStack: errorInfo.componentStack ?? '' })
 }
 
 function shouldIgnoreRecoverableRootError(error: unknown, componentStack: string): boolean {
@@ -260,7 +248,7 @@ function captureRecoverableReactRootError(
 ): void {
   const componentStack = errorInfo.componentStack ?? ''
   if (shouldIgnoreRecoverableRootError(error, componentStack)) return
-  reportNonFatalReactRootError(error, { componentStack })
+  console.error(error, { componentStack })
 }
 
 function getRequiredRootElement(): HTMLElement {

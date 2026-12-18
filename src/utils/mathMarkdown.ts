@@ -3,6 +3,8 @@ import {
   serializeBlockNoteMarkdown,
   type DirectMarkdownCapableSerializer,
 } from './blockNoteDirectMarkdown'
+import { advanceMarkdownFence, type MarkdownFence } from './markdownFences'
+import { transformOutsideInlineCode } from './markdownInlineCode'
 import { isAsciiDigit, isAsciiLetter, isValidInlineLatex } from './mathInlineHeuristics'
 
 export const MATH_INLINE_TYPE = 'mathInline'
@@ -12,7 +14,6 @@ const INLINE_TOKEN_PREFIX = '@@TOLARIA_MATH_INLINE:'
 const BLOCK_TOKEN_PREFIX = '@@TOLARIA_MATH_BLOCK:'
 const TOKEN_SUFFIX = '@@'
 const INLINE_TOKEN_RE = /@@TOLARIA_MATH_INLINE:([^@]+)@@/g
-const CODE_FENCE_PREFIXES = ['```', '~~~']
 
 interface InlineItem {
   type: string
@@ -137,11 +138,6 @@ function isEscaped({ text, index }: TextPosition): boolean {
   return slashCount % 2 === 1
 }
 
-function isCodeFence({ text: line }: { text: string }): boolean {
-  const trimmed = line.trimStart()
-  return CODE_FENCE_PREFIXES.some((prefix) => trimmed.startsWith(prefix))
-}
-
 function isSingleDollar({ text, index }: TextPosition): boolean {
   return text.charAt(index) === '$' && text.charAt(index - 1) !== '$' && text.charAt(index + 1) !== '$'
 }
@@ -194,26 +190,17 @@ export function readCompletedInlineMathAtEnd({ text }: { text: string }): Comple
   return isValidInlineLatex({ latex }) ? { latex, start, end } : null
 }
 
-function replaceInlineMath({ line }: MarkdownLine): string {
+function replaceInlineMath(line: string): string {
   let result = ''
   let index = 0
-  let inCodeSpan = false
 
   while (index < line.length) {
-    const char = line.charAt(index)
-    if (char === '`') {
-      inCodeSpan = !inCodeSpan
-      result += char
-      index++
-      continue
-    }
-
-    const inlineMath = inCodeSpan ? null : readInlineMath({ text: line, index })
+    const inlineMath = readInlineMath({ text: line, index })
     if (inlineMath) {
       result += mathToken({ prefix: INLINE_TOKEN_PREFIX, latex: inlineMath.latex })
       index = inlineMath.end + 1
     } else {
-      result += char
+      result += line.charAt(index)
       index++
     }
   }
@@ -231,7 +218,9 @@ function readMultilineDisplayMath({ lines, start }: MarkdownLines): InlineMathMa
   const startLine = lines.at(start)
   if (startLine?.trim() !== '$$') return null
   const end = lines.findIndex((line, index) => index > start && line.trim() === '$$')
-  return end === -1 ? null : { latex: lines.slice(start + 1, end).join('\n'), end }
+  if (end === -1) return null
+  const latex = lines.slice(start + 1, end).map((line) => line.replace(/\r$/u, '')).join('\n')
+  return { latex, end }
 }
 
 function readDisplayMath({ lines, start }: MarkdownLines): InlineMathMatch | null {
@@ -247,32 +236,33 @@ function readDisplayMath({ lines, start }: MarkdownLines): InlineMathMatch | nul
 }
 
 export function preProcessMathMarkdown({ markdown }: MarkdownSource): string {
+  if (!markdown.includes('$')) return markdown
+
   const lines = markdown.split('\n')
   const result: string[] = []
-  let inFence = false
+  let fence: MarkdownFence | null = null
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines.at(i)
     if (line === undefined) continue
-    if (isCodeFence({ text: line })) {
-      inFence = !inFence
-      result.push(line)
-      continue
-    }
 
-    if (inFence) {
+    const nextFence = advanceMarkdownFence(line.trimEnd(), fence, { maxLeadingSpaces: null })
+    if (fence || nextFence) {
       result.push(line)
+      fence = nextFence
       continue
     }
 
     const displayMath = readDisplayMath({ lines, start: i })
     if (displayMath) {
+      if (result.at(-1)?.trim()) result.push('')
       result.push(mathToken({ prefix: BLOCK_TOKEN_PREFIX, latex: displayMath.latex }))
+      if (lines.at(displayMath.end + 1)?.trim()) result.push('')
       i = displayMath.end
       continue
     }
 
-    result.push(replaceInlineMath({ line }))
+    result.push(line.includes('$') ? transformOutsideInlineCode(line, replaceInlineMath) : line)
   }
 
   return result.join('\n')

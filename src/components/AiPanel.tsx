@@ -219,11 +219,17 @@ export function AiPanelView(options: AiPanelViewProps) {
       })
       const handleComposerSend = useCallback(
         (text: string, references: Parameters<typeof handleSend>[1]) => {
-        if (!text.trim() || isActive) return
-        onSendPrompt?.(text)
-        handleSend(text, references)
+          const prompt = text.trim()
+          if (!interactive || isActive || !prompt) return
+          if (prompt === '/clear') {
+            handleNewChat()
+            return
+          }
+
+          onSendPrompt?.(text)
+          handleSend(text, references)
         },
-        [handleSend, isActive, onSendPrompt],
+        [handleNewChat, handleSend, interactive, isActive, onSendPrompt],
       )
 
       return (

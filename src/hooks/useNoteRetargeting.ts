@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import type { FolderNode, SidebarSelection, VaultEntry } from '../types'
 import type { FrontmatterOpOptions } from './frontmatterOps'
 import { extractVaultTypes } from '../utils/vaultTypes'
-import { trackNoteRetargeted } from '../lib/productAnalytics'
 import {
   flattenRetargetFolders,
   folderPathForRetargetEntry,
@@ -94,7 +93,6 @@ async function changeEntryType({
       path: notePath,
       isA: normalizedType,
     })
-    trackNoteRetargeted({ targetKind: 'type' })
     setToastMessage(`Type set to "${normalizedType}"`)
     return 'updated'
   } catch (error) {
@@ -135,10 +133,6 @@ async function moveEntryToFolder({
   )
   if (!result) return 'error'
   if (result.new_path === notePath) return 'noop'
-  trackNoteRetargeted({
-    targetKind: 'folder',
-    folderDestination: normalizedFolderPath ? 'folder' : 'root',
-  })
   return 'updated'
 }
 

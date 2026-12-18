@@ -24,9 +24,19 @@ Coding agents can run in:
 
 ## Agent Models
 
-Agents that expose a reliable model catalog can show a model selector in the AI workspace. Tolaria currently discovers Codex models and exposes Claude Code's documented aliases. Other agents continue to use their own default model.
+AI Chat lists models from the Codex, OpenCode, and Pi CLIs and includes the documented Claude Code aliases. Type an agent, provider, or model name to filter the list.
 
 Model preferences are stored per agent on the current device. Switching agents restores that agent's previous choice, and selecting **Agent default** lets the CLI decide.
+
+Send `/clear` in AI Chat to empty the current conversation. Its agent and model selection stay available for the next message.
+
+## Write and rename notes
+
+Open a Markdown note and press `Ctrl+I` to open the writing dialog. Submit a request to insert the answer at the cursor once generation finishes.
+
+Select text in the note and click the sparkle icon. Submit a request to replace that range once generation finishes.
+
+In an empty note, the first AI insertion adds a title. Notebook saves the content and uses the title to name the file. To rename an existing note, choose **Rename with AI** from the note menu, review the suggested filename, and confirm. The note rename flow also updates wikilinks.
 
 ## Direct Models
 

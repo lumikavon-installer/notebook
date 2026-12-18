@@ -26,13 +26,7 @@ import { rememberFeedbackDialogOpener } from "../lib/feedbackDialogOpener";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { TooltipProvider } from "./ui/tooltip";
 
-const { trackEvent } = vi.hoisted(() => ({
-	trackEvent: vi.fn(),
-}));
 
-vi.mock("../lib/telemetry", () => ({
-	trackEvent,
-}));
 
 vi.mock("../utils/url", () => ({
 	openExternalUrl: vi.fn().mockResolvedValue(undefined),
@@ -51,57 +45,46 @@ function render(ui: Parameters<typeof rtlRender>[0]) {
 const CONTRIBUTION_BUTTON_ACTIONS = [
 	{
 		buttonLabel: "Check out Refactoring",
-		action: "newsletter_refactoring",
 		url: REFACTORING_HOME_URL,
 	},
 	{
 		buttonLabel: "Open Codacy",
-		action: "sponsor_codacy",
 		url: CODACY_HOME_URL,
 	},
 	{
 		buttonLabel: "Open CodeScene",
-		action: "sponsor_codescene",
 		url: CODESCENE_HOME_URL,
 	},
 	{
 		buttonLabel: "Open CircleCI",
-		action: "sponsor_circleci",
 		url: CIRCLECI_HOME_URL,
 	},
 	{
 		buttonLabel: "Open Unblocked",
-		action: "sponsor_unblocked",
 		url: UNBLOCKED_HOME_URL,
 	},
 	{
 		buttonLabel: "how I develop notebook",
-		action: "sponsors_development_article",
 		url: TOLARIA_DEVELOPMENT_ARTICLE_URL,
 	},
 	{
 		buttonLabel: "Open Product Board",
-		action: "feature_requests",
 		url: TOLARIA_PRODUCT_BOARD_URL,
 	},
 	{
 		buttonLabel: "Join Discord",
-		action: "discord",
 		url: TOLARIA_DISCORD_INVITE_URL,
 	},
 	{
 		buttonLabel: "Open PRs",
-		action: "pull_requests",
 		url: TOLARIA_GITHUB_PULL_REQUESTS_URL,
 	},
 	{
 		buttonLabel: "Open Guide",
-		action: "contributing_guide",
 		url: TOLARIA_GITHUB_CONTRIBUTING_URL,
 	},
 	{
 		buttonLabel: "Open Issues",
-		action: "issues",
 		url: TOLARIA_GITHUB_ISSUES_URL,
 	},
 ] as const;
@@ -109,19 +92,6 @@ const CONTRIBUTION_BUTTON_ACTIONS = [
 function clickContributionActions() {
 	for (const { buttonLabel } of CONTRIBUTION_BUTTON_ACTIONS) {
 		fireEvent.click(screen.getByRole("button", { name: buttonLabel }));
-	}
-}
-
-function expectContributionActionsTracked() {
-	for (const [
-		index,
-		{ action, url },
-	] of CONTRIBUTION_BUTTON_ACTIONS.entries()) {
-		expect(trackEvent).toHaveBeenNthCalledWith(
-			index + 1,
-			"contribution_action_clicked",
-			{ action, surface: "contribute_dialog", url },
-		);
 	}
 }
 
@@ -264,7 +234,6 @@ describe("FeedbackDialog", () => {
 		);
 
 		clickContributionActions();
-		expectContributionActionsTracked();
 		await waitFor(() =>
 			expect(openExternalUrl).toHaveBeenCalledTimes(
 				CONTRIBUTION_BUTTON_ACTIONS.length,
@@ -293,13 +262,9 @@ describe("FeedbackDialog", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Copy Diagnostics" }));
 
-		expect(trackEvent).toHaveBeenCalledWith("contribution_action_clicked", {
-			action: "copy_diagnostics",
-			surface: "contribute_dialog",
-		});
 		await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
 		expect(writeText.mock.calls[0]?.[0]).toContain(
-			"Tolaria sanitized diagnostics",
+			"notebook sanitized diagnostics",
 		);
 		expect(writeText.mock.calls[0]?.[0]).toContain("Build: b281");
 		expect(writeText.mock.calls[0]?.[0]).toContain("Release channel: alpha");

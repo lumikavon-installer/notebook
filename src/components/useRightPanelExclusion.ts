@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { trackEvent } from '../lib/telemetry'
 
 interface RightPanelExclusionOptions {
   inspectorCollapsed: boolean
@@ -79,7 +78,6 @@ export function useRightPanelExclusion({
   }, [closeTableOfContents, inspectorCollapsed, onToggleAIChat, onToggleInspector, showAIChat])
 
   const handleToggleTableOfContents = useCallback(() => {
-    trackEvent('table_of_contents_toggled', { open: showTableOfContents ? 0 : 1 })
     toggleTableOfContentsPanel({
       closeTableOfContents,
       inspectorCollapsed,

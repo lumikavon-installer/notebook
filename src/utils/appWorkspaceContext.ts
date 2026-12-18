@@ -5,7 +5,10 @@ type WorkspaceRuntime = ReturnType<typeof useAppWorkspaceRuntime>
 type VaultSwitcher = ReturnType<typeof useAppVaultStartup>['vaultSwitcher']
 
 export function noteWorkspaceContext(
-  { graph, vault }: Pick<WorkspaceRuntime, 'graph' | 'vault'>,
+  { graph, vault }: {
+    graph: Pick<WorkspaceRuntime['graph'], 'multiWorkspaceEnabled' | 'graphVaults'>
+    vault: Pick<WorkspaceRuntime['vault'], 'isLoading' | 'hasCompletedInitialLoad' | 'unavailableVaultPath'>
+  },
   { defaultWorkspacePath, loaded }: Pick<VaultSwitcher, 'defaultWorkspacePath' | 'loaded'>,
   resolvedPath: string,
 ) {
@@ -14,7 +17,8 @@ export function noteWorkspaceContext(
       defaultWorkspacePath: graph.multiWorkspaceEnabled ? defaultWorkspacePath : null,
       vaults: graph.graphVaults ?? [],
     },
-    noteLocationLoading: vault.isLoading || !loaded || !resolvedPath,
+    noteLocationLoading: vault.isLoading || !vault.hasCompletedInitialLoad || Boolean(vault.unavailableVaultPath)
+      || !loaded || !resolvedPath,
   }
 }
 

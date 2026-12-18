@@ -9,11 +9,10 @@ import {
   revokeShare,
   ShareApiError,
 } from '../../lib/sharing/sharesApi'
-import { trackShareRevoked, trackShareRoleChanged } from '../../lib/sharing/sharingAnalytics'
 import { forgetOutgoingShare, rememberOutgoingShare } from '../../lib/sharing/sharingStore'
 import type { SharedRole } from '../../lib/sharing/vaultAccess'
 import { RoleSelect } from './RoleSelect'
-import { noteName, scopeKind, shareErrorKey } from './shareView'
+import { noteName, shareErrorKey } from './shareView'
 
 interface SharePeopleListProps {
   vaultId: string
@@ -87,12 +86,10 @@ export function SharePeopleList({ vaultId, shares, locale }: SharePeopleListProp
   }
   const onRole = (share: OutgoingShare, role: SharedRole) => void run(async () => {
     rememberOutgoingShare(await changeShareRole(vaultId, share, role))
-    trackShareRoleChanged(scopeKind(share.scope), role)
   })
   const onRevoke = (share: OutgoingShare) => void run(async () => {
     await revokeShare(share.id)
     forgetOutgoingShare(share.id)
-    trackShareRevoked(scopeKind(share.scope))
   })
 
   return (

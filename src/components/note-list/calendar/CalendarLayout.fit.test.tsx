@@ -4,7 +4,6 @@ import type { CalendarLayoutBindings } from "../../../collections/layoutRegistry
 import { makeEntry } from "../../../test-utils/noteListTestUtils";
 import { CalendarLayout } from "./CalendarLayout";
 
-vi.mock("../../../lib/telemetry", () => ({ trackEvent: vi.fn() }));
 
 const DAY = "2026-11-04";
 const calendar: CalendarLayoutBindings = {

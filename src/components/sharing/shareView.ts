@@ -1,7 +1,6 @@
 import type { TranslationKey } from '../../lib/i18n'
 import { sharedVaultHref } from '../../lib/sharing/sharedVaultLocation'
 import { type IncomingShare, type OutgoingShare, personLabel, type ShareErrorCode } from '../../lib/sharing/sharesApi'
-import { trackSharedWithMeOpened } from '../../lib/sharing/sharingAnalytics'
 import type { SharedRole } from '../../lib/sharing/vaultAccess'
 
 /** What the sharing UI shows and does (TOL-237), apart from its components. */
@@ -26,11 +25,6 @@ export function roleKey(role: SharedRole): TranslationKey {
 
 export const SHARED_ROLES: readonly SharedRole[] = ['editor', 'viewer']
 
-/** A share's scope for the sharing analytics. */
-export function scopeKind(scope: string | null): 'note' | 'vault' {
-  return scope && scope !== '*' ? 'note' : 'vault'
-}
-
 /** A note path as people read it: its file name without `.md`. */
 export function noteName(path: string): string {
   const file = path.split('/').pop() ?? path
@@ -45,6 +39,5 @@ export function sharesFor(shares: readonly OutgoingShare[], notePath: string | n
 
 /** A full navigation: the shell starts over on the shared vault, with its own backend and cache. */
 export function openIncomingShare(share: IncomingShare): void {
-  trackSharedWithMeOpened(scopeKind(share.scope), share.role)
   window.location.assign(sharedVaultHref(share.vaultId, share.scope === '*' ? null : share.scope))
 }

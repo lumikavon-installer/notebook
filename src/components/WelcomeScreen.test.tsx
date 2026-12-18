@@ -3,6 +3,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { WelcomeScreen } from './WelcomeScreen'
 import tolariaIcon from '@/assets/tolaria-icon.svg'
 import { TOLARIA_FIRST_LAUNCH_DOCS_URL } from '@/constants/feedback'
+import * as platform from '../utils/platform'
 
 const dragRegionMouseDown = vi.fn()
 const openExternalUrl = vi.fn()
@@ -202,6 +203,18 @@ describe('WelcomeScreen', () => {
     it('keeps the existing-vault action label in the friendly recovery state', () => {
       render(<WelcomeScreen {...missingProps} />)
       expect(screen.getByTestId('welcome-open-folder')).toHaveTextContent('Open existing vault')
+    })
+
+    it('shows vault recovery without a welcome heading on Windows', () => {
+      const nativeWindows = vi.spyOn(platform, 'isNativeWindows').mockReturnValue(true)
+      try {
+        render(<WelcomeScreen {...missingProps} defaultVaultPath={'D:\\@note'} isOffline />)
+        expect(screen.getByRole('heading', { name: 'Manage vaults' })).toBeInTheDocument()
+        expect(screen.queryByText('Welcome to notebook')).not.toBeInTheDocument()
+        expect(screen.queryByText(/Suggested path/)).not.toBeInTheDocument()
+      } finally {
+        nativeWindows.mockRestore()
+      }
     })
   })
 

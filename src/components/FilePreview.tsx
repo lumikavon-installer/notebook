@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { convertFileSrc } from '@tauri-apps/api/core'
 import type { VaultEntry } from '../types'
 import type { AppLocale } from '../lib/i18n'
-import { trackFilePreviewAction, trackFilePreviewFailed, trackFilePreviewOpened } from '../lib/productAnalytics'
 import { filePreviewKind, previewFileTypeLabel, type FilePreviewKind } from '../utils/filePreview'
 import { useExternalMediaPreview } from '../utils/mediaPreviewRuntime'
 import { focusNoteListContainer } from '../utils/neighborhoodHistory'
@@ -87,27 +86,19 @@ function useFilePreviewFailureState(entryPath: string) {
 
   const handleImageError = useCallback(() => {
     setFailedImagePath(entryPath)
-    trackFilePreviewFailed('image')
   }, [entryPath])
   const handleAudioError = useCallback(() => {
     setFailedMediaPath(entryPath)
-    trackFilePreviewFailed('audio')
   }, [entryPath])
   const handleVideoError = useCallback(() => {
     setFailedMediaPath(entryPath)
-    trackFilePreviewFailed('video')
   }, [entryPath])
-  const handlePdfError = useCallback(() => {
-    trackFilePreviewFailed('pdf')
-  }, [])
-
   return {
     imageFailed: failedImagePath === entryPath,
     mediaFailed: failedMediaPath === entryPath,
     handleImageError,
     handleAudioError,
     handleVideoError,
-    handlePdfError,
   }
 }
 
@@ -118,7 +109,6 @@ function useFilePreviewActions({
   onCopyDeepLink,
   onOpenExternalFile,
   onRevealFile,
-  previewKind,
 }: {
   entry: VaultEntry
   entryPath: string
@@ -126,10 +116,8 @@ function useFilePreviewActions({
   onCopyDeepLink?: (entry: VaultEntry) => void
   onOpenExternalFile?: (path: string) => void
   onRevealFile?: (path: string) => void
-  previewKind: FilePreviewKind | null
 }) {
   const handleOpenExternal = useCallback(() => {
-    trackFilePreviewAction('open_external', previewKind)
     if (onOpenExternalFile) {
       onOpenExternalFile(entryPath)
       return
@@ -138,22 +126,19 @@ function useFilePreviewActions({
     void openLocalFile(entryPath).catch((error) => {
       console.warn('Failed to open file with default app:', error)
     })
-  }, [entryPath, onOpenExternalFile, previewKind])
+  }, [entryPath, onOpenExternalFile])
 
   const handleRevealFile = useCallback(() => {
-    trackFilePreviewAction('reveal', previewKind)
     onRevealFile?.(entryPath)
-  }, [entryPath, onRevealFile, previewKind])
+  }, [entryPath, onRevealFile])
 
   const handleCopyFilePath = useCallback(() => {
-    trackFilePreviewAction('copy_path', previewKind)
     onCopyFilePath?.(entryPath)
-  }, [entryPath, onCopyFilePath, previewKind])
+  }, [entryPath, onCopyFilePath])
 
   const handleCopyDeepLink = useCallback(() => {
-    trackFilePreviewAction('copy_deep_link', previewKind)
     onCopyDeepLink?.(entry)
-  }, [entry, onCopyDeepLink, previewKind])
+  }, [entry, onCopyDeepLink])
 
   return {
     handleOpenExternal,
@@ -206,7 +191,7 @@ function FilePreviewLayout(options: {
           previewKind={previewKindForBody(previewKind, failures.mediaFailed, externalMediaPreview)}
           assetSrc={assetSrc} imageFailed={failures.imageFailed} canOpenExternal={canUseFileActions}
           onImageError={failures.handleImageError} onAudioError={failures.handleAudioError}
-          onVideoError={failures.handleVideoError} onPdfError={failures.handlePdfError}
+          onVideoError={failures.handleVideoError}
           onOpenExternal={actions.handleOpenExternal} />
       </div>
     </section>
@@ -237,13 +222,7 @@ export function FilePreview({
     onCopyDeepLink,
     onOpenExternalFile,
     onRevealFile,
-    previewKind,
   })
-
-  useEffect(() => {
-    void previewPath
-    trackFilePreviewOpened(previewKind)
-  }, [previewPath, previewKind])
 
   useEffect(() => {
     previewRef.current?.setAttribute('tabindex', '0')

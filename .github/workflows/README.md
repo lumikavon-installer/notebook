@@ -1,5 +1,13 @@
 # CI/CD Setup
 
+## Notebook
+
+`notebook.yml` runs frontend, browser, and Rust checks on `main` pushes, pull requests, and Notebook release tags. The Notebook repository uses this workflow in place of the inherited Tolaria release and Pages workflows.
+
+Push a `notebook-vX.Y.Z` tag to publish a release. The version must match `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`. Supply release notes in `release-notes/<tag>.md`. After validation, GitHub Actions builds the Windows x64 NSIS installer, Linux x64 Debian and RPM packages, and macOS disk images for Apple Silicon and Intel. The publish job attaches the installers and SHA-256 checksums to the tag's GitHub Release.
+
+The workflow uses GitHub's job token. The preference sync crate comes from a pinned revision of the public AI Config Manager repository. Windows installers are unsigned, and macOS installers use ad hoc signing. Run `pnpm codacy:gate` for an optional Codacy scan, or set `NOTEBOOK_CODACY_GATE=1` to run it from the pre-push hook. The Tolaria settings below are for the inherited workflows.
+
 ## GitHub Actions Workflow
 
 Il workflow `ci.yml` esegue i seguenti check automatici:
@@ -46,18 +54,6 @@ Il project ID lo trovi nella dashboard CodeScene.
 - Nessun `CODECOV_TOKEN` richiesto in GitHub Actions: `ci.yml` usa OIDC (`id-token: write` + `use_oidc: true`).
 - Il workflow carica `coverage/lcov.info` (Vitest) e `coverage/rust.lcov` (cargo-llvm-cov).
 - L'action Codecov resta con integrity validation attiva. Se Codecov ruota la chiave GPG del CLI, aggiorna il pin dell'action invece di usare `skip_validation`.
-
-### Telemetry Secrets For Release Builds
-Aggiungi anche questi secrets per i workflow `release.yml` e `release-stable.yml`:
-
-```
-VITE_SENTRY_DSN=<frontend sentry dsn>
-SENTRY_DSN=<same dsn for rust/native crash reporting>
-VITE_POSTHOG_KEY=<posthog project api key>
-VITE_POSTHOG_HOST=https://eu.i.posthog.com
-```
-
-Senza questi valori, i build distribuiti possono mantenere i toggle telemetry nelle Settings ma non inizializzare davvero PostHog/Sentry.
 
 ### Windows Authenticode Secrets For Release Builds
 Windows alpha e stable release builds usano sempre le firme Tauri updater. Se i secret Authenticode sono presenti, il workflow firma anche gli installer Windows e verifica le firme; se mancano, emette un warning e pubblica gli artifact Windows senza Authenticode finche' il certificato non e' pronto.

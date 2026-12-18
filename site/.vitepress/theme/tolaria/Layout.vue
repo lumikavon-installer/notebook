@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
     </template>
     <template #nav-bar-content-after>
       <div class="tl-nav-actions">
-        <a class="tl-star" :href="opts.github" target="_blank" rel="noopener" :aria-label="`Tolaria on GitHub, ${stars} stars`">
+        <a class="tl-star" :href="opts.github" target="_blank" rel="noopener" :aria-label="`${opts.siteTitle} on GitHub, ${stars} stars`">
           <PhIcon name="github-logo" :size="16" /><span>{{ stars }}</span>
         </a>
         <a class="tl-download" :href="downloadHref" target="_self">

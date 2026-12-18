@@ -1,7 +1,6 @@
 import type { Model } from '@ironcalc/workbook'
 import type { MutableRefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { trackSheetEditorOpened } from '../../lib/productAnalytics'
 import { notePathsMatch } from '../../utils/notePathIdentity'
 import { cancelIdle, type IdleHandle, scheduleIdle } from '../../utils/sheetBrowserScheduling'
 import { canSerializeSheetWorkbook, clearSheetWorkbookDirty, markSheetWorkbookDirty } from '../../utils/sheetDirtyState'
@@ -13,7 +12,6 @@ import {
   buildWorkbook,
   type SheetBodyDirtyRows,
   type SheetExternalFormulaContext,
-  summarizeSheetContent,
 } from '../../utils/sheetWorkbook'
 import type { ScheduleSheetSerializeOptions, SheetWorkbookState } from './sheetEditorTypes'
 import { skipIfReleasedWorkbookModel } from './sheetReleasedModel'
@@ -298,12 +296,6 @@ function publishWorkbook(options: {
   setWorkbook(nextWorkbook)
 }
 
-function trackSheetOpenIfNeeded(content: string, path: string, trackedOpenPathRef: MutableRefObject<string | null>) {
-  if (trackedOpenPathRef.current === path) return
-  trackSheetEditorOpened(summarizeSheetContent(content))
-  trackedOpenPathRef.current = path
-}
-
 function syncIncomingWorkbookContent(
   options: Pick<UseSheetWorkbookControllerOptions, 'content' | 'path'> & {
     dirtyBodyRowsRef: MutableRefObject<SheetBodyDirtyRows>
@@ -366,7 +358,6 @@ interface WorkbookBuildLifecycleOptions extends UseSheetWorkbookControllerOption
   serializeCurrentWorkbook: (expectedGeneration?: number) => boolean
   setError: (error: string | null) => void
   setWorkbook: (workbook: SheetWorkbookState | null) => void
-  trackedOpenPathRef: MutableRefObject<string | null>
   workbookGenerationRef: MutableRefObject<number>
   workbookPathRef: MutableRefObject<string>
   workbookRef: MutableRefObject<SheetWorkbookState | null>
@@ -424,7 +415,6 @@ function startWorkbookBuild(options: WorkbookBuildLifecycleOptions, generation: 
     replacedWorkbookModelsRef,
     setError,
     setWorkbook,
-    trackedOpenPathRef,
     workbookGenerationRef,
     workbookRef,
   } = options
@@ -436,7 +426,6 @@ function startWorkbookBuild(options: WorkbookBuildLifecycleOptions, generation: 
       setError(null)
       const build = buildWorkbook(content, path, externalFormulaContextForBuild, nativeExternalFormulaInputsForBuild)
       pendingModel = build.model
-      trackSheetOpenIfNeeded(content, path, trackedOpenPathRef)
       publishWorkbook({
         build,
         dirtyBodyRowsRef,
@@ -524,7 +513,6 @@ function useWorkbookBuildLifecycleState(options: WorkbookBuildLifecycleOptions) 
     latestContentRef,
     pendingExternalFormulaCommitRef,
     replacedWorkbookModelsRef,
-    trackedOpenPathRef,
     workbookGenerationRef,
     workbookPathRef,
     workbookRef,
@@ -539,7 +527,6 @@ function useWorkbookBuildLifecycleState(options: WorkbookBuildLifecycleOptions) 
       latestContentRef,
       pendingExternalFormulaCommitRef,
       replacedWorkbookModelsRef,
-      trackedOpenPathRef,
       workbookGenerationRef,
       workbookPathRef,
       workbookRef,
@@ -553,7 +540,6 @@ function useWorkbookBuildLifecycleState(options: WorkbookBuildLifecycleOptions) 
       latestContentRef,
       pendingExternalFormulaCommitRef,
       replacedWorkbookModelsRef,
-      trackedOpenPathRef,
       workbookGenerationRef,
       workbookPathRef,
       workbookRef,
@@ -702,7 +688,6 @@ function useWorkbookControllerRefs(
   const latestContentRef = useRef(content)
   const onContentChangeRef = useRef(onContentChange)
   const refreshSequenceRef = useRef(0)
-  const trackedOpenPathRef = useRef<string | null>(null)
   const workbookGenerationRef = useRef(0)
   const replacedWorkbookModelsRef = useRef<Model[]>([])
   const workbookPathRef = useRef(path)
@@ -721,7 +706,6 @@ function useWorkbookControllerRefs(
     latestContentRef,
     onContentChangeRef,
     refreshSequenceRef,
-    trackedOpenPathRef,
     workbookGenerationRef,
     replacedWorkbookModelsRef,
     workbookPathRef,

@@ -1,5 +1,7 @@
-import { useEffect } from 'react'
+import { useContext, useEffect } from 'react'
 import type { useCreateBlockNote } from '@blocknote/react'
+import { readEditorPosition } from '../hooks/editorPositionStore'
+import { EditorPositionPersistenceContext } from './editorPositionContext'
 import {
   restoreBlockNoteView,
   restoreCodeMirrorView,
@@ -32,9 +34,14 @@ function useRawEditorRestoreEffect({
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   rawMode: boolean
 }) {
+  const persistPosition = useContext(EditorPositionPersistenceContext)
   useEffect(() => {
-    void activeTabPath
-    if (!rawMode || !restoreTransitionRef.current.rawRestore) return
+    const transition = restoreTransitionRef.current
+    if (!rawMode || !activeTabPath || !transition.rawRestore) return
+    if (persistPosition && readEditorPosition(activeTabPath, 'raw')) {
+      transition.rawRestore = null
+      return
+    }
 
     let frame = 0
     let attempts = 0
@@ -58,7 +65,7 @@ function useRawEditorRestoreEffect({
         window.cancelAnimationFrame(frame)
       }
     }
-  }, [activeTabPath, restoreTransitionRef, rawMode])
+  }, [activeTabPath, persistPosition, restoreTransitionRef, rawMode])
 }
 
 function useBlockNoteRestoreEffect({
@@ -72,6 +79,7 @@ function useBlockNoteRestoreEffect({
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   rawMode: boolean
 }) {
+  const persistPosition = useContext(EditorPositionPersistenceContext)
   useEffect(() => {
     if (rawMode) return
 
@@ -92,6 +100,11 @@ function useBlockNoteRestoreEffect({
 
       const customEvent = event as CustomEvent<{ path: string }>
       if (customEvent.detail.path !== activeTabPath) return
+      if (persistPosition && readEditorPosition(activeTabPath, 'rich')) {
+        restoreTransitionRef.current.roundTripRawRestore = null
+        restoreTransitionRef.current.richRestore = null
+        return
+      }
 
       if (restoreFrame !== 0) {
         window.cancelAnimationFrame(restoreFrame)
@@ -112,7 +125,7 @@ function useBlockNoteRestoreEffect({
       cancelPendingRestore()
       window.removeEventListener('laputa:editor-tab-swapped', handleEditorTabSwapped)
     }
-  }, [activeTabPath, editor, restoreTransitionRef, rawMode])
+  }, [activeTabPath, editor, persistPosition, restoreTransitionRef, rawMode])
 }
 
 export function useEditorModePositionSync({

@@ -71,9 +71,6 @@ vi.mock("../components/ui/input", () => ({
 	Input: ({ testID }: SurfaceProps) =>
 		createElement("input", { "data-testid": testID }),
 }));
-vi.mock("../analytics/useMobileAnalytics", () => ({
-	useMobileAnalytics: () => ({ capture: vi.fn() }),
-}));
 vi.mock("../workspace/useMobileModalDismiss", () => ({
 	useMobileModalDismiss: () => undefined,
 }));

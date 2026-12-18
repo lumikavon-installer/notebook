@@ -4,10 +4,6 @@ import { useAiAgentPreferences } from './useAiAgentPreferences'
 
 const settings = {
   auto_pull_interval_minutes: 5,
-  telemetry_consent: true,
-  crash_reporting_enabled: false,
-  analytics_enabled: false,
-  anonymous_id: null,
   release_channel: 'stable',
   default_ai_agent: 'claude_code' as const,
 }

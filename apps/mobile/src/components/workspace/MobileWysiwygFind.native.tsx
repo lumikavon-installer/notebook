@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { type EditorBridge, useBridgeState } from '@10play/tentap-editor'
 import { useRegisteredMobileEditorCommands, type RegisterMobileEditorCommands } from '../../workspace/mobileEditorCommands'
 import { MobileEditorFindBar } from './MobileEditorFindBar'
@@ -11,13 +10,11 @@ export function MobileWysiwygFind({ editor, register, onBeforeReplace }: {
   onBeforeReplace: () => void
 }) {
   const [session, setSession] = useState<{ replace: boolean; id: number } | null>(null)
-  const analytics = useMobileAnalytics()
   const state = useBridgeState(editor) as { mobileFind?: MobileFindSnapshot }
   const bridge = editor as EditorBridge & MobileFindEditorBridge
   const open = (replace: boolean) => {
     bridge.updateMobileFind({ kind: 'close' })
     setSession((current) => ({ replace, id: (current?.id ?? 0) + 1 }))
-    analytics.capture({ name: 'mobile_editor_tool_opened', tool: replace ? 'replace' : 'find' })
   }
   useRegisteredMobileEditorCommands(register, {
     findInNote: () => open(false),

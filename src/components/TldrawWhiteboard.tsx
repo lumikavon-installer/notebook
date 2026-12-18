@@ -15,7 +15,6 @@ import {
 import 'tldraw/tldraw.css'
 import { useDocumentThemeMode } from '../hooks/useDocumentThemeMode'
 import { resolveEffectiveLocale, translate, type AppLocale } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import type { ResolvedThemeMode } from '../lib/themeMode'
 import { useWhiteboardUi, whiteboardUiOverrides } from './useWhiteboardUi'
 import { Button } from './ui/button'
@@ -489,7 +488,6 @@ function useWhiteboardRuntime({
   const handleTldrawMount = useCallback((editor: Editor) =>
     installWhiteboardRuntimeGuards(editor, {
       onIncompatiblePaste: () => {
-        trackEvent('whiteboard_paste_rejected', { reason: 'incompatible_schema' })
         setPasteErrorBoardId(boardId)
       },
       onPlatformPermissionDenied: () => { setPermissionDeniedBoardId(boardId) },

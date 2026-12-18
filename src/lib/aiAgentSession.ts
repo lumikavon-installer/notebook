@@ -13,7 +13,6 @@ import {
 import type { AgentFileCallbacks } from './aiAgentFileOperations'
 import { createStreamCallbacks } from './aiAgentStreamCallbacks'
 import type { ToolInvocation } from './aiAgentMessageState'
-import { trackAiAgentMessageBlocked, trackAiAgentMessageSent, trackAiAgentResponseStopped } from './productAnalytics'
 import { streamAiAgent } from '../utils/streamAiAgent'
 import { streamAiModel } from '../utils/streamAiModel'
 import { hydrateNoteReferences } from '../utils/ai-reference-content'
@@ -62,21 +61,15 @@ function normalizePrompt(prompt: PendingUserPrompt): PendingUserPrompt {
   }
 }
 
-function completedMessageCount(messages: AiAgentMessage[]): number {
-  return messages.filter((message) => !message.isStreaming && !message.localMarker).length
-}
-
 function shouldIgnorePrompt(status: AgentStatus, prompt: PendingUserPrompt): boolean {
   return !prompt.text || status === 'thinking' || status === 'tool-executing'
 }
 
-function blockMissingVault(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, prompt: PendingUserPrompt): void {
-  trackAiAgentMessageBlocked(context.agent, 'missing_vault')
+function blockMissingVault(runtime: AiAgentSessionRuntime, prompt: PendingUserPrompt): void {
   appendLocalResponse(runtime.setMessages, prompt, 'No vault loaded. Open a vault first.')
 }
 
 function blockUnavailableAgent(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, prompt: PendingUserPrompt): void {
-  trackAiAgentMessageBlocked(context.agent, 'agent_unavailable')
   appendLocalResponse(
     runtime.setMessages,
     prompt,
@@ -128,7 +121,7 @@ function stoppedResponseText(response: string, locale: AgentExecutionContext['lo
 function blockedPrompt(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, prompt: PendingUserPrompt): boolean {
   if (shouldIgnorePrompt(runtime.statusRef.current, prompt)) return true
   if (!context.vaultPath) {
-    blockMissingVault(runtime, context, prompt)
+    blockMissingVault(runtime, prompt)
     return true
   }
   if (!context.ready) {
@@ -170,13 +163,6 @@ export async function sendAgentMessage({
   const normalizedPrompt = normalizePrompt(prompt)
   if (blockedPrompt(runtime, context, normalizedPrompt)) return
 
-  trackAiAgentMessageSent({
-    agent: context.agent,
-    permissionMode: context.permissionMode,
-    hasContext: !!context.systemPromptOverride,
-    referenceCount: normalizedPrompt.references?.length ?? 0,
-    historyMessageCount: completedMessageCount(runtime.messagesRef.current),
-  })
 
   const abortState = startTurn(runtime)
   const messageId = appendStreamingMessage(runtime.setMessages, normalizedPrompt)
@@ -255,8 +241,6 @@ export function stopAgentMessage(
   runtime.abortRef.current.aborted = true
   runtime.abortRef.current.controller.abort()
   const response = runtime.responseAccRef.current
-  const toolCount = runtime.toolInputMapRef.current.size
-  trackAiAgentResponseStopped(context.agent, response, toolCount)
 
   runtime.setMessages((current) => current.map((message) => (
     message.isStreaming

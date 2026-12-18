@@ -1,54 +1,17 @@
 import "./App.testUtils";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import App from "./App";
 import {
 	AI_AGENTS_ONBOARDING_DISMISSED_STORAGE_NAME,
 	CLAUDE_CODE_ONBOARDING_DISMISSED_STORAGE_NAME,
-	createMockUpdaterResult,
 	createSettings,
 	mockCommandResults,
 	render,
 	SLOW_APP_READY_TIMEOUT_MS,
 } from "./App.testUtils";
-import type { UpdateCheckResult, UpdateStatus } from "./hooks/useUpdater";
-import { useUpdater } from "./hooks/useUpdater";
 import type { Settings } from "./types";
 import { streamAiAgent } from "./utils/streamAiAgent";
-
-function mockUpdaterWithStatus(
-	checkForUpdates: () => Promise<UpdateCheckResult>,
-) {
-	vi.mocked(useUpdater).mockImplementation(() => {
-		const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
-		return {
-			status,
-			actions: {
-				checkForUpdates: async () => {
-					setStatus({ state: "checking" });
-					const result = await checkForUpdates();
-					if (result.kind === "available") {
-						setStatus({
-							state: "available",
-							version: result.version,
-							displayVersion: result.displayVersion,
-							notes: undefined,
-						});
-					} else if (result.kind === "error") {
-						setStatus({ state: "error", kind: "check" });
-					} else {
-						setStatus({ state: "idle" });
-					}
-					return result;
-				},
-				startDownload: vi.fn(),
-				openReleaseNotes: vi.fn(),
-				dismiss: vi.fn(),
-			},
-		};
-	});
-}
 
 describe("App.integrations", () => {
 	it("opens the Add Remote dialog from a desktop menu command", async () => {
@@ -63,101 +26,17 @@ describe("App.integrations", () => {
 		expect(await screen.findByTestId("add-remote-modal")).toBeVisible();
 	});
 
-	it("shows visible feedback when a manual update check finds an update", async () => {
-		mockUpdaterWithStatus(async () => ({
-			kind: "available",
-			version: "2026.4.25",
-			displayVersion: "2026.4.25",
-		}));
-
+	it("omits the community banner from the desktop workspace", async () => {
 		render(<App />);
-
-		await waitFor(() => {
-			expect(screen.getByText("All Notes")).toBeInTheDocument();
-		});
-
-		act(() => {
-			window.__laputaTest?.dispatchBrowserMenuCommand?.("app-check-for-updates");
-		});
-
-		await waitFor(() => {
-			const bottomStack = screen.getByTestId("app-bottom-banner-stack");
-			expect(bottomStack).toContainElement(screen.getByTestId("update-banner"));
-			expect(screen.getByTestId("update-banner")).toHaveTextContent(
-				"notebook 2026.4.25 is available",
-			);
-		});
+		await screen.findByTestId("sidebar-sync");
+		expect(screen.queryByTestId("community-banner")).not.toBeInTheDocument();
 	});
 
-	it("shows visible feedback when a menu-driven update check finds no eligible update", async () => {
-		vi.mocked(useUpdater).mockReturnValue(
-			createMockUpdaterResult(async () => ({ kind: "up-to-date" })),
-		);
-
+	it("omits the Contribute and Discord buttons from the desktop sidebar", async () => {
 		render(<App />);
-
-		await waitFor(() => {
-			expect(screen.getByText("All Notes")).toBeInTheDocument();
-			expect(typeof window.__laputaTest?.dispatchBrowserMenuCommand).toBe(
-				"function",
-			);
-		});
-
-		act(() => {
-			window.__laputaTest?.dispatchBrowserMenuCommand?.(
-				"app-check-for-updates",
-			);
-		});
-
-		await waitFor(() => {
-			expect(
-				screen.getByText("No newer update is available right now"),
-			).toBeInTheDocument();
-		});
-	});
-
-	it("shows immediate feedback while a menu-driven update check is pending", async () => {
-		let resolveUpdate: ((result: { kind: "up-to-date" }) => void) | null = null;
-		const checkForUpdates = vi.fn(
-			() =>
-				new Promise<{ kind: "up-to-date" }>((resolve) => {
-					resolveUpdate = resolve;
-				}),
-		);
-		mockUpdaterWithStatus(checkForUpdates);
-
-		render(<App />);
-
-		await waitFor(() => {
-			expect(screen.getByText("All Notes")).toBeInTheDocument();
-			expect(typeof window.__laputaTest?.dispatchBrowserMenuCommand).toBe(
-				"function",
-			);
-		});
-
-		act(() => {
-			window.__laputaTest?.dispatchBrowserMenuCommand?.(
-				"app-check-for-updates",
-			);
-		});
-
-		await waitFor(() => {
-			const bottomStack = screen.getByTestId("app-bottom-banner-stack");
-			expect(bottomStack).toContainElement(screen.getByTestId("update-banner"));
-			expect(bottomStack).toHaveTextContent("Checking for updates...");
-		});
-		expect(checkForUpdates).toHaveBeenCalledOnce();
-
-		await act(async () => {
-			resolveUpdate?.({ kind: "up-to-date" });
-			await Promise.resolve();
-		});
-
-		await waitFor(() => {
-			expect(
-				screen.getByText("No newer update is available right now"),
-			).toBeInTheDocument();
-		});
+		const sidebar = within(await screen.findByTestId("sidebar-utilities"));
+		expect(sidebar.queryByRole("button", { name: "Contribute to notebook" })).not.toBeInTheDocument();
+		expect(sidebar.queryByTestId("sidebar-discord")).not.toBeInTheDocument();
 	});
 
 	it("shows the external AI setup dialog from the menu when AI onboarding is active", async () => {

@@ -12,7 +12,6 @@ function Control(props: Props) {
   return createElement('button', { type: 'button', 'data-testid': props.testID,
     onClick: props.onPress, disabled: props.disabled }, props.label)
 }
-const analytics = vi.hoisted(() => ({ capture: vi.fn() }))
 function TextField(props: { testID?: string; value?: string; onChangeText?: (value: string) => void; onEndEditing?: (event: { nativeEvent: { text: string } }) => void }) {
   return createElement('input', { 'data-testid': props.testID, value: props.value,
     onChange: (event: Event) => props.onChangeText?.((event.target as HTMLInputElement).value),
@@ -25,7 +24,6 @@ vi.mock('../../workspace/nativeWorkspaceAccess', () => ({ optionalNativeWorkspac
 vi.mock('../../ui/MobileButton', () => ({ MobileButton: Control }))
 vi.mock('../../ui/MobileIconButton', () => ({ MobileIconButton: Control }))
 vi.mock('../../ui/MobileTextInput', () => ({ MobileTextInput: TextField }))
-vi.mock('../../analytics/useMobileAnalytics', () => ({ useMobileAnalytics: () => analytics }))
 vi.mock('../ui/text', () => ({ Text: Surface }))
 
 let root: ReturnType<typeof createRoot>
@@ -52,7 +50,7 @@ it.each([false, true])('keeps Open local folder inside Available Vaults, includi
   expect(openFolder).toHaveBeenCalledTimes(busy ? 0 : 1)
 })
 
-it('saves the edited slug without sending it to analytics', async () => {
+it('saves the edited slug and displays the normalized value', async () => {
   const updateAlias = vi.fn(async () => 'laputa')
   const manager: ComponentProps<typeof MobileSavedVaults>['manager'] = { busy: false, openFolder: vi.fn(),
     catalog: { localVaults: [], vaults: [{ id: 'stable-id', label: 'Personal Vault', repositoryUrl: 'https://github.com/example/vault' }], updateAlias },
@@ -67,6 +65,5 @@ it('saves the edited slug without sending it to analytics', async () => {
     input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
   })
   expect(updateAlias).toHaveBeenCalledWith('stable-id', 'Laputa')
-  expect(analytics.capture).toHaveBeenCalledWith({ name: 'mobile_setting_changed', setting: 'vaultSlug' })
-  expect(JSON.stringify(analytics.capture.mock.calls)).not.toContain('Laputa')
+  expect(input.value).toBe('laputa')
 })

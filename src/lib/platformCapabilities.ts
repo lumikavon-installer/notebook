@@ -1,6 +1,6 @@
 /**
  * Platform capabilities: which features are available in the current runtime.
- * Web builds hide desktop-only features (git, MCP, updater, multi-window, CLI agents, OpenCode).
+ * Web builds hide desktop-only features (git, MCP, multi-window, CLI agents, OpenCode).
  * Desktop shows everything.
  */
 
@@ -11,8 +11,6 @@ export interface PlatformCapabilities {
   git: boolean
   /** MCP (Model Context Protocol) server integration */
   mcp: boolean
-  /** Automatic update checks and downloads */
-  updater: boolean
   /** Multi-window support and "New Window" commands */
   multiWindow: boolean
   /** OpenCode integration (open notes in external editors) */
@@ -38,7 +36,6 @@ export function resolvePlatformCapabilities(backendKind: VaultBackendKind): Plat
   return {
     git: isDesktop,
     mcp: isDesktop,
-    updater: isDesktop,
     multiWindow: isDesktop,
     openCode: isDesktop,
     cliAgents: isDesktop,

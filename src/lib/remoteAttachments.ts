@@ -2,7 +2,6 @@ import type { RemoteAttachments } from '../../packages/collab-client/src/remoteA
 import { type RemoteImageImportResult, type RemotePasteImage, importRemoteImagesWith } from '../utils/remoteImagePaste'
 import { resolveWebAttachmentUrl } from '../utils/vaultAttachments'
 import { assertVaultWritable } from './offline/offlineMode'
-import { trackEvent } from './telemetry'
 import { createRemoteAttachmentClient } from './vaultBackend'
 
 /**
@@ -16,7 +15,7 @@ const objectUrls = new Map<string, Promise<string>>()
 
 function attachments(): RemoteAttachments {
   const client = createRemoteAttachmentClient()
-  if (!client) throw new Error('No Tolaria remote is configured')
+  if (!client) throw new Error('No notebook remote is configured')
   return client
 }
 
@@ -26,7 +25,6 @@ export async function uploadRemoteImage(file: File): Promise<string> {
   const client = attachments()
   const bytes = new Uint8Array(await file.arrayBuffer())
   const { path } = await client.save({ filename: file.name, bytes })
-  trackEvent('web_attachment_uploaded', { mime_type: file.type || 'unknown', size_bytes: bytes.byteLength })
   return path
 }
 

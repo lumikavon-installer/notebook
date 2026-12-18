@@ -9,7 +9,6 @@ import { MobileButton } from '../../ui/MobileButton'
 import { MobileTextInput } from '../../ui/MobileTextInput'
 
 import { useMobileSettings } from '../../settings/useMobileSettings'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import type { useMobileVaults } from '../../workspace/git/useMobileVaults'
 import { createVaultManagerStyles } from './vaultManagerStyles'
 
@@ -46,15 +45,12 @@ const touchControl = { minHeight: 44 }
 function AutoGitSettings({ disabled }: { disabled: boolean }) {
   const styles = useMobileStyles(createVaultManagerStyles)
   const preferences = useMobileSettings()
-  const analytics = useMobileAnalytics()
   return <View style={styles.section}>
     <View style={styles.row}>
       <Text style={styles.detail}>{mobileText('settings.autogit.enable')}</Text>
       <Switch checked={preferences.settings.autoGit} disabled={disabled || !preferences.ready || preferences.saving}
         accessibilityLabel={mobileText('settings.autogit.enable')} testID="settings-auto-git"
-        onCheckedChange={(autoGit) => { void preferences.update({ autoGit }).then(saved => {
-          if (saved) analytics.capture({ name: 'mobile_setting_changed', setting: 'autoGit' })
-        }) }} />
+        onCheckedChange={(autoGit) => { void preferences.update({ autoGit }) }} />
     </View>
     <Text style={styles.detail}>{mobileText('mobile.settings.autoGitForeground')}</Text>
   </View>

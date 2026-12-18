@@ -64,7 +64,7 @@ describe('math markdown round-trip', () => {
   })
 
   it('injects display math placeholders into dedicated math blocks', () => {
-    const preprocessed = preProcessMathMarkdown({ markdown: '$$\n\\int_0^1 x\\,dx\n$$' })
+    const preprocessed = preProcessMathMarkdown({ markdown: '$$\r\n\\int_0^1 x\\,dx\r\n$$' })
     const blocks = [{
       type: 'paragraph',
       content: [{ type: 'text', text: preprocessed, styles: {} }],
@@ -196,6 +196,18 @@ describe('math markdown round-trip', () => {
     ].join('\n')
 
     expect(preProcessMathMarkdown({ markdown })).toBe(markdown)
+  })
+
+  it('keeps math examples in double-backtick spans and longer fenced blocks literal', () => {
+    const markdown = ['``Example `$x^2$` ``', '````markdown', '```js', '$x^2$', '```', '````'].join('\n')
+
+    expect(preProcessMathMarkdown({ markdown })).toBe(markdown)
+  })
+
+  it('keeps display formulas in a separate block when Markdown omits blank lines', () => {
+    const markdown = 'Before\n$$\nx^2\n$$\nAfter'
+
+    expect(preProcessMathMarkdown({ markdown })).toMatch(/^Before\n\n@@TOLARIA_MATH_BLOCK:[^\n]+@@\n\nAfter$/)
   })
 
   it('recognizes completed inline math at the end of text', () => {

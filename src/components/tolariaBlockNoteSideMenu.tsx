@@ -412,7 +412,7 @@ function TolariaTurnBlockIntoSubmenu({ locale }: { locale: AppLocale }) {
             icon={createTolariaSlashMenuIcon(item.icon)}
             onClick={() => {
               runSideMenuAction(() => {
-                turnBlockIntoType(editor, block.id, item, 'block_menu')
+                turnBlockIntoType(editor, block.id, item)
               })
             }}
           >

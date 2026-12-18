@@ -248,7 +248,6 @@ export function FilePreviewBody(options: {
   onImageError: () => void
   onAudioError: () => void
   onVideoError: () => void
-  onPdfError: () => void
   onOpenExternal: () => void
 }) {
   const {
@@ -261,7 +260,6 @@ export function FilePreviewBody(options: {
     onImageError,
     onAudioError,
     onVideoError,
-    onPdfError,
     onOpenExternal,
   } = options
   if (shouldRenderImagePreview(previewKind === 'image', assetSrc, imageFailed)) {
@@ -275,7 +273,6 @@ export function FilePreviewBody(options: {
         key={assetSrc}
         source={assetSrc}
         title={entry.title}
-        onError={onPdfError}
         fallback={
           <FilePreviewFallback
             icon={fallback.icon}

@@ -1,6 +1,5 @@
 import { CheckSquare, Square } from 'phosphor-react-native'
 import { type LayoutChangeEvent, Pressable, type TextStyle, View } from 'react-native'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import type { MobileMetrics } from '../../ui/mobileMetrics'
 import { useMobileStyles } from '../../ui/theme/useMobileTheme'
 import {
@@ -340,7 +339,6 @@ function TaskRow({
   onToggleTask?: (sourceLine: number) => void
   testID: string
 }) {
-  const analytics = useMobileAnalytics()
   const themeStyles = useMobileStyles(createThemeStyles)
   const { listStyles, mobileColors, textStyles } = themeStyles
   const Icon = item.checked ? CheckSquare : Square
@@ -355,7 +353,6 @@ function TaskRow({
         disabled={!onToggleTask || sourceLine === undefined}
         onPress={() => {
           if (sourceLine === undefined) return
-          analytics.capture({ name: 'mobile_note_task_toggled', state: item.checked ? 'unchecked' : 'checked' })
           onToggleTask?.(sourceLine)
         }}
         style={listStyles.taskIcon}

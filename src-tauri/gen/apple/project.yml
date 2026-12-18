@@ -39,6 +39,8 @@ targets:
     info:
       path: laputa_iOS/Info.plist
       properties:
+        CFBundleDisplayName: notebook
+        CFBundleName: notebook
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]

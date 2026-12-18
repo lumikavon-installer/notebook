@@ -10,7 +10,6 @@ const {
   nextMessageIdMock,
   streamAiAgentMock,
   streamAiModelMock,
-  trackEventMock,
   trimHistoryMock,
 } = vi.hoisted(() => ({
   buildAgentSystemPromptMock: vi.fn(() => 'SYSTEM'),
@@ -20,7 +19,6 @@ const {
   nextMessageIdMock: vi.fn(),
   streamAiAgentMock: vi.fn(async () => {}),
   streamAiModelMock: vi.fn(async () => {}),
-  trackEventMock: vi.fn(),
   trimHistoryMock: vi.fn((history: unknown) => history),
 }))
 
@@ -51,9 +49,6 @@ vi.mock('../utils/ai-reference-content', () => ({
   hydrateNoteReferences: hydrateNoteReferencesMock,
 }))
 
-vi.mock('./telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 import {
   clearAgentConversation,
@@ -222,7 +217,6 @@ describe('aiAgentSession', () => {
     trimHistoryMock.mockImplementation((history: unknown) => history)
     streamAiAgentMock.mockResolvedValue(undefined)
     hydrateNoteReferencesMock.mockImplementation(async (references: unknown) => references)
-    trackEventMock.mockClear()
   })
 
   async function expectLocalResponse(options: {
@@ -256,10 +250,6 @@ describe('aiAgentSession', () => {
       },
     ])
     expect(streamAiAgentMock).not.toHaveBeenCalled()
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_message_blocked', {
-      agent: options.context.agent,
-      reason: options.reason,
-    })
   }
 
   it('ignores blank prompts and busy runtimes', async () => {
@@ -342,13 +332,6 @@ describe('aiAgentSession', () => {
     expect(streamAiAgentMock).toHaveBeenCalledWith(expect.objectContaining({
       model: 'gpt-5.6-sol',
     }))
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_message_sent', {
-      agent: 'codex',
-      permission_mode: 'power_user',
-      has_context: 1,
-      reference_count: 1,
-      history_message_count: 1,
-    })
   })
 
   it('omits an explicit model when the agent default is selected', async () => {
@@ -450,10 +433,5 @@ describe('aiAgentSession', () => {
       response: 'Stopped.',
       id: 'msg-stream',
     }])
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_response_stopped', {
-      agent: 'codex',
-      had_partial_response: 0,
-      tool_count: 0,
-    })
   })
 })

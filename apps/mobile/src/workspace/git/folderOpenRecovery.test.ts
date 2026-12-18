@@ -15,7 +15,6 @@ const state = vi.hoisted(() => ({
     },
     git: null,
   },
-  capture: vi.fn(),
   refresh: vi.fn(async () => {}),
   linked: false,
   syncLinked: vi.fn(),
@@ -64,12 +63,6 @@ vi.mock('../../settings/useMobileSettings', () => ({
     opened: false,
     settings: { autoGit: false },
   }),
-}))
-vi.mock('../../analytics/useMobileAnalytics', () => ({
-  useMobileAnalytics: () => ({ capture: state.capture }),
-}))
-vi.mock('../../analytics/useMobileDiscoveryEvents', () => ({
-  useMobileVaultEvents: vi.fn(),
 }))
 vi.mock('../useVaultSyncLedger', () => ({
   useVaultSyncLedger: () => state.ledger,
@@ -122,10 +115,6 @@ it('shows a folder-specific failure without overwriting the active vault sync hi
   expect(current?.status).toBe('diverged')
   expect(state.ledger.setProblem).not.toHaveBeenCalled()
   expect(state.ledger.setStatus).not.toHaveBeenCalled()
-  expect(state.capture).toHaveBeenCalledExactlyOnceWith({
-    name: 'mobile_folder_open_failed',
-    stage: 'import',
-  })
 })
 
 it('keeps cancellation quiet and preserves a previous sync problem', async () => {
@@ -137,7 +126,6 @@ it('keeps cancellation quiet and preserves a previous sync problem', async () =>
   expect(current?.active).toBe(state.active)
   expect(state.ledger.setProblem).not.toHaveBeenCalled()
   expect(state.ledger.setStatus).not.toHaveBeenCalled()
-  expect(state.capture).not.toHaveBeenCalled()
 })
 
 it('surfaces an unavailable linked-folder provider as an actionable background sync notice', async () => {

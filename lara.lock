@@ -497,12 +497,6 @@ files:
     settings.workflow.explicitDescription: ce523427b5dd0f9895f63d1fbb90ad24
     settings.workflow.autoAdvance: 9ed337f5bc61603d19a1ef35f3a3a243
     settings.workflow.autoAdvanceDescription: ae58ad8abf03df7cbdae8c3a725258f7
-    settings.privacy.title: aa96a21412def0d916f43b639424f8e4
-    settings.privacy.description: 33d53059be620b58e38b8e5c5ab26b27
-    settings.privacy.crashReporting: b4efc5b61526566d431e99242f5c21b4
-    settings.privacy.crashReportingDescription: e9d7c7efce44adc08d0460be1aad5c42
-    settings.privacy.analytics: 29d55bb222ea76e1a17396375dfab228
-    settings.privacy.analyticsDescription: a0f8b61d555d6d3fd279de2f47aaca76
     settings.footerShortcut: 67c68a95191f7dddc0e5e66aa18519fb
     settings.cancel: ea4788705e6873b424c65e91c2846b19
     settings.save: c9cc8cce247e49bae79f15173ce97354
@@ -617,6 +611,7 @@ files:
     window.maximize: 9369ba148ee259473fc1fb4939b6c2e8
     window.restore: 2bd339d85ee3b33e513359ce781b60cc
     window.close: d3d2e617335f08df83599665eef8a418
+    window.toggleDevTools: feae8ffc32c1892443ce23fe6a45051b
     mcp.setup.manageTitle: d786c7b9ab9b2406258648931bca0e01
     mcp.setup.setupTitle: b4b373f690c8a0008885b31e78e93a5c
     mcp.setup.connectedDescription: a2a3be70c0ac9fa7ef112df5252249fa
@@ -1022,6 +1017,12 @@ files:
     editor.filename.rename: c31c2b468229232ad6287e734fe67d96
     editor.filename.renameToTitle: bff34a6a2dd1eb87c59403946679237f
     editor.filename.trigger: 4e9739c2f937c828bbf5d1f935fe7fb9
+    editor.aiWriting.insert: 67598cfb510a15c5d474ad2687e0a050
+    editor.aiWriting.rewrite: a591fe91824864ea41abfe25d472d611
+    editor.aiWriting.rename: 3fa64cffa09ae7c77d17a5e734a4b025
+    editor.aiWriting.instruction: c742c5a36b6307267bb709355feb2c41
+    editor.aiWriting.optionalInstruction: 72f10b1e01bd6872eace58ed06ff743c
+    editor.aiWriting.applyFailed: 514e554cbe90345b414c32254d1fb3b0
     editor.banner.archived: 7d69b3cb4cada18ae61811304f8fbcb5
     editor.banner.unarchive: 9fd02d2eb5ce348a74372eea202a0aec
     editor.banner.conflict: 384fc5a4b31c662b1e3426a7ef56441e
@@ -1223,7 +1224,6 @@ files:
     locale.ukUA: e78a6fc14ad64f7a78386b20568ce95b
     locale.svSE: 41171a0fcd362ce98b5f0f11398713b6
     locale.skSK: 9accc467b159e7ce158e53209c0cde2a
-    telemetryConsent.saveError: e0f211ccfec32ee21581f7883afa4665
     collab.connect.title: 11b36225617f29772af4bad7f0875400
     collab.connect.token: 4c1ab1e0d3eda5c34acfadd2179c22a1
     collab.connect.name: 221e705c06e231636fdbccfdd14f4d5c
@@ -1474,10 +1474,6 @@ files:
     feedback.community.description: d1fa9eb431f008ec1f02b24e28ec6351
     feedback.community.cta: 5c7ef8c320c94884cd78974ecc493846
     feedback.community.linkLabel: 5c7ef8c320c94884cd78974ecc493846
-    communityBanner.invite: cb07c4eeb6eaaafe3e5a0f42efbb42a9
-    communityBanner.ios: 07bcb93dc92351ae037ecf755676fa0e
-    communityBanner.joinCommunity: 5c7ef8c320c94884cd78974ecc493846
-    communityBanner.dismiss: df9374f4356460c586a8e9c3bae697dc
     phone.action.notes: f4c6f851b00d5518bf888815de279aba
     phone.action.backToNotes: 6bb45b1cc12f68ac668f5bc8036e2aa4
     noteList.conflictCopyBadge: 6c3971119ba0316e6a21bd347295f463

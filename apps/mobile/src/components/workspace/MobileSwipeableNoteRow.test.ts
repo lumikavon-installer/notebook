@@ -162,9 +162,6 @@ const animationProps = ["entering", "exiting", "layout"];
 vi.mock("../../ui/theme/useMobileTheme", () => ({
 	useMobileColors: () => ({ card: "#fff" }),
 }));
-vi.mock("../../analytics/useMobileAnalytics", () => ({
-	useMobileAnalytics: () => ({ capture: vi.fn() }),
-}));
 vi.mock("./MobileNoteSwipeActions", () => ({
 	MobileNoteSwipeActions: () => null,
 }));

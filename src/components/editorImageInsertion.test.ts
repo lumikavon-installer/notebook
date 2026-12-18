@@ -59,7 +59,7 @@ describe('insertImageBlockAfterCursor', () => {
     )
   })
 
-  it('recovers stale BlockNote insertion races without surfacing them to Sentry', () => {
+  it('recovers stale BlockNote insertion races', () => {
     const missingBlockError = new Error('Block with ID cursor-block not found')
     const editor = createEditor({
       getBlock: vi.fn(() => ({ id: 'cursor-block' })),
@@ -71,7 +71,6 @@ describe('insertImageBlockAfterCursor', () => {
     expect(insertImageBlockAfterCursor(editor, 'asset://localhost/photo.png')).toBe(false)
 
     expect(reportRecoveredEditorTransformError).toHaveBeenCalledWith(
-      'stale_block_reference',
       missingBlockError,
     )
   })

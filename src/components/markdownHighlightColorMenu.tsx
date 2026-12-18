@@ -7,7 +7,6 @@ import {
 import { colorLabel, useDocumentLocale } from './markdownHighlightControlState'
 import {
   applyMarkdownHighlightColor,
-  type HighlightControlSource,
   type HighlightEditor,
   type HighlightRange,
 } from './markdownHighlightModel'
@@ -24,12 +23,11 @@ interface MarkdownHighlightColorMenuProps {
   onOpenChange?: (open: boolean) => void
   open?: boolean
   range: HighlightRange | null
-  source: HighlightControlSource
   trigger: ReactNode
 }
 
 export function MarkdownHighlightColorMenu(props: MarkdownHighlightColorMenuProps) {
-  const { currentColor, editor, onOpenChange, open, range, source, trigger } = props
+  const { currentColor, editor, onOpenChange, open, range, trigger } = props
   const locale = useDocumentLocale()
 
   return (
@@ -39,7 +37,7 @@ export function MarkdownHighlightColorMenu(props: MarkdownHighlightColorMenuProp
         {MARKDOWN_HIGHLIGHT_COLORS.map(color => (
           <DropdownMenuItem
             key={color}
-            onSelect={() => applyMarkdownHighlightColor(editor, color, range, source)}
+            onSelect={() => applyMarkdownHighlightColor(editor, color, range)}
           >
             <span
               aria-hidden="true"

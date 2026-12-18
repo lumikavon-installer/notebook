@@ -1,5 +1,5 @@
 import { resolveDefaultAiAgent, type AiAgentId, type AiAgentsStatus } from '../lib/aiAgents'
-import { normalizeAiModelProviders, resolveAiTarget, type AiModelProvider } from '../lib/aiTargets'
+import { resolveAiTarget, type AiModelProvider } from '../lib/aiTargets'
 import type { GitProviderId, NoteWidthMode, Settings } from '../types'
 import {
   SYSTEM_UI_LANGUAGE,
@@ -15,11 +15,10 @@ import {
   type ThemeMode,
   writeStoredThemeMode,
 } from '../lib/themeMode'
-import { normalizeReleaseChannel, serializeReleaseChannel, type ReleaseChannel } from '../lib/releaseChannel'
+import { normalizeReleaseChannel, serializeReleaseChannel } from '../lib/releaseChannel'
 import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
 import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAiFeaturesEnabled } from '../lib/aiFeatures'
-import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
 import type { PlatformCapabilities } from '../lib/platformCapabilities'
 import {
   resolveAllNotesFileVisibility,
@@ -43,9 +42,6 @@ export interface SettingsDraft {
   aiFeaturesEnabled: boolean
   defaultAiAgent: AiAgentId
   defaultAiTarget: string
-  aiModelProviders: AiModelProvider[]
-  releaseChannel: ReleaseChannel
-  automaticUpdateChecksEnabled: boolean
   themeMode: ThemeMode
   uiLanguage: UiLanguagePreference
   dateDisplayFormat: DateDisplayFormat
@@ -55,8 +51,6 @@ export interface SettingsDraft {
   hideGitignoredFiles: boolean
   allNotesFileVisibility: AllNotesFileVisibility
   multiWorkspaceEnabled: boolean
-  crashReporting: boolean
-  analytics: boolean
   explicitOrganization: boolean
 }
 
@@ -71,6 +65,7 @@ export type SettingsBodyProps = SettingsDraft & SettingsDraftSetters & {
   isGitVault: boolean
   vaultPath: string
   aiAgentsStatus: AiAgentsStatus
+  aiModelProviders: AiModelProvider[]
   onCopyMcpConfig?: () => void
   locale: AppLocale
   systemLocale: AppLocale
@@ -93,7 +88,6 @@ export function createSettingsDraftSetters(draft: SettingsDraft, updateDraft: Se
   return Object.fromEntries(setters) as SettingsDraftSetters
 }
 
-export const PULL_INTERVAL_OPTIONS = [1, 2, 5, 10, 15, 30] as const
 const DEFAULT_AUTOGIT_IDLE_THRESHOLD_SECONDS = 90
 const DEFAULT_AUTOGIT_INACTIVE_THRESHOLD_SECONDS = 30
 export type Translate = ReturnType<typeof createTranslator>
@@ -121,14 +115,11 @@ function createSyncDraft(settings: Settings) {
   }
 }
 
-function createAgentAndUpdateDraft(settings: Settings) {
+function createAiDraft(settings: Settings) {
   return {
     aiFeaturesEnabled: areAiFeaturesEnabled(settings),
     defaultAiAgent: resolveDefaultAiAgent(settings.default_ai_agent),
     defaultAiTarget: resolveAiTarget(settings).id,
-    aiModelProviders: normalizeAiModelProviders(settings.ai_model_providers),
-    releaseChannel: normalizeReleaseChannel(settings.release_channel),
-    automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
   }
 }
 
@@ -148,15 +139,13 @@ function createVaultContentDraft(settings: Settings) {
     hideGitignoredFiles: shouldHideGitignoredFiles(settings),
     allNotesFileVisibility: resolveAllNotesFileVisibility(settings),
     multiWorkspaceEnabled: settings.multi_workspace_enabled === true,
-    crashReporting: settings.crash_reporting_enabled === true,
-    analytics: settings.analytics_enabled ?? false,
   }
 }
 
 export function createSettingsDraft(settings: Settings, explicitOrganizationEnabled: boolean): SettingsDraft {
   return {
     ...createSyncDraft(settings),
-    ...createAgentAndUpdateDraft(settings),
+    ...createAiDraft(settings),
     ...createAppearanceDraft(settings),
     ...createVaultContentDraft(settings),
     autoAdvanceInboxAfterOrganize: settings.auto_advance_inbox_after_organize ?? false,
@@ -170,19 +159,6 @@ function resolveSettingsDraftThemeMode(themeMode: Settings['theme_mode']): Theme
   return readStoredThemeMode(window.localStorage) ?? DEFAULT_THEME_MODE
 }
 
-function resolveTelemetryConsent(settings: Settings, draft: SettingsDraft): boolean | null {
-  if (draft.crashReporting || draft.analytics) return true
-  return settings.telemetry_consent === null ? null : false
-}
-
-function resolveAnonymousId(settings: Settings, draft: SettingsDraft): string | null {
-  if (draft.crashReporting || draft.analytics) {
-    return settings.anonymous_id ?? crypto.randomUUID()
-  }
-
-  return settings.anonymous_id
-}
-
 export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Settings {
   const nextSettings = {
     auto_pull_interval_minutes: draft.pullInterval,
@@ -194,12 +170,8 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     autogit_idle_threshold_seconds: draft.autoGitIdleThresholdSeconds,
     autogit_inactive_threshold_seconds: draft.autoGitInactiveThresholdSeconds,
     auto_advance_inbox_after_organize: draft.autoAdvanceInboxAfterOrganize,
-    telemetry_consent: resolveTelemetryConsent(settings, draft),
-    crash_reporting_enabled: draft.crashReporting,
-    analytics_enabled: draft.analytics,
-    anonymous_id: resolveAnonymousId(settings, draft),
-    release_channel: serializeReleaseChannel(draft.releaseChannel),
-    automatic_update_checks_enabled: draft.automaticUpdateChecksEnabled ? null : false,
+    release_channel: serializeReleaseChannel(normalizeReleaseChannel(settings.release_channel)),
+    automatic_update_checks_enabled: settings.automatic_update_checks_enabled,
     theme_mode: draft.themeMode,
     ui_language: serializeUiLanguagePreference(draft.uiLanguage),
     date_display_format: draft.dateDisplayFormat,
@@ -209,7 +181,7 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     ai_features_enabled: draft.aiFeaturesEnabled,
     default_ai_agent: draft.defaultAiAgent,
     default_ai_target: draft.defaultAiTarget,
-    ai_model_providers: draft.aiModelProviders.length > 0 ? draft.aiModelProviders : null,
+    ai_model_providers: settings.ai_model_providers,
     hide_gitignored_files: draft.hideGitignoredFiles,
     multi_workspace_enabled: draft.multiWorkspaceEnabled,
   }

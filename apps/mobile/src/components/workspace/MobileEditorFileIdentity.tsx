@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { StyleSheet } from 'react-native'
 import { Check, X } from 'phosphor-react-native'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { mobileText } from '../../i18n/mobileText'
 import { MobileToolbarTitle } from '../../ui/MobilePanel'
 import type { MobileMetrics } from '../../ui/mobileMetrics'
@@ -32,7 +31,6 @@ type MobileEditorFileIdentityProps = {
 }
 
 export function MobileEditorFileIdentity(props: MobileEditorFileIdentityProps) {
-  const analytics = useMobileAnalytics()
   const [renameState, setRenameState] = useState({ noteId: props.note.id, editing: false })
   if (renameState.noteId !== props.note.id) setRenameState({ noteId: props.note.id, editing: false })
   const editing = renameState.noteId === props.note.id && renameState.editing
@@ -43,7 +41,6 @@ export function MobileEditorFileIdentity(props: MobileEditorFileIdentityProps) {
   const begin = () => {
     rename?.onChange(filename)
     setRenameState({ noteId: props.note.id, editing: true })
-    analytics.capture({ name: 'mobile_editor_tool_opened', tool: 'filename' })
   }
   if (editing && rename) return <FilenameForm note={props.note} rename={rename} onClose={close} />
 

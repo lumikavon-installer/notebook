@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest'
-import { createMobileAnalytics, type MobileAnalyticsEvent } from '../analytics/mobileAnalytics'
 import { folderOpenMessage, folderOpenStep, FolderOpenFailure, isFolderPickerCancellation } from './folderOpenFailure'
 import { pickNativeWorkspaceDirectoryWithDependencies, pickNativeWorkspaceDirectoryWithPicker } from './nativeWorkspacePicker'
 
@@ -64,20 +63,4 @@ it.each([
   { stage: 'catalog', key: 'mobile.vaults.folderCatalogFailed' },
 ] as const)('selects folder-specific copy for $stage without a GitHub error', ({ stage, key }) => {
   expect(folderOpenMessage(new FolderOpenFailure(stage, new Error('private')))).toBe(key)
-})
-
-it('emits no folder diagnostic before consent and only the stage after consent', () => {
-  const send = vi.fn(async () => {})
-  const analytics = createMobileAnalytics({ configured: true, createId: () => 'session', platform: 'ios', send })
-  const event: MobileAnalyticsEvent & { uri: string; error: string } = {
-    name: 'mobile_folder_open_failed', stage: 'import', uri: 'file:///private/vault', error: 'private note name',
-  }
-  analytics.capture(event)
-  expect(send).not.toHaveBeenCalled()
-  analytics.setEnabled(true)
-  analytics.capture(event)
-  expect(send).toHaveBeenCalledWith({ event: 'mobile_folder_open_failed', distinct_id: 'session', properties: {
-    $process_person_profile: false, $geoip_disable: true, platform: 'ios', stage: 'import',
-  } }, expect.any(AbortSignal))
-  analytics.setEnabled(false)
 })

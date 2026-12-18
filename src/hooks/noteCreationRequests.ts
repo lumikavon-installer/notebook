@@ -21,7 +21,6 @@ export function useCreateNoteInFolderRequests(createNote: ImmediateCreate): void
     const handleCreateNoteInFolder = (event: Event) => {
       const { folderPath, rootPath } = (event as CustomEvent<CreateNoteInFolderDetail>).detail
       createNote(undefined, {
-        creationPath: 'folder_context_menu',
         folderPath,
         vaultPath: rootPath,
       })

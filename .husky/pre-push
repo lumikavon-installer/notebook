@@ -157,9 +157,17 @@ echo "🚀 Pre-push checks (replaces CI — do not skip)"
 echo "================================================"
 
 echo ""
-echo "🛡️  Codacy differential gate (no new findings at any severity)..."
-pnpm codacy:gate
-echo "  ✅ Codacy gate OK"
+CODACY_GATE="${NOTEBOOK_CODACY_GATE:-auto}"
+if [ "$CODACY_GATE" = "auto" ] && { [ -n "${CODACY_PROJECT_TOKEN:-}" ] || [ -n "${CODACY_API_TOKEN:-}" ]; }; then
+  CODACY_GATE=1
+fi
+if [ "$CODACY_GATE" = "1" ]; then
+  echo "🛡️  Codacy differential gate (no new findings at any severity)..."
+  pnpm codacy:gate
+  echo "  ✅ Codacy gate OK"
+else
+  echo "  Codacy integration is optional and is not configured for this push."
+fi
 
 # ── Detect what changed ─────────────────────────────────────────────────
 PUSH_TARGET=$(git rev-parse @{push} 2>/dev/null || echo "")

@@ -2,7 +2,6 @@ import { CaretLeft, List } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { usePhoneNoteStackControls } from "../../hooks/phoneNoteStackStore";
 import { type AppLocale, translate } from "../../lib/i18n";
-import { trackEvent } from "../../lib/telemetry";
 
 type PhoneNavigationBarProps = {
 	locale: AppLocale;
@@ -25,7 +24,6 @@ export function PhoneNavigationBar({
 				variant="ghost"
 				size="sm"
 				onClick={() => {
-					if (!isNavigation) trackEvent("phone_navigation_opened");
 					if (isNavigation) controls.showList();
 					else controls.showNavigation();
 				}}

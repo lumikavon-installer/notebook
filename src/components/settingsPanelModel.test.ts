@@ -5,7 +5,6 @@ import { createSettingsDraft, createSettingsDraftSetters } from './settingsPanel
 const settings = {
   auto_pull_interval_minutes: 10,
   theme_mode: 'dark',
-  analytics_enabled: true,
 } as Settings
 
 describe('createSettingsDraftSetters', () => {

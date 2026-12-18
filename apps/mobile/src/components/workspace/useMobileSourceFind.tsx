@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import type { TextInput } from 'react-native'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { mobileEditorFindSnapshot, nextMobileEditorFindIndex, replaceAllMobileEditorFindMatches, replaceCurrentMobileEditorFindMatch, type MobileEditorFindOptions } from '../../workspace/mobileEditorFind'
 import { useRegisteredMobileEditorCommands, type RegisterMobileEditorCommands } from '../../workspace/mobileEditorCommands'
 import { MobileEditorFindBar } from './MobileEditorFindBar'
@@ -12,7 +11,6 @@ export function useMobileSourceFind({ content, register, onUpdate, input }: {
   onUpdate: (content: string) => void
   input: RefObject<TextInput | null>
 }) {
-  const analytics = useMobileAnalytics()
   const [session, setSession] = useState<{ replace: boolean; id: number } | null>(null)
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState({ caseSensitive: false, regex: false })
@@ -23,7 +21,6 @@ export function useMobileSourceFind({ content, register, onUpdate, input }: {
   const open = (replace: boolean) => {
     setQuery('')
     setSession((current) => ({ replace, id: (current?.id ?? 0) + 1 }))
-    analytics.capture({ name: 'mobile_editor_tool_opened', tool: replace ? 'replace' : 'find' })
   }
   useRegisteredMobileEditorCommands(register, {
     blur: () => input.current?.blur(),

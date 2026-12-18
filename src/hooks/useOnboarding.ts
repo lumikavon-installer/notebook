@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState, type Dispatch, type SetStateAction } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import { APP_STORAGE_KEYS, LEGACY_APP_STORAGE_KEYS, getAppStorageItem } from '../constants/appStorage'
@@ -7,6 +7,7 @@ import {
   formatGettingStartedCloneError,
   labelFromPath,
 } from '../utils/gettingStartedVault'
+import { isNativeWindows } from '../utils/platform'
 import { formatFolderPickerActionError, pickFolder } from '../utils/vault-dialog'
 
 type OnboardingState =
@@ -272,12 +273,37 @@ export function useOnboarding(
   const [creatingAction, setCreatingAction] = useState<CreatingAction>(null)
   const [error, setError] = useState<string | null>(null)
   const [lastTemplatePath, setLastTemplatePath] = useState<string | null>(null)
+  const rememberRecoveredDefault = useEffectEvent((vaultPath: string) => {
+    options.onVaultReady?.(vaultPath, 'existing')
+  })
 
   useEffect(() => {
     let cancelled = false
 
     if (!initialVaultResolved) {
       return () => { cancelled = true }
+    }
+
+    async function checkWindowsVault() {
+      let vaultPath = initialVaultPath
+      try {
+        if (!vaultPath) {
+          // The registry could not prepare the default. Retry and surface the IPC error if it still fails.
+          vaultPath = await tauriCall<string>('get_default_vault_path', {})
+        }
+        const exists = vaultPath && await tauriCall<boolean>('check_vault_exists', { path: vaultPath })
+        if (!exists) throw new Error(vaultPath || 'Selected folder is not available')
+        if (cancelled) return
+
+        setError(null)
+        setState({ status: 'ready', vaultPath })
+        if (!initialVaultPath) rememberRecoveredDefault(vaultPath)
+      } catch (err) {
+        if (cancelled) return
+
+        setError(formatOnboardingRegistrationError({ action: 'Could not open vault', err }))
+        setState({ status: 'vault-missing', vaultPath, defaultPath: '' })
+      }
     }
 
     async function check() {
@@ -308,7 +334,8 @@ export function useOnboarding(
       }
     }
 
-    check()
+    if (isNativeWindows()) void checkWindowsVault()
+    else void check()
     return () => { cancelled = true }
   }, [initialVaultPath, initialVaultResolved])
 
@@ -344,6 +371,7 @@ export function useOnboarding(
   })
 
   const handleDismiss = useCallback(() => {
+    if (isNativeWindows()) return
     markDismissed()
     setState({ status: 'ready', vaultPath: initialVaultPath })
   }, [initialVaultPath])

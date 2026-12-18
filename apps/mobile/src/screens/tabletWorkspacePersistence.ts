@@ -8,8 +8,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { trackSuccessfulMobileEdit } from "../analytics/mobileSuccessfulEdit";
-import { useMobileAnalytics } from "../analytics/useMobileAnalytics";
 import { logMobileMotionEvent } from "../qa/mobileMotionFrameLog";
 import { MobileVaultPickerContext } from "../workspace/MobileVaultContext";
 import { withDefaultNoteType } from "../workspace/mobileDefaultNoteType";
@@ -72,7 +70,6 @@ type WriteVersions = {
 	byPath: MutableRefObject<Map<string, number>>;
 };
 type StartWorkspacePersistence = {
-	analytics: ReturnType<typeof useMobileAnalytics>;
 	edit: MobileWorkspaceEdit;
 	generation: number | undefined;
 	versions: WriteVersions;
@@ -222,7 +219,6 @@ function useWorkspaceEditApplier({
 	setWorkspaceHistory,
 	snapshotState,
 }: WorkspaceEditApplierInput) {
-	const analytics = useMobileAnalytics();
 	const syncEditors = useContext(WorkspaceSyncEditorsContext);
 	const [failedWrite, setFailedWrite] = useState<FailedWorkspaceWrite | null>(
 		null,
@@ -235,7 +231,6 @@ function useWorkspaceEditApplier({
 	const apply = useCallback(
 		(edit: MobileWorkspaceEdit, options: WorkspaceEditOptions = {}) =>
 			applyWorkspaceEditNow({
-				analytics,
 				edit,
 				generation,
 				options,
@@ -252,7 +247,6 @@ function useWorkspaceEditApplier({
 				},
 			}),
 		[
-			analytics,
 			generation,
 			repository,
 			repositoryRequest,
@@ -345,7 +339,6 @@ function publishAndPersistOptimisticEdit(
 	result: ReturnType<typeof applyWorkspaceEditToWritableSnapshot>,
 ) {
 	const {
-		analytics,
 		edit,
 		generation,
 		repository,
@@ -371,7 +364,6 @@ function publishAndPersistOptimisticEdit(
 	updateLatestUndoFeedback(setLatestUndoFeedback, historyEntry);
 	if (result.writes.length > 0)
 		startWorkspaceEditPersistence({
-			analytics,
 			edit,
 			generation,
 			versions,
@@ -458,7 +450,6 @@ function publishOptimisticWorkspaceEdit(services: {
 
 function startWorkspaceEditPersistence(services: StartWorkspacePersistence) {
 	const {
-		analytics,
 		edit,
 		generation,
 		optimisticSnapshot,
@@ -493,8 +484,6 @@ function startWorkspaceEditPersistence(services: StartWorkspacePersistence) {
 				snapshotState.workspaceSnapshotRef,
 				snapshotState.setWorkspaceSnapshot,
 			),
-		onSaved: () =>
-			trackSuccessfulMobileEdit(edit, result.writes.length, analytics.capture),
 	});
 }
 

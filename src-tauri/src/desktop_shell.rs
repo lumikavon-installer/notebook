@@ -29,8 +29,8 @@ pub(crate) fn should_start_hidden(launched_at_login: bool, start_silently: Optio
 
 fn tray_labels(ui_language: Option<&str>) -> (&'static str, &'static str) {
     match ui_language.map(str::trim) {
-        Some("zh-CN") => ("显示 笔记本", "退出 笔记本"),
-        Some("zh-TW") => ("顯示 筆記本", "結束 筆記本"),
+        Some("zh-CN") => ("显示 notebook", "退出 notebook"),
+        Some("zh-TW") => ("顯示 notebook", "結束 notebook"),
         _ => ("Show notebook", "Quit notebook"),
     }
 }
@@ -83,11 +83,11 @@ fn parse_window_shortcut(value: &str) -> Result<Shortcut, String> {
         modifiers |= bit;
     }
     let key = parts[parts.len() - 1].to_ascii_uppercase();
-    if !(key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric())
-        && !matches!(
+    if !(key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric()
+        || matches!(
             key.as_str(),
             "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12"
-        )
+        ))
     {
         return Err("WINDOW_SHORTCUT_INVALID".into());
     }
@@ -429,8 +429,14 @@ mod tests {
 
     #[test]
     fn localizes_tray_labels_for_chinese_ui_languages() {
-        assert_eq!(tray_labels(Some("zh-CN")).0, "显示 笔记本");
-        assert_eq!(tray_labels(Some("zh-TW")).1, "結束 筆記本");
+        assert_eq!(
+            tray_labels(Some("zh-CN")),
+            ("显示 notebook", "退出 notebook")
+        );
+        assert_eq!(
+            tray_labels(Some("zh-TW")),
+            ("顯示 notebook", "結束 notebook")
+        );
         assert_eq!(tray_labels(Some("en")).0, "Show notebook");
         assert_eq!(tray_labels(None).1, "Quit notebook");
     }

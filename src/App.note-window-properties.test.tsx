@@ -56,19 +56,6 @@ vi.mock('./components/Editor', () => ({
   },
 }))
 
-vi.mock('./hooks/useUpdater', () => ({
-  restartApp: vi.fn(),
-  useUpdater: () => ({
-    status: { state: 'idle' },
-    actions: {
-      checkForUpdates: vi.fn(async () => ({ kind: 'up-to-date' })),
-      dismiss: vi.fn(),
-      openReleaseNotes: vi.fn(),
-      startDownload: vi.fn(),
-    },
-  }),
-}))
-
 vi.mock('./utils/ai-chat', async () => {
   const actual = await vi.importActual<typeof import('./utils/ai-chat')>('./utils/ai-chat')
   return {
@@ -144,15 +131,11 @@ const defaultVaultPath = DEFAULT_VAULTS[0].path || '/Users/mock/Documents/Gettin
 
 function createSettings(): Settings {
   return {
-    anonymous_id: null,
-    analytics_enabled: null,
     auto_pull_interval_minutes: null,
     autogit_enabled: false,
     autogit_idle_threshold_seconds: 90,
     autogit_inactive_threshold_seconds: 30,
-    crash_reporting_enabled: null,
     release_channel: null,
-    telemetry_consent: true,
   }
 }
 

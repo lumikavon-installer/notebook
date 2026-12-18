@@ -4,16 +4,12 @@ import { SettingsPanel } from './SettingsPanel'
 import type { Settings } from '../types'
 import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
 import type { AiAgentsStatus } from '../lib/aiAgents'
+import { DEFAULT_MODEL_CAPABILITIES, modelTargetId, type AiModelProvider } from '../lib/aiTargets'
 import type { VaultOption } from './StatusBar'
 
-const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
-  trackEventMock: vi.fn(),
+const { registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
   registerEscapeSurfaceMock: vi.fn(),
   unregisterEscapeSurfaceMock: vi.fn(),
-}))
-
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
 }))
 
 vi.mock('../utils/macosDismissableEscapeSurface', () => ({
@@ -31,12 +27,9 @@ const emptySettings: Settings = {
   autogit_idle_threshold_seconds: null,
   autogit_inactive_threshold_seconds: null,
   auto_advance_inbox_after_organize: null,
-  telemetry_consent: null,
-  crash_reporting_enabled: null,
-  analytics_enabled: null,
-  anonymous_id: null,
   release_channel: null,
   automatic_update_checks_enabled: null,
+  launch_at_login: null,
   theme_mode: null,
   ui_language: null,
   date_display_format: null,
@@ -188,7 +181,6 @@ describe('SettingsPanel', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    trackEventMock.mockClear()
     Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true })
     installMatchMedia(false)
     window.localStorage.clear()
@@ -209,10 +201,10 @@ describe('SettingsPanel', () => {
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
     expect(screen.getByText('Settings')).toBeInTheDocument()
-    expect(screen.getAllByText('Sync & Updates').length).toBeGreaterThan(0)
+    expect(screen.getByRole('tab', { name: /^Sync\b/ })).toBeInTheDocument()
   })
 
-  it('separates local agents, local models, and API models in AI settings', async () => {
+  it('shows installed agents directly without model setup tabs', () => {
     const aiAgentsStatus: AiAgentsStatus = {
       claude_code: { status: 'installed', version: '2.1.18' },
       codex: { status: 'missing', version: null },
@@ -237,56 +229,43 @@ describe('SettingsPanel', () => {
     expect(screen.getByText('Recognized local agents')).toBeInTheDocument()
     expect(screen.getByText('Claude Code')).toBeInTheDocument()
     expect(screen.getByText('2.1.18')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Local model' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'API model' })).toBeInTheDocument()
-
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Local model' }), { button: 0, ctrlKey: false })
-    fireEvent.change(screen.getByLabelText('Model ID'), { target: { value: 'llama3.2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Test model' }))
-    expect(await screen.findByText('Connection works. The model replied successfully.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add local model' })).toBeInTheDocument()
-    expect(screen.queryByText('Recognized local agents')).not.toBeInTheDocument()
-
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'API model' }), { button: 0, ctrlKey: false })
-    expect(screen.getByRole('button', { name: 'Add API model' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add local model' })).not.toBeInTheDocument()
-    const providerButton = screen.getByText('OpenAI').closest('button')
-    if (!providerButton) throw new Error('Provider selector button was not rendered')
-    fireEvent.pointerDown(providerButton, { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Gemini' }))
-    expect(screen.getByDisplayValue('Gemini')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('https://generativelanguage.googleapis.com/v1beta/openai')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('gemini-2.5-flash')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Local model' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'API model' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('tabpanel', { name: 'AI Agents' })).queryByRole('tablist')).not.toBeInTheDocument()
   })
 
-  it('supports API key storage for local model providers', async () => {
-    renderOpenSettings()
+  it.each([
+    [modelTargetId('ollama', 'local-llama'), 'Local model: Ollama · local-llama'],
+    [modelTargetId('hosted', 'hosted-chat'), 'API model: Hosted · hosted-chat'],
+  ])('preserves saved default target %s and provider metadata when saving', (defaultAiTarget, label) => {
+    const providers: AiModelProvider[] = [
+      {
+        id: 'ollama',
+        name: 'Ollama',
+        kind: 'ollama',
+        base_url: 'http://127.0.0.1:11434',
+        api_key_storage: 'local_file',
+        api_key_env_var: null,
+        models: [{ id: 'local-llama', display_name: null, capabilities: DEFAULT_MODEL_CAPABILITIES }],
+      },
+      {
+        id: 'hosted',
+        name: 'Hosted',
+        kind: 'open_ai_compatible',
+        base_url: 'https://provider.test/v1',
+        api_key_storage: 'env',
+        api_key_env_var: 'HOSTED_API_KEY',
+        headers: { 'X-Client': 'notebook' },
+        models: [{ id: 'hosted-chat', display_name: null, capabilities: DEFAULT_MODEL_CAPABILITIES }],
+      },
+    ]
+    renderOpenSettings({ ...emptySettings, default_ai_target: defaultAiTarget, ai_model_providers: providers })
     openSettingsTab('AI Agents')
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Local model' }), { button: 0, ctrlKey: false })
-    expect(screen.getByText('Local providers are called from this device. If your local server requires a key, save it locally or read it from an environment variable.')).toBeInTheDocument()
-    expect(screen.getByText('API key storage')).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('Model ID'), { target: { value: 'local-llama' } })
-    const keyStorageButton = screen.getByText('No key').closest('button')
-    if (!keyStorageButton) throw new Error('Key storage selector button was not rendered')
-    fireEvent.pointerDown(keyStorageButton, { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Save locally in notebook' }))
-    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'lm-secret' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add local model' }))
-    await waitFor(() => expect(screen.getByText('Ollama · local-llama')).toBeInTheDocument())
+    expect(screen.getByRole('combobox', { name: 'Default AI target' })).toHaveTextContent(label)
     saveSettingsPanel()
 
-    expectSettingsSaved({
-      ai_model_providers: [
-        expect.objectContaining({
-          kind: 'ollama',
-          api_key_storage: 'local_file',
-          api_key_env_var: null,
-          models: [expect.objectContaining({ id: 'local-llama' })],
-        }),
-      ],
-    })
+    expectSettingsSaved({ default_ai_target: defaultAiTarget, ai_model_providers: providers })
   })
 
   it('lets users disable AI surfaces without showing missing-agent setup', () => {
@@ -500,24 +479,6 @@ describe('SettingsPanel', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('tracks All Notes visibility toggles with categorical metadata only', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    openSettingsTab('Content')
-    fireEvent.click(within(screen.getByTestId('settings-all-notes-show-images')).getByRole('switch'))
-
-    expect(trackEventMock).toHaveBeenCalledWith('all_notes_visibility_changed', {
-      category: 'images',
-      enabled: 1,
-    })
-    expect(trackEventMock).not.toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ path: expect.any(String) }),
-    )
-  })
-
   it('defaults the color mode control to light', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
@@ -601,7 +562,6 @@ describe('SettingsPanel', () => {
       note_width_mode: 'wide',
       sidebar_type_pluralization_enabled: false,
     }))
-    expect(trackEventMock).toHaveBeenCalledWith('date_display_format_changed', { format: 'iso' })
   })
 
   it('keeps the language selector keyboard accessible', () => {
@@ -644,37 +604,36 @@ describe('SettingsPanel', () => {
 
   it('saves only the language without applying other unsaved preferences', () => {
     renderOpenSettings()
-    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    fireEvent.click(screen.getByTestId('settings-launch-at-login'))
     fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
     fireEvent.click(screen.getByRole('option', { name: '中文（简体） / Chinese' }))
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
-      ui_language: 'zh-CN', automatic_update_checks_enabled: null,
+      ui_language: 'zh-CN', launch_at_login: null,
     }))
-    expect(trackEventMock).toHaveBeenCalledWith('ui_language_changed', { language: 'zh-CN' })
   })
 
   it('keeps unsaved settings after the saved language is received from the backend', () => {
     const view = renderOpenSettings()
-    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    fireEvent.click(screen.getByTestId('settings-launch-at-login'))
     fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
     fireEvent.click(screen.getByRole('option', { name: '中文（简体） / Chinese' }))
     view.rerender(<SettingsPanel open={true} settings={{ ...emptySettings, ui_language: 'zh-CN' }} onSave={onSave} onClose={onClose} />)
     fireEvent.click(screen.getByTestId('settings-save'))
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
-      ui_language: 'zh-CN', automatic_update_checks_enabled: false,
+      ui_language: 'zh-CN', launch_at_login: true,
     }))
   })
 
   it('keeps unsaved settings when switching back to the system language', () => {
     const chineseSettings = { ...emptySettings, ui_language: 'zh-CN' as const }
     const view = render(<SettingsPanel open={true} settings={chineseSettings} onSave={onSave} onClose={onClose} />)
-    fireEvent.click(screen.getByTestId('settings-automatic-update-checks'))
+    fireEvent.click(screen.getByTestId('settings-launch-at-login'))
     fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
     fireEvent.click(screen.getByRole('option', { name: /系统/ }))
     view.rerender(<SettingsPanel open={true} settings={{ ...chineseSettings, ui_language: null }} onSave={onSave} onClose={onClose} />)
     fireEvent.click(screen.getByTestId('settings-save'))
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
-      ui_language: null, automatic_update_checks_enabled: false,
+      ui_language: null, launch_at_login: true,
     }))
   })
 
@@ -700,7 +659,6 @@ describe('SettingsPanel', () => {
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
       window_shortcut: 'Ctrl+Shift+N', git_path: '/existing/git',
     }))
-    expect(trackEventMock).toHaveBeenCalledWith('window_shortcut_changed')
   })
 
   it('keeps the shortcut draft when saving is rejected', async () => {
@@ -712,7 +670,6 @@ describe('SettingsPanel', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(shortcut).toHaveValue('Alt+M')
     expect(close).not.toHaveBeenCalled()
-    expect(trackEventMock).not.toHaveBeenCalledWith('window_shortcut_changed')
   })
 
   it('restores the saved launch-at-login and silent-start switches', () => {
@@ -800,27 +757,26 @@ describe('SettingsPanel', () => {
     expect(screen.queryByText(/Beta\/Stable/i)).not.toBeInTheDocument()
   })
 
-  it('defaults automatic update checks to on', () => {
+  it('retains the sync interval without showing app update controls', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
     )
 
-    expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('settings-pull-interval')).toBeVisible()
+    expect(screen.queryByTestId('settings-automatic-update-checks')).not.toBeInTheDocument()
   })
 
-  it('saves and tracks the automatic update checks preference when toggled off', () => {
+  it('preserves the legacy update preference when saving other settings', () => {
     render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
+      <SettingsPanel open settings={{ ...emptySettings, automatic_update_checks_enabled: false }} onSave={onSave} onClose={onClose} />
     )
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    fireEvent.click(screen.getByTestId('settings-launch-at-login'))
     fireEvent.click(screen.getByTestId('settings-save'))
 
     expectSettingsSaved({
       automatic_update_checks_enabled: false,
-    })
-    expect(trackEventMock).toHaveBeenCalledWith('automatic_update_checks_changed', {
-      enabled: 0,
+      launch_at_login: true,
     })
   })
 
@@ -939,7 +895,6 @@ describe('SettingsPanel', () => {
       git_provider: 'wsl',
       git_wsl_distro: 'Ubuntu',
     })
-    expect(trackEventMock).toHaveBeenCalledWith('git_provider_changed', { provider: 'wsl' })
   })
 
   it('tests the selected WSL Git provider without leaving settings', async () => {
@@ -954,13 +909,9 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByTestId('settings-git-provider-test'))
 
     expect(await screen.findByText('Connection works. git version 2.43.0')).toBeInTheDocument()
-    expect(trackEventMock).toHaveBeenCalledWith('git_provider_tested', {
-      available: 1,
-      provider: 'wsl',
-    })
   })
 
-  it('tracks explicit WSL distribution changes without leaking distro names', async () => {
+  it('can restore the default WSL distribution', () => {
     renderOpenSettings({
       ...emptySettings,
       git_provider: 'wsl',
@@ -969,10 +920,9 @@ describe('SettingsPanel', () => {
 
     fireEvent.pointerDown(screen.getByTestId('settings-git-wsl-distro'), { button: 0, pointerType: 'mouse' })
     fireEvent.click(screen.getByRole('option', { name: 'Default WSL distribution' }))
+    saveSettingsPanel()
 
-    expect(trackEventMock).toHaveBeenCalledWith('git_wsl_distro_changed', {
-      has_distro: 0,
-    })
+    expectSettingsSaved({ git_provider: 'wsl', git_wsl_distro: null })
   })
 
   it('keeps the Git provider selector keyboard accessible', () => {
@@ -1045,9 +995,6 @@ describe('SettingsPanel', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       autogit_use_ai_commit_messages: true,
     }))
-    expect(trackEventMock).toHaveBeenCalledWith('autogit_ai_commit_messages_changed', {
-      enabled: 1,
-    })
   })
 
   it('disables AutoGit controls when the current vault is not git-enabled', () => {
@@ -1259,48 +1206,11 @@ describe('SettingsPanel', () => {
     expect(onCopyMcpConfig).toHaveBeenCalledOnce()
   })
 
-  describe('Privacy & Telemetry section', () => {
-    it('renders crash reporting and analytics toggles', () => {
-      render(
-        <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-      )
-      expect(screen.getByTestId('settings-crash-reporting')).toBeInTheDocument()
-      expect(screen.getByTestId('settings-analytics')).toBeInTheDocument()
-    })
+  it('omits telemetry controls from Settings', () => {
+    renderOpenSettings()
 
-    it('toggles reflect initial settings state', () => {
-      const withTelemetry: Settings = {
-        ...emptySettings,
-        telemetry_consent: true,
-        crash_reporting_enabled: true,
-        analytics_enabled: false,
-        anonymous_id: 'test-uuid',
-      }
-      render(
-        <SettingsPanel open={true} settings={withTelemetry} onSave={onSave} onClose={onClose} />
-      )
-
-      openSettingsTab('Telemetry')
-      const crashCheckbox = within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox')
-      const analyticsCheckbox = within(screen.getByTestId('settings-analytics')).getByRole('checkbox')
-
-      expect(crashCheckbox).toHaveAttribute('aria-checked', 'true')
-      expect(analyticsCheckbox).toHaveAttribute('aria-checked', 'false')
-    })
-
-    it('saves telemetry settings when toggled and saved', () => {
-      render(
-        <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-      )
-
-      openSettingsTab('Telemetry')
-      fireEvent.click(within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox'))
-      fireEvent.click(screen.getByTestId('settings-save'))
-
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-        crash_reporting_enabled: true,
-        analytics_enabled: false,
-      }))
-    })
+    expect(screen.queryByRole('tab', { name: /telemetry/i })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('settings-crash-reporting')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('settings-analytics')).not.toBeInTheDocument()
   })
 })

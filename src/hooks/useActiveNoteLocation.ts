@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { VaultEntry } from '../types'
+import { normalizeNotePathForIdentity, notePathsMatch } from '../utils/notePathIdentity'
+import { isPathInsideVaultRoot } from '../utils/vaultPathContainment'
 import { findRouteEntry, parseWebRoute, routeMatchesVault, routeVaultSlug, type WebRoute } from '../utils/webRoute'
 import { useLastActiveNote } from './useLastActiveNote'
 import { usePhoneNoteStack, type PhoneNoteStack } from './usePhoneNoteStack'
@@ -9,6 +11,7 @@ export interface ActiveNoteLocationOptions extends Omit<WebRoutingOptions, 'enab
   /** Restores the last open note: the main window only. */
   enabled: boolean
   isVaultLoading: boolean
+  mountedWorkspacePaths?: readonly string[]
 }
 
 /** Only the web build routes; desktop, including its browser dev build, keeps its URL. */
@@ -39,10 +42,15 @@ function useRouteEntryResolver(
  * shared or reloaded URL names wins over the last open note, then the URL follows (TOL-175).
  * At phone width the web build shows the list or the note, and the URL says which (TOL-193).
  */
-export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: ActiveNoteLocationOptions): PhoneNoteStack {
+export function useActiveNoteLocation({ enabled, isVaultLoading, mountedWorkspacePaths, ...routing }: ActiveNoteLocationOptions): PhoneNoteStack {
   const webRouting = enabled && isWebBuild()
   const initialRoute = useInitialWebRoute(webRouting)
   const preferredEntry = useRouteEntryResolver(initialRoute, routing)
+  const { vaultPath } = routing
+  const waitForMountedNote = useCallback((path: string) => mountedWorkspacePaths?.some((root) => (
+    !notePathsMatch(root, vaultPath)
+    && isPathInsideVaultRoot(normalizeNotePathForIdentity(path), normalizeNotePathForIdentity(root))
+  )) ?? false, [mountedWorkspacePaths, vaultPath])
   const ready = useLastActiveNote({
     activeTabPath: routing.activeNotePath,
     enabled,
@@ -50,6 +58,7 @@ export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: A
     isVaultLoading,
     openNote: routing.openNote,
     preferredEntry,
+    waitForMountedNote,
   })
   const { noteListPane, stack } = usePhoneNoteStack({
     activeNotePath: routing.activeNotePath,

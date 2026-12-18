@@ -1,13 +1,9 @@
 import { createExtension } from '@blocknote/core'
 import { repairMalformedEditorBlocks } from '../hooks/editorBlockRepair'
-import {
-  richEditorRecoveryErrorNeedsDocumentRepair,
-  type RichEditorTransformRecoveryReason,
-} from './richEditorRecoveryClassifier'
+import { richEditorRecoveryErrorNeedsDocumentRepair } from './richEditorRecoveryClassifier'
 import {
   isRecoverableEditorTransformError,
   reportRecoveredEditorTransformError,
-  richEditorTransformRecoveryErrorReason,
 } from './richEditorTransformRecoveryReporting'
 import { createMalformedBlockClipboardRecoveryPlugin } from './richEditorMalformedClipboardRecovery'
 import { repairMalformedBlockContainers } from './richEditorMalformedBlockRecovery'
@@ -40,11 +36,6 @@ interface RecoveryDocumentEntry {
 
 interface RichEditorDispatchView {
   dispatch: RichEditorDispatch
-  state?: {
-    doc?: {
-      eq?: (other: unknown) => boolean
-    }
-  }
 }
 
 interface RichEditorRecoveryView extends RichEditorDispatchView {
@@ -67,8 +58,6 @@ interface RepairableBlockNoteEditor {
   replaceBlocks?: (currentBlocks: unknown[], nextBlocks: unknown[]) => unknown
 }
 
-type RecoveryReason = RichEditorTransformRecoveryReason
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -85,27 +74,6 @@ function isDispatchRecoveryState(value: unknown): value is DispatchRecoveryState
   return isRecord(value)
     && typeof value.originalDispatch === 'function'
     && typeof value.refCount === 'number'
-}
-
-function transactionBefore(transaction: unknown): unknown {
-  return isRecord(transaction) ? transaction.before : undefined
-}
-
-function transactionDocIsStale(transaction: unknown, view: RichEditorDispatchView): boolean {
-  const before = transactionBefore(transaction)
-  const currentDoc = view.state?.doc
-  if (!before || !currentDoc || typeof currentDoc.eq !== 'function') return false
-
-  return !currentDoc.eq(before)
-}
-
-function recoveryReason(
-  error: unknown,
-  transaction: unknown,
-  view: RichEditorDispatchView,
-): RecoveryReason {
-  if (transactionDocIsStale(transaction, view)) return 'stale_transaction'
-  return richEditorTransformRecoveryErrorReason(error) ?? 'transform_error'
 }
 
 function shouldRepairEditorDocument(error: unknown): boolean {
@@ -147,17 +115,14 @@ function activeRecoverDocument(recoveryState: { recoverDocuments: RecoveryDocume
 
 function recoverAfterEditorTransformError(
   error: unknown,
-  transaction: unknown,
-  view: RichEditorDispatchView,
   recoveryState: { recoverDocuments: RecoveryDocumentEntry[] },
 ): void {
   if (!isRecoverableEditorTransformError(error)) throw error
 
-  const reason = recoveryReason(error, transaction, view)
   if (shouldRepairEditorDocument(error)) {
     activeRecoverDocument(recoveryState)?.()
   }
-  reportRecoveredEditorTransformError(reason, error)
+  reportRecoveredEditorTransformError(error)
 }
 
 function createRecoveringDispatch(
@@ -168,14 +133,13 @@ function createRecoveringDispatch(
     try {
       return recoveryState.originalDispatch.call(view, transaction)
     } catch (error) {
-      recoverAfterEditorTransformError(error, transaction, view, recoveryState)
+      recoverAfterEditorTransformError(error, recoveryState)
       return undefined
     }
   }
 }
 
 function createRecoveringInteractionRunner<T>(
-  view: RichEditorRecoveryView,
   recoveryState: DispatchRecoveryState,
   run: RichEditorPropRunner<T>,
 ): RichEditorPropRunner<T> {
@@ -183,7 +147,7 @@ function createRecoveringInteractionRunner<T>(
     try {
       return run(prop)
     } catch (error) {
-      recoverAfterEditorTransformError(error, undefined, view, recoveryState)
+      recoverAfterEditorTransformError(error, recoveryState)
       return true
     }
   }
@@ -220,7 +184,7 @@ function createRecoveringSomeProp(
       view,
       originalSomeProp,
       propName,
-      createRecoveringInteractionRunner(view, recoveryState, run),
+      createRecoveringInteractionRunner(recoveryState, run),
     )
   }
 }

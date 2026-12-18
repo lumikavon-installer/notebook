@@ -7,7 +7,7 @@ import { useStartupScreenState } from './useStartupScreenState'
 import { useStartupStateMilestones } from './useStartupStateMilestones'
 
 export function useAppWorkspaceLayout(secondaryWindow: boolean, desktopSidebar: boolean) {
-  const layout = useLayoutPanels(secondaryWindow ? { initialInspectorCollapsed: true } : undefined)
+  const layout = useLayoutPanels(secondaryWindow ? { initialInspectorCollapsed: true, persistWidths: false } : undefined)
   return { layout, showPrimaryDesktopChrome: desktopSidebar && !secondaryWindow }
 }
 

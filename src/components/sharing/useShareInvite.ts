@@ -1,10 +1,9 @@
 import { useCallback, useState } from 'react'
 import { translate, type AppLocale } from '../../lib/i18n'
-import { createShare, type Invitee, parseInvitee, ShareApiError } from '../../lib/sharing/sharesApi'
-import { trackShareInvited, trackShareInviteFailed } from '../../lib/sharing/sharingAnalytics'
+import { createShare, parseInvitee, ShareApiError } from '../../lib/sharing/sharesApi'
 import { rememberOutgoingShare } from '../../lib/sharing/sharingStore'
 import type { SharedRole } from '../../lib/sharing/vaultAccess'
-import { scopeKind, shareErrorKey } from './shareView'
+import { shareErrorKey } from './shareView'
 
 export type ShareScopeChoice = 'note' | 'vault'
 
@@ -18,10 +17,6 @@ interface ShareInviteOptions {
   vaultId: string
   notePath: string | null
   locale: AppLocale
-}
-
-function inviteeKind(invitee: Invitee): 'email' | 'github' {
-  return 'email' in invitee ? 'email' : 'github'
 }
 
 function errorCodeOf(error: unknown) {
@@ -50,12 +45,10 @@ export function useShareInvite({ vaultId, notePath, locale }: ShareInviteOptions
     setPending(true)
     try {
       rememberOutgoingShare(await createShare({ vaultId, invitee: parsed, role, path }))
-      trackShareInvited(scopeKind(path), role, inviteeKind(parsed))
       setFeedback({ kind: 'success', text: translate(locale, 'sharing.invite.sent', { name: invitee.trim() }) })
       setInvitee('')
     } catch (error) {
       const code = errorCodeOf(error)
-      trackShareInviteFailed(scopeKind(path), code)
       fail(shareErrorKey(code))
     } finally {
       setPending(false)

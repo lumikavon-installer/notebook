@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { createTranslator } from '../lib/i18n'
-import { trackPreferenceSync } from '../lib/productAnalytics'
 import { SectionHeading, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
 import { Button } from './ui/button'
 
@@ -39,11 +38,9 @@ export function PreferenceSyncSection({ t }: { t: ReturnType<typeof createTransl
       const next = await invoke<SyncStatus>(command, enabled === undefined ? undefined : { enabled })
       setStatus(next)
       setFailed(false)
-      if (command === 'preference_sync_now') trackPreferenceSync(next.error_code ? 'failure' : 'success')
     } catch (error) {
       setFailed(true)
       if (error === 'AGENT_UNAVAILABLE') setStatus(null)
-      if (command === 'preference_sync_now') trackPreferenceSync('failure')
     } finally { setBusy(false) }
   }
   const unavailable = !status || status.error_code === 'AGENT_UNAVAILABLE'

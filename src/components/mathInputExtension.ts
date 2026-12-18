@@ -1,6 +1,5 @@
 import { createExtension } from "@blocknote/core";
 import type { useCreateBlockNote } from "@blocknote/react";
-import { trackEvent } from "../lib/telemetry";
 import {
 	MATH_BLOCK_TYPE,
 	MATH_INLINE_TYPE,
@@ -22,7 +21,6 @@ type EditorViewLike = NonNullable<
 >;
 type EditorLike = ReturnType<typeof useCreateBlockNote>;
 type MathKind = "inline" | "block";
-type MathActivation = "keyboard" | "pointer";
 type MathNodeLike = {
 	attrs?: Record<string, unknown>;
 	nodeSize: number;
@@ -298,12 +296,10 @@ function restoreMathSourceSelection(
 }
 
 function restoreMathSource({
-	activation,
 	editor,
 	location,
 	view,
 }: {
-	activation: MathActivation;
 	editor: EditorLike;
 	location: MathNodeLocation;
 	view: EditorViewLike;
@@ -318,10 +314,6 @@ function restoreMathSource({
 	if (!dispatchRichEditorInputTransaction(view, { transaction })) return false;
 
 	restoreMathSourceSelection(editor, location);
-	trackEvent("math_source_edit_reopened", {
-		activation,
-		math_mode: location.kind,
-	});
 	return true;
 }
 
@@ -336,7 +328,7 @@ function handleRenderedMathDoubleClick(
 	const location = readRenderedMathLocation({ ...target, view });
 	if (!location) return;
 
-	if (!restoreMathSource({ activation: "pointer", editor, location, view }))
+	if (!restoreMathSource({ editor, location, view }))
 		return;
 
 	event.preventDefault();
@@ -353,7 +345,7 @@ function handleMathKeyDown(
 	const location = view ? readSelectedMathLocation(view) : null;
 	if (!view || !location) return;
 
-	if (!restoreMathSource({ activation: "keyboard", editor, location, view }))
+	if (!restoreMathSource({ editor, location, view }))
 		return;
 
 	event.preventDefault();

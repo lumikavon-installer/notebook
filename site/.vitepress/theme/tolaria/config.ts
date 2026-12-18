@@ -25,7 +25,7 @@ export const tolariaNav: DefaultTheme.NavItem[] = [
 
 /** Slim ASCII bands on the first page of each docs section (Layout.vue reads themeConfig.tolaria.bands). */
 export const DOC_BANDS: Record<string, { kicker: string; title: string; text?: string }> = {
-  "/start/install": { kicker: "Start here", title: "From download to your first vault", text: "Install Tolaria, launch it, and open the Getting Started vault." },
+  "/start/install": { kicker: "Start here", title: "From download to your first vault", text: "Install notebook, launch it, and open the Getting Started vault." },
   "/concepts/vaults": { kicker: "Concepts", title: "The model behind the app", text: "Vaults, notes, types, properties and relationships, all plain files." },
   "/guides/capture-a-note": { kicker: "Guides", title: "Workflows, step by step", text: "Capture, organize, link, view, sync and ask the AI." },
   "/reference/supported-platforms": { kicker: "Reference", title: "The exact details", text: "File layout, frontmatter, expressions, filters and shortcuts." },
@@ -35,7 +35,7 @@ export const DOC_BANDS: Record<string, { kicker: string; title: string; text?: s
 /** themeConfig fragment: logo goes back to the landing; options read by Layout.vue live under `tolaria`. */
 export const tolariaThemeConfig = {
   logoLink: { link: LANDING.home, target: "_self" },
-  siteTitle: "Tolaria",
+  siteTitle: "notebook",
   nav: tolariaNav,
   tolaria: { github: "https://github.com/refactoringhq/tolaria", download: LANDING.download, stars: "9,946", bands: DOC_BANDS },
 }

@@ -19,7 +19,6 @@ type MobileDesktopCommandParityDefinition = Omit<MobileDesktopCommandParityEntry
 
 const parityDefinitions = {
   appSettings: outOfScope('installation app settings are outside the mobile editing foundation'),
-  appCheckForUpdates: outOfScope('desktop updater chrome is outside the Expo editing foundation'),
   appContribute: outOfScope('the desktop contribution dialog is installation chrome'),
   appDiscord: outOfScope('the desktop community menu is installation chrome'),
   fileNewNote: implemented('create-note action sheet and reducer write plan'),

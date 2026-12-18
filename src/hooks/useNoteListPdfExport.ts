@@ -1,12 +1,11 @@
 import { type MutableRefObject, useCallback, useEffect, useState } from 'react'
 import type { VaultEntry } from '../types'
-import type { NotePdfExportSource } from '../utils/notePdfExport'
 import { isMarkdownEntry } from '../utils/typeDefinitions'
 
 interface NoteListPdfExportOptions {
   activeEntry: VaultEntry | null
   onSelectNote: (entry: VaultEntry) => void
-  pdfExportRef: MutableRefObject<((source?: NotePdfExportSource) => void) | null>
+  pdfExportRef: MutableRefObject<(() => void) | null>
 }
 
 interface ExportAfterSelectionOptions extends Pick<NoteListPdfExportOptions, 'activeEntry' | 'pdfExportRef'> {
@@ -22,7 +21,7 @@ function useExportAfterSelection({
     if (!activeEntry || activeEntry.path !== pendingPath) return
 
     const frameId = requestAnimationFrame(() => {
-      if (isMarkdownEntry(activeEntry)) pdfExportRef.current?.('note_list_context_menu')
+      if (isMarkdownEntry(activeEntry)) pdfExportRef.current?.()
       clearPendingPath()
     })
 
@@ -38,7 +37,7 @@ export function useNoteListPdfExport({ activeEntry, onSelectNote, pdfExportRef }
     if (!isMarkdownEntry(entry)) return
 
     if (activePath === entry.path) {
-      pdfExportRef.current?.('note_list_context_menu')
+      pdfExportRef.current?.()
       return
     }
 

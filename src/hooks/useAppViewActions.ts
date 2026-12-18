@@ -8,7 +8,6 @@ import { nextViewOrder } from '../utils/viewOrdering'
 import { viewMatchesSelection, viewVaultPath } from '../utils/viewIdentity'
 import { viewCreationVaultPath } from '../utils/viewTargetVault'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
-import { trackEvent } from '../lib/telemetry'
 
 interface EditingViewState {
   definition: ViewDefinition
@@ -125,10 +124,6 @@ function shouldPreserveViewRootPath(views: ViewFile[], editingRootPath?: string)
   return Boolean(editingRootPath) || views.some((view) => view.rootPath)
 }
 
-function savedViewEvent(editingView: EditingViewState | null): 'view_created' | 'view_updated' {
-  return editingView ? 'view_updated' : 'view_created'
-}
-
 function savedViewMessage(editingView: EditingViewState | null, name: string): string {
   return editingView ? `View "${name}" updated` : `View "${name}" created`
 }
@@ -193,7 +188,6 @@ async function saveCreatedOrUpdatedView(context: SaveViewContext): Promise<boole
   const target = isTauri() ? invoke : mockInvoke
   try {
     await target('save_view_cmd', { vaultPath: targetVaultPath, filename, definition: nextDefinition })
-    trackEvent(savedViewEvent(editingView))
     await vault.reloadViews()
     await vault.reloadVault()
     vault.reloadFolders()
@@ -321,7 +315,6 @@ function useViewMutationActions(params: ViewMutationActionParams) {
   const handleSidebarUpdateViewDefinition = useCallback((filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => {
     void handleUpdateViewDefinition(filename, patch, rootPath)
       .then(() => {
-        trackEvent('view_updated', { source: 'sidebar_view_actions' })
         if (typeof patch.name === 'string') setToastMessage(`View "${patch.name}" renamed`)
       })
       .catch((err: unknown) => {

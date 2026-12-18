@@ -559,7 +559,6 @@ function TolariaBlockTypeSelect() {
     turnBlocksIntoType({
       blockIds,
       editor,
-      source: 'block_menu',
       target: item,
     })
     menuState.setOpened(false)

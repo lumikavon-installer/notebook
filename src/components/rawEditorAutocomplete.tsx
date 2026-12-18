@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EditorView } from '@codemirror/view'
-import { trackEvent } from '../lib/telemetry'
 import { buildTypeEntryMap } from '../utils/typeColors'
 import {
   buildRawEditorAutocompleteState,
@@ -175,7 +174,6 @@ export function useRawEditorWikilinkInsertion({
         changes: { from: 0, to: doc.length, insert: next.text },
         selection: { anchor: next.cursor },
       })
-      trackEvent('wikilink_inserted')
       setAutocomplete(null)
 
       if (debounceRef.current) clearTimeout(debounceRef.current)

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCodeMirror } from '../hooks/useCodeMirror'
 import { useCodeMirrorReadOnly } from '../hooks/useCodeMirrorReadOnly'
 import type { AppLocale } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import type { VaultEntry } from '../types'
 import { isLargeTextDocument } from '../utils/largeTextDocument'
 import {
@@ -43,6 +42,7 @@ export interface RawEditorViewProps {
   onContentChange: (path: string, content: string) => void
   vaultPath?: string
   onSave: () => void
+  persistEditorPosition?: boolean
   /** Mutable ref updated on every keystroke with the latest doc string.
    *  Allows the parent to flush debounced content before unmount. */
   latestContentRef?: React.MutableRefObject<string | null>
@@ -183,7 +183,6 @@ function useRawEditorPlainTextPasteTarget({
 
   useEffect(() => {
     const target: PlainTextPasteTarget = {
-      surface: 'raw_editor',
       contains: (element) => Boolean(element && containerRef.current?.contains(element)),
       isConnected: () => containerRef.current?.isConnected === true,
       insert: (text) => {
@@ -274,12 +273,6 @@ function useRawEditorRemoteImagePaste({
       onImageImportResult?.({
         failedCount: result.failedCount,
         totalCount: result.totalCount,
-      })
-      trackEvent('remote_images_paste_imported', {
-        surface: 'raw_editor',
-        total_count: result.totalCount,
-        success_count: result.totalCount - result.failedCount,
-        failure_count: result.failedCount,
       })
     })
     },
@@ -388,10 +381,11 @@ function useRawEditorViewRef(options: {
   findOpen: boolean
   path: string
   pendingChanges: ReturnType<typeof useRawEditorPendingChanges>
+  persistEditorPosition?: boolean
   setFindOpen: React.Dispatch<React.SetStateAction<boolean>>
   setRawDoc: React.Dispatch<React.SetStateAction<string>>
 }) {
-  const { autocompleteController, containerRef, content, findOpen, path, pendingChanges, setFindOpen, setRawDoc } = options
+  const { autocompleteController, containerRef, content, findOpen, path, pendingChanges, persistEditorPosition, setFindOpen, setRawDoc } = options
   const handleDocChange = useCallback((doc: string) => {
     setRawDoc(doc)
     pendingChanges.handleDocChange(doc)
@@ -415,11 +409,12 @@ function useRawEditorViewRef(options: {
       onSuggestionKey: autocompleteController.handleSuggestionKey,
     },
     path,
+    persistEditorPosition,
   )
 }
 
 function useRawEditorState(options: RawEditorViewProps) {
-  const { content, entries, findRequest, latestContentRef, locale = 'en', onContentChange, onSave, path, sourceEntry, vaultPath } = options
+  const { content, entries, findRequest, latestContentRef, locale = 'en', onContentChange, onSave, path, persistEditorPosition, sourceEntry, vaultPath } = options
   const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [rawDoc, setRawDoc] = useState(content)
@@ -441,6 +436,7 @@ function useRawEditorState(options: RawEditorViewProps) {
     findOpen,
     path,
     pendingChanges,
+    persistEditorPosition,
     setFindOpen,
     setRawDoc,
   })

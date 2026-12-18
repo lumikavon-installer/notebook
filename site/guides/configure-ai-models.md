@@ -1,6 +1,14 @@
 # Configure AI Models
 
-Use model providers when you want chat over note context without giving an agent vault-write tools.
+## Switch an agent model
+
+Open the Agent and model selector beside the AI Chat input. Choose a model under Claude Code, Codex, OpenCode, or Pi. The next message uses that model. Choose **Agent default** to use the model set in the agent's own configuration.
+
+OpenCode and Pi show the models reported by their installed CLI. Settings → AI Agents shows which agents are installed and lets you choose the default target.
+
+## Configured direct models
+
+Direct model targets support chat over note context without giving an agent vault-write tools.
 
 ## Local Models
 
@@ -16,10 +24,4 @@ Tolaria does not store provider API keys in vault settings. Choose one of the su
 - Read the key from an environment variable.
 - Use no key for local providers that do not require one.
 
-## Test The Connection
-
-After adding a provider, use the test action in Settings. A successful test means Tolaria reached the endpoint and the model replied.
-
-## Select The Target
-
-Once configured, choose the model from the AI target selector or set it as the default AI target in Settings.
+Previously configured direct models are available in the AI Chat selector and the default target picker.

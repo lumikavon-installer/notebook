@@ -1,5 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
+import { Code } from '@phosphor-icons/react'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useDragRegion } from '../hooks/useDragRegion'
 import { resolveEffectiveLocale, translate, type AppLocale } from '../lib/i18n'
@@ -155,6 +157,7 @@ function TitlebarWindowControls({
 
   return (
     <div className="flex h-full items-center" data-no-drag>
+      {import.meta.env.DEV && <DevToolsButton locale={locale} />}
       <TitlebarButton ariaLabel={minimizeLabel} onClick={() => void appWindow.minimize().catch(() => {})}>
         <MinimizeIcon />
       </TitlebarButton>
@@ -172,6 +175,29 @@ function TitlebarWindowControls({
         <CloseIcon />
       </TitlebarButton>
     </div>
+  )
+}
+
+function DevToolsButton({ locale }: { locale: AppLocale }) {
+  const [available, setAvailable] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    void invoke<boolean>('devtools_available').then((value) => {
+      if (mounted) setAvailable(value)
+    }).catch(() => {})
+    return () => { mounted = false }
+  }, [])
+
+  if (!available) return null
+
+  return (
+    <TitlebarButton
+      ariaLabel={translate(locale, 'window.toggleDevTools')}
+      onClick={() => void invoke('toggle_devtools').catch((error) => console.warn('Could not toggle DevTools', error))}
+    >
+      <Code size={15} aria-hidden />
+    </TitlebarButton>
   )
 }
 

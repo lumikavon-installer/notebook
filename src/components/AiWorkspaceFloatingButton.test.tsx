@@ -21,17 +21,14 @@ function createCodexReadyStatus(): AiAgentsStatus {
 
 function renderButton({
 	statuses = createCodexReadyStatus(),
-	updateBannerVisible = false,
 }: {
 	statuses?: AiAgentsStatus;
-	updateBannerVisible?: boolean;
 } = {}) {
 	return render(
 		<TooltipProvider>
 			<AiWorkspaceFloatingButton
 				defaultAgent="codex"
 				statuses={statuses}
-				updateBannerVisible={updateBannerVisible}
 				onOpen={vi.fn()}
 			/>
 		</TooltipProvider>,

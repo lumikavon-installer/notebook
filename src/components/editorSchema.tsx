@@ -200,7 +200,7 @@ function updateMathBlockLatexSafely(
 	} catch (error) {
 		if (!isStaleBlockReferenceError(error)) throw error;
 
-		reportRecoveredEditorTransformError("stale_block_reference", error);
+		reportRecoveredEditorTransformError(error);
 		return false;
 	}
 }

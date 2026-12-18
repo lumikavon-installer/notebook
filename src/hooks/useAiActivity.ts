@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { trackEvent } from '../lib/telemetry'
 
 export type HighlightElement = 'editor' | 'tab' | 'properties' | 'notelist' | null
 
@@ -110,8 +109,6 @@ function dispatchVaultRegistryChanged(
   callbacksRef: ReturnType<typeof useLatestAiActivityCallbacks>,
 ): void {
   const path = optionalString(message.path)
-  const registrationType = message.registrationType === 'clone' ? 'clone' : 'attach'
-  trackEvent('mcp_vault_registered', { registration_type: registrationType })
   callbacksRef.current?.onVaultRegistryChanged?.(path)
   window.dispatchEvent(new CustomEvent('tolaria:vault-registry-changed', { detail: { path } }))
 }

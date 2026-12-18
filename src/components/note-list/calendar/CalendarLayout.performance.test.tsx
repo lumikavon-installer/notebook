@@ -6,7 +6,6 @@ import type { VaultEntry } from "../../../types";
 import { CalendarLayout } from "./CalendarLayout";
 import { addDays } from "./calendarDates";
 
-vi.mock("../../../lib/telemetry", () => ({ trackEvent: vi.fn() }));
 
 const NOTE_COUNT = 5000;
 /** Generous JSDOM ceilings: they catch an accidental O(n²) path, not scheduler noise. */

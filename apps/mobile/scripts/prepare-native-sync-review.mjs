@@ -49,7 +49,7 @@ async function prepare() {
   await writeFile(join(backup, 'heads.json'), JSON.stringify({ local, remote }))
   const catalog = { vaults: [{ id: 'vault-qa-sync-review', label: 'Sync Conflict QA', repositoryUrl: 'https://github.com/qa-invalid/isolated.git' }], activeId: 'vault-qa-sync-review', localVaults: [], activeLocalId: null }
   await writeFile(join(config, 'git-vaults.json'), JSON.stringify(catalog))
-  await writeFile(join(config, 'settings.json'), JSON.stringify({ theme: 'light', uiScale: 1.1, autoGit: false, analytics: false }))
+  await writeFile(join(config, 'settings.json'), JSON.stringify({ theme: 'light', uiScale: 1.1, autoGit: false }))
   await writeFile(join(config, 'sync-history.json'), JSON.stringify({ 'vault-qa-sync-review': { status: 'diverged', lastSuccessAt: null, lastCommitId: local.slice(0, 8), phase: null, error: 'conflict' } }))
   console.log('Prepared isolated native conflict review; original catalog and vault hashes retained.')
 }

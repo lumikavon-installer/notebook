@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useMobileVaultEvents } from '../../analytics/useMobileDiscoveryEvents'
 import { mobileWorkspaceDeepLinkSlug } from '../mobileWorkspaceAlias'
 import type { ActiveVault, useManagedVaultCatalog } from './useManagedVaultCatalog'
 
@@ -10,7 +9,6 @@ export function useMobileVaultSelection(catalog: ReturnType<typeof useManagedVau
     catalog.vaults,
     catalog.localVaults,
   ), [catalog.localVaults, catalog.vaults, catalog.restored, override])
-  useMobileVaultEvents(active.selection?.vaultRootUri)
   return { active, setOverride }
 }
 

@@ -1,5 +1,5 @@
 import type React from 'react'
-import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { translate, type AppLocale } from '../../lib/i18n'
 import type { VaultEntry } from '../../types'
@@ -10,6 +10,7 @@ import { BreadcrumbBar } from '../BreadcrumbBar'
 import { HtmlFilePreview } from '../HtmlFilePreview'
 import { ArchivedNoteBanner } from '../ArchivedNoteBanner'
 import { ConflictNoteBanner } from '../ConflictNoteBanner'
+import { EditorPositionPersistenceContext } from '../editorPositionContext'
 import { RawEditorView } from '../RawEditorView'
 import { SingleEditorView } from '../SingleEditorView'
 import type { useEditorContentModel } from './useEditorContentModel'
@@ -149,6 +150,7 @@ function RawModeEditorSection(
     | 'vaultPath'
   > & {
     rawMode: boolean
+    persistEditorPosition?: boolean
     locale?: AppLocale
   },
 ) {
@@ -161,6 +163,7 @@ function RawModeEditorSection(
     onRawContentChange,
     onImageImportError,
     onSave,
+    persistEditorPosition,
     rawLatestContentRef,
     readOnly,
     vaultPath,
@@ -177,6 +180,7 @@ function RawModeEditorSection(
       onImageImportError={onImageImportError}
       onRawContentChange={onRawContentChange}
       onSave={onSave}
+      persistEditorPosition={persistEditorPosition}
       rawLatestContentRef={rawLatestContentRef}
       rawModeContent={rawModeContent}
       readOnly={readOnly}
@@ -198,6 +202,7 @@ function ActiveRawModeEditorSection(
     onRawContentChange,
     onImageImportError,
     onSave,
+    persistEditorPosition,
     rawLatestContentRef,
     readOnly,
     vaultPath,
@@ -216,6 +221,7 @@ function ActiveRawModeEditorSection(
         onContentChange={onRawContentChange ?? (() => {})}
         onImageImportResult={(result) => reportRawImageImportFailure(result, onImageImportError)}
         onSave={onSave ?? (() => {})}
+        persistEditorPosition={persistEditorPosition}
         latestContentRef={rawLatestContentRef}
         readOnly={readOnly}
         vaultPath={vaultPath}
@@ -584,6 +590,7 @@ function ActiveEditorChrome(model: EditorContentModel) {
 }
 
 function ActiveRawModeEditor(model: EditorContentModel & { activeTab: NonNullable<EditorContentModel['activeTab']> }) {
+  const persistPosition = useContext(EditorPositionPersistenceContext)
   return (
     <RawModeEditorSection
       activeTab={model.activeTab}
@@ -594,6 +601,7 @@ function ActiveRawModeEditor(model: EditorContentModel & { activeTab: NonNullabl
       onRawContentChange={model.onRawContentChange}
       onImageImportError={model.onImageImportError}
       onSave={model.onSave}
+      persistEditorPosition={persistPosition && !model.diffMode && !model.isDeletedPreview && model.path === model.activeTabPath}
       rawLatestContentRef={model.rawLatestContentRef}
       readOnly={model.readOnly}
       vaultPath={model.vaultPath}

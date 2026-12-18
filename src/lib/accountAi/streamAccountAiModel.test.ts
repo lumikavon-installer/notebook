@@ -3,8 +3,6 @@ import { localizedStreamErrorMessage } from '../localizedStreamError'
 import { resetAccountAiForTests } from './accountAiStore'
 import { streamAccountAiModel } from './streamAccountAiModel'
 
-const trackEvent = vi.fn()
-vi.mock('../telemetry', () => ({ trackEvent: (...args: unknown[]) => trackEvent(...args) }))
 
 function sse(events: object[]): Response {
   return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } })
@@ -20,7 +18,6 @@ function shownError(cb: ReturnType<typeof callbacks>): string {
 
 beforeEach(() => {
   resetAccountAiForTests({ status: 'unknown', model: null })
-  trackEvent.mockClear()
 })
 
 afterEach(() => {
@@ -39,7 +36,6 @@ describe('a chat turn with the account model', () => {
     expect(cb.onText.mock.calls.map(([text]) => text).join('')).toBe('See [[Plan]]')
     expect(cb.onDone).toHaveBeenCalledOnce()
     expect(cb.onError).not.toHaveBeenCalled()
-    expect(trackEvent).toHaveBeenCalledWith('account_ai_chat_finished', { outcome: 'done' })
   })
 
   it('fails at once, without a request, when the account has no key', async () => {
@@ -64,7 +60,6 @@ describe('a chat turn with the account model', () => {
 
     expect(shownError(cb)).toContain('rejected the saved key')
     expect(cb.onText).not.toHaveBeenCalled()
-    expect(trackEvent).toHaveBeenCalledWith('account_ai_chat_finished', { outcome: 'invalid_key' })
   })
 
   it('treats a stream that stops before Done as a failure', async () => {

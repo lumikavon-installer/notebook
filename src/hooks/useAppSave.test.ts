@@ -801,6 +801,54 @@ describe('useAppSave', () => {
     )
   })
 
+  it('reports a rejected filename rename so the editor can keep the suggestion open', async () => {
+    const path = '/vault/fresh-title.md'
+    deps.handleRenameFilename.mockResolvedValue(false)
+    const { result } = renderSave({
+      tabs: [{ entry: makeEntry(path, 'Fresh Title', 'fresh-title.md'), content: '# Fresh Title\n' }],
+      activeTabPath: path,
+    })
+
+    await act(async () => {
+      expect(await result.current.handleFilenameRename(path, 'already-exists')).toBe(false)
+    })
+  })
+
+  it('saves generated note content before naming the file from its title', async () => {
+    vi.mocked(isTauri).mockReturnValue(true)
+    const path = '/vault/untitled-note-123.md'
+    const content = '# Generated garden plan\n\nWater the plants.'
+    const { result } = renderSave({
+      tabs: [{ entry: makeEntry(path, '', 'untitled-note-123.md'), content: '' }],
+      activeTabPath: path,
+    })
+    vi.mocked(invoke).mockResolvedValue(undefined)
+
+    act(() => result.current.handleContentChange(path, content))
+    deps.handleRenameNote.mockImplementationOnce(async () => {
+      expect(invoke).toHaveBeenCalledWith('save_note_content', { path, content })
+    })
+
+    await act(async () => result.current.handleTitleSync(path, 'Generated garden plan'))
+    expect(deps.handleRenameNote).toHaveBeenCalledWith(path, 'Generated garden plan', '/vault', expect.any(Function))
+  })
+
+  it('reports a failed generated-note save and skips the file rename', async () => {
+    vi.mocked(isTauri).mockReturnValue(true)
+    const path = '/vault/untitled-note-123.md'
+    const { result } = renderSave({
+      tabs: [{ entry: makeEntry(path, '', 'untitled-note-123.md'), content: '' }],
+      activeTabPath: path,
+    })
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('Disk unavailable'))
+
+    act(() => result.current.handleContentChange(path, '# Generated plan\n\nBody'))
+    await act(async () => result.current.handleTitleSync(path, 'Generated plan'))
+
+    expect(deps.handleRenameNote).not.toHaveBeenCalled()
+    expect(deps.setToastMessage).toHaveBeenCalledWith('Save failed: Disk unavailable')
+  })
+
   it('uses the latest active tab content when untitled auto-rename resolves after continued typing', async () => {
     const {
       oldPath,

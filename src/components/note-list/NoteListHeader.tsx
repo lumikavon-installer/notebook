@@ -24,7 +24,6 @@ import {
 } from "../../hooks/appCommandDispatcher";
 import { useDragRegion } from "../../hooks/useDragRegion";
 import { type AppLocale, translate } from "../../lib/i18n";
-import { trackEvent } from "../../lib/telemetry";
 import { TOUCH_TARGET_CLASSNAME } from "../../lib/touchInput";
 import type { VaultEntry } from "../../types";
 import type { GitRepositoryOption } from "../../utils/gitRepositories";
@@ -78,7 +77,6 @@ interface NoteListHeaderProps {
 }
 
 function dispatchSidebarLayout(collapsed: boolean) {
-	if (collapsed) trackEvent("sidebar_expanded_from_note_list_header");
 	window.dispatchEvent(
 		new CustomEvent(APP_COMMAND_EVENT_NAME, {
 			detail: collapsed ? APP_COMMAND_IDS.viewAll : APP_COMMAND_IDS.viewEditorList,

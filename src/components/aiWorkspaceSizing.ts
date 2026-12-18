@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useRef, useState, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
+import { readAiSidePanelPreference, writeAiSidePanelPreference } from '../lib/aiSidePanelPreferences'
 
 export type AiWorkspaceMode = 'docked' | 'side' | 'window'
 
@@ -14,7 +15,8 @@ const DEFAULT_DOCKED_WORKSPACE_SIZE = { height: 540, width: 560 }
 const MIN_DOCKED_WORKSPACE_SIZE = { height: 360, width: 460 }
 const DEFAULT_SIDE_WORKSPACE_WIDTH = 360
 const MIN_SIDE_WORKSPACE_WIDTH = 320
-const SIDE_WORKSPACE_WIDTH_STORAGE_KEY = 'tolaria:ai-workspace-side-width'
+const WORKSPACE_HORIZONTAL_MARGIN = 32
+const WORKSPACE_MAX_WIDTH = `calc(100vw - ${WORKSPACE_HORIZONTAL_MARGIN}px)`
 const DEFAULT_SIDEBAR_WIDTH = 168
 const MIN_SIDEBAR_WIDTH = 132
 const MAX_SIDEBAR_WIDTH = 240
@@ -23,37 +25,20 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
-function maxDockedWorkspaceSize(): { height: number; width: number } {
+function maxWorkspaceSize(minWidth: number): { height: number; width: number } {
   if (typeof window === 'undefined') return { height: 680, width: 880 }
 
   return {
     height: Math.max(MIN_DOCKED_WORKSPACE_SIZE.height, window.innerHeight - 88),
-    width: Math.max(MIN_DOCKED_WORKSPACE_SIZE.width, window.innerWidth - 32),
+    width: Math.max(minWidth, window.innerWidth - WORKSPACE_HORIZONTAL_MARGIN),
   }
 }
 
 function readStoredSideWorkspaceWidth(): number {
-  if (typeof localStorage === 'undefined') return DEFAULT_SIDE_WORKSPACE_WIDTH
-
-  try {
-    const stored = localStorage.getItem(SIDE_WORKSPACE_WIDTH_STORAGE_KEY)
-    if (stored === null) return DEFAULT_SIDE_WORKSPACE_WIDTH
-    const parsed = Number(stored)
-    if (!Number.isFinite(parsed)) return DEFAULT_SIDE_WORKSPACE_WIDTH
-    return clampNumber(parsed, MIN_SIDE_WORKSPACE_WIDTH, maxDockedWorkspaceSize().width)
-  } catch {
-    return DEFAULT_SIDE_WORKSPACE_WIDTH
-  }
-}
-
-function writeStoredSideWorkspaceWidth(width: number): void {
-  if (typeof localStorage === 'undefined') return
-
-  try {
-    localStorage.setItem(SIDE_WORKSPACE_WIDTH_STORAGE_KEY, String(width))
-  } catch {
-    // Ignore unavailable or restricted localStorage implementations.
-  }
+  const stored = readAiSidePanelPreference('width')
+  if (stored === null) return DEFAULT_SIDE_WORKSPACE_WIDTH
+  const width = Number(stored)
+  return Number.isFinite(width) ? Math.max(MIN_SIDE_WORKSPACE_WIDTH, width) : DEFAULT_SIDE_WORKSPACE_WIDTH
 }
 
 export function workspaceClassName(mode: AiWorkspaceMode, expanded = false): string {
@@ -80,6 +65,7 @@ export function workspaceStyle(
   if (mode === 'side') {
     if (expanded) return undefined
     return {
+      maxWidth: WORKSPACE_MAX_WIDTH,
       minWidth: MIN_SIDE_WORKSPACE_WIDTH,
       width: size.width,
     }
@@ -88,17 +74,17 @@ export function workspaceStyle(
   return {
     height: size.height,
     maxHeight: 'calc(100vh - 62px)',
-    maxWidth: 'calc(100vw - 32px)',
+    maxWidth: WORKSPACE_MAX_WIDTH,
     minHeight: MIN_DOCKED_WORKSPACE_SIZE.height,
     minWidth: MIN_DOCKED_WORKSPACE_SIZE.width,
     width: size.width,
   }
 }
 
-export function useAiWorkspaceSizing(mode: AiWorkspaceMode): AiWorkspaceSizing {
+export function useAiWorkspaceSizing(mode: AiWorkspaceMode, persistSidePanel: boolean): AiWorkspaceSizing {
   const [workspaceSize, setWorkspaceSize] = useState(() => (
     mode === 'side'
-      ? { height: DEFAULT_DOCKED_WORKSPACE_SIZE.height, width: readStoredSideWorkspaceWidth() }
+      ? { height: DEFAULT_DOCKED_WORKSPACE_SIZE.height, width: persistSidePanel ? readStoredSideWorkspaceWidth() : DEFAULT_SIDE_WORKSPACE_WIDTH }
       : DEFAULT_DOCKED_WORKSPACE_SIZE
   ))
   const workspaceSizeRef = useRef(workspaceSize)
@@ -107,27 +93,23 @@ export function useAiWorkspaceSizing(mode: AiWorkspaceMode): AiWorkspaceSizing {
   const onWorkspaceResize = useCallback((deltaWidth: number, deltaHeight: number) => {
     if (mode === 'window') return
     const current = workspaceSizeRef.current
-    const max = maxDockedWorkspaceSize()
     const minWidth = mode === 'side' ? MIN_SIDE_WORKSPACE_WIDTH : MIN_DOCKED_WORKSPACE_SIZE.width
+    const max = maxWorkspaceSize(minWidth)
+    const visibleWidth = mode === 'side' ? Math.min(current.width, max.width) : current.width
+    const width = clampNumber(visibleWidth + deltaWidth, minWidth, max.width)
+    if (mode === 'side' && width === visibleWidth) return
+
     const next = {
       height: clampNumber(current.height + deltaHeight, MIN_DOCKED_WORKSPACE_SIZE.height, max.height),
-      width: clampNumber(current.width + deltaWidth, minWidth, max.width),
+      width,
     }
     workspaceSizeRef.current = next
-    if (mode === 'side') writeStoredSideWorkspaceWidth(next.width)
+    if (mode === 'side' && persistSidePanel) writeAiSidePanelPreference('width', width)
     setWorkspaceSize(next)
-  }, [mode])
+  }, [mode, persistSidePanel])
   const onSidebarResize = useCallback((delta: number) => {
     setSidebarWidth((current) => clampNumber(current + delta, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH))
   }, [])
-
-  useEffect(() => {
-    workspaceSizeRef.current = workspaceSize
-  }, [workspaceSize])
-
-  useEffect(() => {
-    if (mode === 'side') writeStoredSideWorkspaceWidth(workspaceSize.width)
-  }, [mode, workspaceSize.width])
 
   return { onSidebarResize, onWorkspaceResize, sidebarWidth, workspaceSize }
 }

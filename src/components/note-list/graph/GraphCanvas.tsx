@@ -2,12 +2,10 @@ import type Graph from 'graphology'
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
 import type { GraphSettings } from '../../../collections/collectionTypes'
 import { type AppLocale, translate } from '../../../lib/i18n'
-import { trackEvent } from '../../../lib/telemetry'
 import type { VaultEntry } from '../../../types'
 import { fitGraph, zoomGraph } from './graphCamera'
 import { displayOf, forcesOf, useGraphEmphasis, useGraphRenderer, useGraphSync, useLiveLayout } from './graphCanvasHooks'
 import { canvasKeyHandler, useCanvasClicks, useEscapeLeavesFocus, useHoveredNode, useNodeDrag, useRevealOpenNote } from './graphCanvasInput'
-import { neighboursIn } from './graphEmphasis'
 import { GraphLabels } from './GraphLabels'
 import type { LabelEmphasis } from './graphLabelRanking'
 import type { VisibleGraph } from './graphModel'
@@ -127,7 +125,6 @@ function useGraphFocus({ graph, renderer, visible, selectedNotePath, panelOpen, 
     onNodeClick: (entry, event) => {
       setFocused(entry.path)
       mark()
-      trackEvent('graph_node_focused', { neighbour_count: neighboursIn(visible.edges)(entry.path).length })
       onOpen(entry, event)
     },
     onBackgroundClick: leaveFocus,

@@ -1,14 +1,12 @@
 export type MobileSettings = {
   autoGit: boolean
-  analytics: boolean
-  crashReporting: boolean
   theme: 'system' | 'light' | 'dark'
   uiScale: 1.2
   updateChannel: 'stable' | 'alpha'
 }
 
 export const defaultMobileSettings: MobileSettings = {
-  autoGit: false, analytics: false, crashReporting: false, theme: 'system', uiScale: 1.2, updateChannel: 'stable',
+  autoGit: false, theme: 'system', uiScale: 1.2, updateChannel: 'stable',
 }
 
 export function parseMobileSettings(raw: string | null): MobileSettings {
@@ -19,8 +17,6 @@ export function parseMobileSettings(raw: string | null): MobileSettings {
   setting(value.uiScale, [1, 1.1, 1.2], defaultMobileSettings.uiScale)
   return {
     autoGit: setting(value.autoGit, [true, false], defaultMobileSettings.autoGit),
-    analytics: setting(value.analytics, [true, false], defaultMobileSettings.analytics),
-    crashReporting: setting(value.crashReporting, [true, false], defaultMobileSettings.crashReporting),
     theme: setting(value.theme, ['system', 'light', 'dark'], defaultMobileSettings.theme),
     uiScale: defaultMobileSettings.uiScale,
     updateChannel: setting(value.updateChannel, ['stable', 'alpha'], defaultMobileSettings.updateChannel),

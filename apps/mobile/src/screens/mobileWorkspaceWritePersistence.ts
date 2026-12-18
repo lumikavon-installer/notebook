@@ -1,5 +1,4 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { captureMobileError } from "../analytics/mobileCrashChannel";
 import type {
 	MobileWorkspaceEdit,
 	MobileWorkspaceWrite,
@@ -23,7 +22,6 @@ type FailedWriteSetter = Dispatch<
 export type WorkspaceWritePersistence = {
 	clearFailure: () => void;
 	isCurrentWrite: () => boolean;
-	onSaved: () => void;
 	repository: ReadOnlyWorkspaceRepository;
 	repositoryRequest?: ReadOnlyWorkspaceRequest;
 	rollback?: OptimisticNoteListRollback;
@@ -39,7 +37,6 @@ export async function persistWorkspaceWrites(
 	const {
 		clearFailure,
 		isCurrentWrite,
-		onSaved,
 		repository,
 		repositoryRequest,
 		rollback,
@@ -50,10 +47,8 @@ export async function persistWorkspaceWrites(
 	} = services;
 	try {
 		await repository.persistWrites(writes, repositoryRequest);
-		onSaved();
 		if (isCurrentWrite()) clearFailure();
-	} catch (error) {
-		captureMobileError(error, "persistence");
+	} catch {
 		if (!isCurrentWrite()) return;
 		markWorkspaceWriteFailed({
 			workspaceSnapshotRef,

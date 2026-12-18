@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { useMobileAnalytics } from "../../analytics/useMobileAnalytics";
 import { logMobileMotionEvent } from "../../qa/mobileMotionFrameLog";
 import { waitForMotionStartupDelay } from "../mobileMotionStartupDelay";
 import { mobileWorkspaceDeepLinkSlug } from "../mobileWorkspaceAlias";
@@ -46,7 +45,6 @@ type CatalogRestoreContext = {
 };
 
 export function useManagedVaultCatalog() {
-	const analytics = useMobileAnalytics();
 	const [state, setState] = useState<CatalogState>({
 		vaults: [],
 		localVaults: [],
@@ -56,13 +54,7 @@ export function useManagedVaultCatalog() {
 		error: null,
 	});
 	const [attempt, setAttempt] = useState(0);
-	useEffect(
-		() =>
-			restoreCatalogState(setState, () =>
-				analytics.capture({ name: "mobile_vault_created", kind: "local" }),
-			),
-		[analytics, attempt],
-	);
+	useEffect(() => restoreCatalogState(setState), [attempt]);
 	const reload = useCallback(async () => {
 		const catalog = await readManagedGitCatalog();
 		setState((previous) => ({
@@ -102,10 +94,7 @@ function selectedAfterPreparation(
 	return { ...selection, selectedNoteId: preview.selectedNoteId };
 }
 
-function restoreCatalogState(
-	update: UpdateCatalog,
-	onStarterCreated: () => void,
-) {
+function restoreCatalogState(update: UpdateCatalog) {
 	let active = true;
 	const cancellation = new AbortController();
 	const stage = { value: "catalog" as "catalog" | "selection" };
@@ -115,7 +104,7 @@ function restoreCatalogState(
 		update,
 		cancellation,
 	};
-	void initializeLocalVaultCatalog(onStarterCreated)
+	void initializeLocalVaultCatalog()
 		.then((catalog) => restoreCatalogStages(catalog, context))
 		.then(
 			() => finishCatalogRestoration(active, update),

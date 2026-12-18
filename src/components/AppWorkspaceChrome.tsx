@@ -26,12 +26,12 @@ export function WorkspaceSidebarUtilities({
   syncMenu,
   repositoryActions,
   onSelect,
-  ...actions
+  onOpenSettings,
 }: WorkspaceSidebarUtilitiesProps) {
   const { syncRepositoryPath, selectedSyncRemote, selectedRepositoryHasConflict } = sidebarSync
   return (
     <SidebarUtilities
-      {...actions}
+      onOpenSettings={onOpenSettings}
       sync={{
         ...syncMenu,
         status: sidebarSync.sidebarSyncStatus,

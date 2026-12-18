@@ -33,7 +33,6 @@ function renderDenseStatusBar() {
       onClickPulse={vi.fn()}
       onOpenFeedback={vi.fn()}
       buildNumber="b281"
-      onCheckForUpdates={vi.fn()}
       mcpStatus="not_installed"
     />
   )
@@ -63,9 +62,11 @@ describe('StatusBar', () => {
     expect(screen.queryByText('9,200 notes')).not.toBeInTheDocument()
   })
 
-  it('displays build number when provided', () => {
+  it('displays the build number as static text', () => {
     render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} buildNumber="b223" />)
-    expect(screen.getByText('b223')).toBeInTheDocument()
+    const buildNumber = screen.getByTestId('status-build-number')
+    expect(buildNumber).toHaveTextContent('b223')
+    expect(buildNumber.closest('button, [role="button"], [tabindex]')).toBeNull()
   })
 
   it('displays fallback build number when not provided', () => {
@@ -77,18 +78,6 @@ describe('StatusBar', () => {
     render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} isVaultReloading />)
     expect(screen.getByTestId('status-vault-reloading')).toHaveAccessibleName('Reloading vault from disk')
   })
-
-  it('calls onCheckForUpdates when clicking build number', () => {
-    const onCheckForUpdates = vi.fn()
-    render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} buildNumber="b281" onCheckForUpdates={onCheckForUpdates} />)
-    fireEvent.click(screen.getByTestId('status-build-number'))
-    expect(onCheckForUpdates).toHaveBeenCalledOnce()
-  })
-
-  it('build number shows the update tooltip on focus', async () => {
-    render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} buildNumber="b281" onCheckForUpdates={vi.fn()} />)
-    await expectTooltip(screen.getByRole('button', { name: 'Check for updates' }), 'Check for updates')
-  }, 10_000)
 
   it('displays the active git branch in the status bar', () => {
     render(

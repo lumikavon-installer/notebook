@@ -2,7 +2,6 @@ import { localizedStreamError } from '../localizedStreamError'
 import type { TranslationKey } from '../i18n'
 import type { AgentStreamCallbacks } from '../../utils/streamAiAgent'
 import { AccountAiError, streamAccountAiChat, type AccountAiChatEvent, type AccountAiErrorCode } from './accountAiApi'
-import { trackAccountAiChatFinished } from './accountAiAnalytics'
 import { getAccountAi } from './accountAiStore'
 
 export interface AccountAiStreamRequest {
@@ -26,7 +25,6 @@ export function accountAiStreamError(code: AccountAiErrorCode): string {
 }
 
 function fail(callbacks: AgentStreamCallbacks, code: AccountAiErrorCode): void {
-  trackAccountAiChatFinished(code)
   callbacks.onError(accountAiStreamError(code))
 }
 
@@ -73,7 +71,6 @@ export async function streamAccountAiModel({ message, systemPrompt, callbacks, s
       fail(callbacks, failure)
       return
     }
-    trackAccountAiChatFinished('done')
     callbacks.onDone()
   } catch (error) {
     if (!signal?.aborted) fail(callbacks, codeOf(error))

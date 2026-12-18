@@ -8,15 +8,12 @@ import {
 } from '../lib/aiAgents'
 import { accountAiActive } from '../lib/accountAi/accountAiStore'
 import { agentTargetId, configuredModelTargets, resolveAiTarget, type AiModelProvider } from '../lib/aiTargets'
-import type { PlatformCapabilities } from '../lib/platformCapabilities'
 import type { Settings } from '../types'
 import { AccountAiModelSettings } from './AccountAiModelSettings'
 import { AiAgentIcon } from './AiAgentIcon'
-import { AiProviderSettings } from './AiProviderSettings'
 import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
 import type { SettingsBodyProps, Translate } from './settingsPanelModel'
 import { Button } from './ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 
 function buildDefaultAiTargetOptions(
   aiAgentsStatus: AiAgentsStatus,
@@ -52,7 +49,6 @@ type AiAgentSettingsSectionProps = Pick<
   | 'defaultAiTarget'
   | 'setDefaultAiTarget'
   | 'aiModelProviders'
-  | 'setAiModelProviders'
   | 'onCopyMcpConfig'
   | 'platformCapabilities'
 >
@@ -65,7 +61,7 @@ function DefaultAiTargetRow({
   defaultAiTarget,
   setDefaultAiTarget,
   aiModelProviders,
-}: Omit<AiAgentSettingsSectionProps, 'aiFeaturesEnabled' | 'setAiFeaturesEnabled' | 'setAiModelProviders'>) {
+}: Omit<AiAgentSettingsSectionProps, 'aiFeaturesEnabled' | 'setAiFeaturesEnabled' | 'onCopyMcpConfig' | 'platformCapabilities'>) {
   const selectedTarget = resolveAiTarget({
     default_ai_agent: defaultAiAgent,
     default_ai_target: defaultAiTarget,
@@ -121,55 +117,14 @@ export function AiAgentSettingsSection(options: AiAgentSettingsSectionProps) {
 
 /** Tolaria Web has one target, the account's model; the desktop picks among agents and models. */
 function AiTargetSettings(options: AiAgentSettingsSectionProps) {
-  if (accountAiActive()) return <AccountAiModelSettings t={options.t} />
+  const { t, aiAgentsStatus, onCopyMcpConfig, platformCapabilities } = options
+  if (accountAiActive()) return <AccountAiModelSettings t={t} />
   return (
     <>
       <DefaultAiTargetRow {...options} />
-      <AiTargetManagementTabs
-        t={options.t}
-        aiAgentsStatus={options.aiAgentsStatus}
-        aiModelProviders={options.aiModelProviders}
-        setAiModelProviders={options.setAiModelProviders}
-        onCopyMcpConfig={options.onCopyMcpConfig}
-        platformCapabilities={options.platformCapabilities}
-      />
+      <AiAgentsInstalledSection t={t} aiAgentsStatus={aiAgentsStatus} />
+      {onCopyMcpConfig && platformCapabilities?.mcp !== false ? <CopyMcpConfigButton t={t} onCopyMcpConfig={onCopyMcpConfig} /> : null}
     </>
-  )
-}
-
-function AiTargetManagementTabs({
-  t,
-  aiAgentsStatus,
-  aiModelProviders,
-  setAiModelProviders,
-  onCopyMcpConfig,
-  platformCapabilities,
-}: {
-  t: Translate
-  aiAgentsStatus: AiAgentsStatus
-  aiModelProviders: AiModelProvider[]
-  setAiModelProviders: (value: AiModelProvider[]) => void
-  onCopyMcpConfig?: () => void
-  platformCapabilities?: PlatformCapabilities
-}) {
-  return (
-    <Tabs defaultValue="agents" className="gap-3">
-      <TabsList className="grid h-9 w-full grid-cols-3">
-        <TabsTrigger value="agents">{t('settings.aiAgents.agentGroup')}</TabsTrigger>
-        <TabsTrigger value="local">{t('settings.aiAgents.localGroup')}</TabsTrigger>
-        <TabsTrigger value="api">{t('settings.aiAgents.apiGroup')}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="agents" className="space-y-3">
-        <AiAgentsInstalledSection t={t} aiAgentsStatus={aiAgentsStatus} />
-        {onCopyMcpConfig && platformCapabilities?.mcp !== false ? <CopyMcpConfigButton t={t} onCopyMcpConfig={onCopyMcpConfig} /> : null}
-      </TabsContent>
-      <TabsContent value="local">
-        <AiProviderSettings t={t} mode="local" providers={aiModelProviders} onChange={setAiModelProviders} />
-      </TabsContent>
-      <TabsContent value="api">
-        <AiProviderSettings t={t} mode="api" providers={aiModelProviders} onChange={setAiModelProviders} />
-      </TabsContent>
-    </Tabs>
   )
 }
 

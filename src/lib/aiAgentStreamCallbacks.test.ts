@@ -3,9 +3,8 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatus, AiAgentMessage } from './aiAgentConversation'
 
-const { detectFileOperationMock, trackEventMock } = vi.hoisted(() => ({
+const { detectFileOperationMock } = vi.hoisted(() => ({
   detectFileOperationMock: vi.fn(),
-  trackEventMock: vi.fn(),
 }))
 
 vi.mock('./aiAgentFileOperations', async (importOriginal) => ({
@@ -13,9 +12,6 @@ vi.mock('./aiAgentFileOperations', async (importOriginal) => ({
   detectFileOperation: detectFileOperationMock,
 }))
 
-vi.mock('./telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 import { createStreamCallbacks } from './aiAgentStreamCallbacks'
 import { translate } from './i18n'
@@ -45,7 +41,6 @@ function createStatusStore(initialStatus: AgentStatus = 'idle') {
 describe('aiAgentStreamCallbacks', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    trackEventMock.mockClear()
   })
 
   it('handles the happy-path lifecycle and refreshes the vault at the end', () => {
@@ -94,11 +89,6 @@ describe('aiAgentStreamCallbacks', () => {
       callbacks: fileCallbacks,
     })
     expect(fileCallbacks.onVaultChanged).toHaveBeenCalledTimes(1)
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_response_completed', {
-      agent: 'claude_code',
-      had_text: 1,
-      tool_count: 1,
-    })
     expect(messages.getMessages()).toEqual([
       {
         id: 'msg-1',
@@ -270,12 +260,6 @@ describe('aiAgentStreamCallbacks', () => {
     callbacks.onDone()
 
     expect(status.getStatus()).toBe('error')
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_response_failed', {
-      agent: 'claude_code',
-      error_kind: 'stream_error',
-      had_partial_response: 1,
-      tool_count: 0,
-    })
     expect(messages.getMessages()).toEqual([
       {
         id: 'msg-1',
@@ -291,7 +275,6 @@ describe('aiAgentStreamCallbacks', () => {
         response: 'Partial reply\n\nError: boom',
       },
     ])
-    expect(trackEventMock).not.toHaveBeenCalledWith('ai_agent_response_completed', expect.anything())
   })
 
   it('localizes Pi empty-output stream errors with diagnostic output', () => {
@@ -356,11 +339,6 @@ describe('aiAgentStreamCallbacks', () => {
     callbacks.onDone()
 
     expect(status.getStatus()).toBe('done')
-    expect(trackEventMock).toHaveBeenCalledWith('ai_agent_response_completed', {
-      agent,
-      had_text: 0,
-      tool_count: 0,
-    })
     expect(messages.getMessages()).toEqual([
       {
         id: 'msg-1',

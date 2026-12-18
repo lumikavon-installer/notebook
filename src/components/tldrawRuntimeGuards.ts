@@ -28,7 +28,6 @@ function installTldrawPlatformPermissionGuard({
     onPlatformPermissionDenied()
   }
 
-  // Sentry installs its global rejection handler during app startup, before tldraw mounts.
   window.addEventListener('unhandledrejection', handleUnhandledRejection, true)
   return () => {
     window.removeEventListener('unhandledrejection', handleUnhandledRejection, true)

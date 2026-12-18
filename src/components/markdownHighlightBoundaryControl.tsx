@@ -24,7 +24,6 @@ export function HighlightBoundaryColorControl({ editor }: { editor: HighlightEdi
         currentColor={state.color}
         editor={editor}
         range={state}
-        source="cursor"
         trigger={(
           <Button
             aria-label={label}

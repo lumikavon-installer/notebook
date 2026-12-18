@@ -1,7 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef } from "react";
 import { useAppLocale } from "../hooks/useAppPreferences";
-import { trackEvent } from "../lib/telemetry";
 import { htmlFilePreviewSrcDoc } from "../utils/htmlFilePreview";
 import { isLargeTextDocument } from "../utils/largeTextDocument";
 import { focusNoteListContainer } from "../utils/neighborhoodHistory";
@@ -47,9 +46,6 @@ export function HtmlFilePreview({
 		[content, path, tooLarge, vaultPath],
 	);
 
-	useEffect(() => {
-		trackEvent("html_file_preview_opened");
-	}, []);
 
 	useEffect(() => {
 		const releaseFocusedFrame = () => {

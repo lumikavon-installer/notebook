@@ -4,7 +4,6 @@ import type { ThemeMode } from '../lib/themeMode'
 import {
   DEFAULT_APP_LOCALE,
   SYSTEM_UI_LANGUAGE,
-  appProductName,
   getBrowserLanguagePreferences,
   resolveEffectiveLocale,
   serializeUiLanguagePreference,
@@ -16,10 +15,9 @@ import { resolveAllNotesFileVisibility } from '../utils/allNotesFileVisibility'
 import { useAiAgentPreferences } from './useAiAgentPreferences'
 import type { AiAgentsStatus } from '../lib/aiAgents'
 import { useDocumentThemeMode } from './useDocumentThemeMode'
-import { useTelemetry } from './useTelemetry'
+import { setFeatureFlagReleaseChannel } from './useFeatureFlag'
 import { useThemeMode } from './useThemeMode'
 import { useLoadedLocale } from './useLoadedLocale'
-import { isTauri } from '../mock-tauri'
 
 interface AppPreferencesConfig {
   aiAgentsStatus: AiAgentsStatus
@@ -78,18 +76,6 @@ function useAppLanguage(language: Settings['ui_language']) {
     document.documentElement.lang = appLocale
   }, [appLocale])
 
-  useEffect(() => {
-    if (!isTauri()) return
-    let active = true
-    void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
-      const appWindow = getCurrentWindow()
-      if (active && appWindow.label === 'main') {
-        void appWindow.setTitle(appProductName(appLocale)).catch(() => {})
-      }
-    }).catch(() => {})
-    return () => { active = false }
-  }, [appLocale])
-
   return { appLocale, systemLocale }
 }
 
@@ -132,7 +118,9 @@ export function useAppPreferences({
     onToast,
   })
 
-  useTelemetry(settings, settingsLoaded)
+  useEffect(() => {
+    if (settingsLoaded) setFeatureFlagReleaseChannel(settings.release_channel)
+  }, [settings.release_channel, settingsLoaded])
 
   return {
     aiAgentPreferences,

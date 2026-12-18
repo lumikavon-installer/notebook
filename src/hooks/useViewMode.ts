@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect } from 'react'
-import { getAppStorageItem } from '../constants/appStorage'
+import { useState, useCallback, useSyncExternalStore } from 'react'
+import { APP_STORAGE_KEYS, getAppStorageItem } from '../constants/appStorage'
 import { getVaultConfig, updateVaultConfigField, subscribeVaultConfig } from '../utils/vaultConfigStore'
 
 export type ViewMode = 'editor-only' | 'editor-list' | 'all'
@@ -18,20 +18,22 @@ function loadViewMode(): ViewMode {
 }
 
 export function useViewMode(initialOverride?: ViewMode) {
-  const [viewMode, setViewModeState] = useState<ViewMode>(initialOverride ?? loadViewMode)
-
-  // Re-sync when vault config becomes available
-  useEffect(() => {
-    return subscribeVaultConfig(() => {
-      const stored = getVaultConfig().view_mode
-      if (isViewMode(stored)) setViewModeState(stored)
-    })
-  }, [])
+  const storedViewMode = useSyncExternalStore(subscribeVaultConfig, loadViewMode, loadViewMode)
+  const [windowViewMode, setWindowViewMode] = useState(initialOverride)
+  const viewMode = windowViewMode ?? storedViewMode
 
   const setViewMode = useCallback((mode: ViewMode) => {
-    setViewModeState(mode)
+    if (initialOverride !== undefined) {
+      setWindowViewMode(mode)
+      return
+    }
+    try {
+      localStorage.setItem(APP_STORAGE_KEYS.viewMode, mode)
+    } catch {
+      // The vault setting can still update while localStorage is unavailable.
+    }
     updateVaultConfigField('view_mode', mode)
-  }, [])
+  }, [initialOverride])
 
   const sidebarVisible = viewMode === 'all'
   const noteListVisible = viewMode === 'all' || viewMode === 'editor-list'

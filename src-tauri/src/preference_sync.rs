@@ -1,4 +1,4 @@
-//! Desktop portable preferences. No vault, credential, telemetry or OS policy fields.
+//! Desktop portable preferences.
 use crate::settings::{self, Settings};
 use ai_config_sync::{ConfigAdapter, Result};
 use serde::{Deserialize, Serialize};
@@ -109,6 +109,7 @@ fn save_draft_unlocked(
     let object = current.as_object_mut().ok_or("SYNC_CONFIG")?;
     object.extend(next.as_object().ok_or("SYNC_CONFIG")?.clone());
     object.remove("hidden_defaults");
+    settings::remove_legacy_telemetry_settings(object);
     settings::atomic_settings_write(
         path,
         &serde_json::to_vec_pretty(&current).map_err(|_| "SYNC_CONFIG")?,
@@ -190,10 +191,9 @@ impl ConfigAdapter for PreferencesAdapter {
                 return Err("SYNC_LOCAL_CHANGED".into());
             }
             let mut current = raw_at(self.source())?;
-            current
-                .as_object_mut()
-                .ok_or("SYNC_CONFIG")?
-                .extend(value.as_object().ok_or("SYNC_CONFIG")?.clone());
+            let object = current.as_object_mut().ok_or("SYNC_CONFIG")?;
+            object.extend(value.as_object().ok_or("SYNC_CONFIG")?.clone());
+            settings::remove_legacy_telemetry_settings(object);
             settings::atomic_settings_write(
                 &self.path,
                 &serde_json::to_vec_pretty(&current).map_err(|_| "SYNC_CONFIG")?,

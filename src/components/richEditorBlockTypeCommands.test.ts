@@ -6,11 +6,7 @@ import {
   turnCurrentBlockIntoType,
 } from './richEditorBlockTypeCommands'
 import type { RichEditorBlockTypeDefinition } from '../utils/richEditorBlockTypes'
-import { trackEvent } from '../lib/telemetry'
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: vi.fn(),
-}))
 
 const headingTwo = {
   key: 'heading-2',
@@ -45,7 +41,7 @@ describe('richEditorBlockTypeCommands', () => {
   it('turns the focused cursor block into the requested type without replacing content', () => {
     const { block, editor } = createEditor()
 
-    const changed = turnCurrentBlockIntoType(editor, headingTwo, 'command_palette')
+    const changed = turnCurrentBlockIntoType(editor, headingTwo)
 
     expect(changed).toBe(true)
     expect(editor.focus).toHaveBeenCalledOnce()
@@ -57,17 +53,12 @@ describe('richEditorBlockTypeCommands', () => {
     expect(editor.updateBlock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       content: expect.anything(),
     }))
-    expect(trackEvent).toHaveBeenCalledWith('editor_block_type_changed', {
-      block_type: 'heading',
-      level: 2,
-      source: 'command_palette',
-    })
   })
 
   it('updates the captured block before restoring editor focus', () => {
     const { editor } = createEditor()
 
-    turnCurrentBlockIntoType(editor, headingTwo, 'block_menu')
+    turnCurrentBlockIntoType(editor, headingTwo)
 
     expect(editor.updateBlock.mock.invocationCallOrder[0]).toBeLessThan(
       editor.focus.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
@@ -77,7 +68,7 @@ describe('richEditorBlockTypeCommands', () => {
   it('re-resolves side-menu blocks before applying the type change', () => {
     const { block, editor } = createEditor()
 
-    const changed = turnBlockIntoType(editor, block.id, headingTwo, 'block_menu')
+    const changed = turnBlockIntoType(editor, block.id, headingTwo)
 
     expect(changed).toBe(true)
     expect(editor.getBlock).toHaveBeenCalledWith(block.id)
@@ -85,17 +76,11 @@ describe('richEditorBlockTypeCommands', () => {
       type: 'heading',
       props: { level: 2 },
     })
-    expect(trackEvent).toHaveBeenCalledWith('editor_block_type_changed', {
-      block_type: 'heading',
-      level: 2,
-      source: 'block_menu',
-    })
   })
 
   it('updates a captured multi-block selection in one transaction', () => {
     const { block, editor } = createEditor()
     const secondBlock = { ...block, id: 'second-paragraph-block' }
-    vi.mocked(trackEvent).mockClear()
     editor.getBlock.mockImplementation((id: string) => (
       [block, secondBlock].find((candidate) => candidate.id === id)
     ))
@@ -103,7 +88,6 @@ describe('richEditorBlockTypeCommands', () => {
     const changed = turnBlocksIntoType({
       blockIds: [block.id, secondBlock.id],
       editor,
-      source: 'block_menu',
       target: headingTwo,
     })
 
@@ -117,14 +101,13 @@ describe('richEditorBlockTypeCommands', () => {
       type: 'heading',
       props: { level: 2 },
     })
-    expect(trackEvent).toHaveBeenCalledOnce()
   })
 
   it('does nothing when the cursor block is stale or missing', () => {
     const { editor } = createEditor()
     editor.getTextCursorPosition.mockReturnValueOnce({ block: undefined })
 
-    const changed = turnCurrentBlockIntoType(editor, headingTwo, 'command_palette')
+    const changed = turnCurrentBlockIntoType(editor, headingTwo)
 
     expect(changed).toBe(false)
     expect(editor.updateBlock).not.toHaveBeenCalled()
@@ -133,7 +116,7 @@ describe('richEditorBlockTypeCommands', () => {
   it('toggles the focused paragraph block into a checklist block from the keyboard shortcut', () => {
     const { block, editor } = createEditor()
 
-    const changed = toggleCurrentBlockTodoType(editor, 'keyboard_shortcut')
+    const changed = toggleCurrentBlockTodoType(editor)
 
     expect(changed).toBe(true)
     expect(editor.focus).toHaveBeenCalledOnce()
@@ -143,10 +126,6 @@ describe('richEditorBlockTypeCommands', () => {
     expect(editor.updateBlock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       content: expect.anything(),
     }))
-    expect(trackEvent).toHaveBeenCalledWith('editor_block_type_changed', {
-      block_type: 'checkListItem',
-      source: 'keyboard_shortcut',
-    })
   })
 
   it('toggles the focused checklist block back into a paragraph from the keyboard shortcut', () => {
@@ -154,15 +133,11 @@ describe('richEditorBlockTypeCommands', () => {
     block.type = 'checkListItem'
     block.props = { checked: true }
 
-    const changed = toggleCurrentBlockTodoType(editor, 'keyboard_shortcut')
+    const changed = toggleCurrentBlockTodoType(editor)
 
     expect(changed).toBe(true)
     expect(editor.updateBlock).toHaveBeenCalledWith(block.id, expect.objectContaining({
       type: 'paragraph',
     }))
-    expect(trackEvent).toHaveBeenCalledWith('editor_block_type_changed', {
-      block_type: 'paragraph',
-      source: 'keyboard_shortcut',
-    })
   })
 })

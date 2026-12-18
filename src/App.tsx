@@ -21,7 +21,7 @@ import { createWorkspaceVaultMenu } from './components/status-bar/workspaceVault
 import { SidebarWorkspaceHeader } from './components/sidebar/SidebarChrome'
 import { SETTINGS_SECTION_IDS } from './components/settingsSectionIds'
 import { Toast } from './components/Toast'
-import { CONTRIBUTION_ANALYTICS_EVENT, TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from './constants/feedback'
+import { TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from './constants/feedback'
 import { useActiveNoteLocation } from './hooks/useActiveNoteLocation'
 import { useAiActivity } from './hooks/useAiActivity'
 import { useAiWorkspacePublishedContext } from './hooks/useAiWorkspacePublishedContext'
@@ -77,20 +77,17 @@ import { syncVaultAssetScope, useNoteWindowLifecycle } from './hooks/useNoteWind
 import { useSavedViewOrdering } from './hooks/useSavedViewOrdering'
 import { usePinnedSavedView } from './hooks/usePinnedSavedView'
 import { useSettings } from './hooks/useSettings'
-import { restartApp, useUpdater } from './hooks/useUpdater'
 import { useVaultBridge } from './hooks/useVaultBridge'
-import { useVaultOpenedTelemetry } from './hooks/useVaultOpenedTelemetry'
 import { useVaultRefreshHandlers } from './hooks/useVaultRefreshHandlers'
 import { useVaultRenameDetection } from './hooks/useVaultRenameDetection'
 import { useRecentVaultWrites, useVaultWatcher } from './hooks/useVaultWatcher'
 import { useVisibleWorkspaceEntries } from './hooks/useWorkspaceGraphState'
 import { areAiFeaturesEnabled } from './lib/aiFeatures'
+import { AiSidePanelPersistenceContext } from './lib/aiSidePanelPreferences'
 import { type AiTarget, resolveAiTargetReadiness } from './lib/aiTargets'
-import { areAutomaticUpdateChecksEnabled } from './lib/automaticUpdateChecks'
 import {
   translate,
 } from './lib/i18n'
-import { trackEvent } from './lib/telemetry'
 import { isTauri, mockInvoke } from './mock-tauri'
 import type { SidebarSelection, VaultConfig, VaultEntry, WorkspaceIdentity } from './types'
 import {
@@ -171,7 +168,12 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   const multiSelectionCommandRef = useRef<NoteListMultiSelectionCommands | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [gitHistoryRefreshKey, setGitHistoryRefreshKey] = useState(0)
-  const dialogs = useDialogs()
+  const { settings, loaded: settingsLoaded, saveSettings, saveSettingsWithResult } = useSettings()
+  const aiFeaturesEnabled = areAiFeaturesEnabled(settings)
+  const dialogs = useDialogs({
+    persistAiPanel: showPrimaryDesktopChrome,
+    restoreAiPanel: settingsLoaded && aiFeaturesEnabled,
+  })
   const { closeAIChat, openAIChat, showAIChat } = dialogs
   const [showFeedback, setShowFeedback] = useState(false)
   const openFeedback = useCallback(() => setShowFeedback(true), [])
@@ -179,13 +181,10 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   const openDocs = useCallback(() => {
     void openExternalUrl(TOLARIA_DOCS_URL)
   }, [])
-  const openDiscord = useCallback((surface: 'sidebar' | 'native_menu') => {
-    trackEvent(CONTRIBUTION_ANALYTICS_EVENT, { action: 'discord', surface })
+  const openDiscord = useCallback(() => {
     void openExternalUrl(TOLARIA_DISCORD_INVITE_URL)
   }, [])
   const networkStatus = useNetworkStatus()
-  const { settings, loaded: settingsLoaded, saveSettings, saveSettingsWithResult } = useSettings()
-  const aiFeaturesEnabled = areAiFeaturesEnabled(settings)
 
   // The switch callback is called on user interaction, after note actions are ready.
   const { vaultSwitcher, onboarding, cloneGettingStartedVault, resolvedPath } = useAppVaultStartup({
@@ -198,7 +197,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     onToast: setToastMessage,
   })
   const { selectedVaultPath } = vaultSwitcher
-  const { aiAgentsStatus, aiAgentsOnboarding, modelSelectorAvailable } = useWorkspaceAiOnboarding({
+  const { aiAgentsStatus, aiAgentsOnboarding } = useWorkspaceAiOnboarding({
     enabled: aiFeaturesEnabled,
     vaultReady: onboarding.state.status === 'ready',
     secondaryWindow,
@@ -213,11 +212,11 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     aiFeaturesEnabled,
     aiWorkspaceWindow: false,
     closeAIChat,
-    modelSelectorAvailable,
     openAIChat,
     openSettings: dialogs.openSettings,
     setSettingsInitialSectionId,
-    showAIChat,
+    // Keep the desktop preference when the feature gate hides the panel.
+    showAIChat: showAIChat && (aiFeaturesEnabled || !showPrimaryDesktopChrome),
   })
   const handleToggleAiWorkspace = useCallback(() => {
     if (effectiveShowAIChat) {
@@ -319,15 +318,11 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     vaultPath: resolvedPath,
   })
   const quickPromptTarget = lastAiWorkspaceTarget ?? aiAgentPreferences.defaultAiTarget
-  const quickPromptTargetReady = resolveAiTargetReadiness(quickPromptTarget, aiAgentsStatus, {
+  const quickPromptReadiness = resolveAiTargetReadiness(quickPromptTarget, aiAgentsStatus, {
     tauri: isTauri(),
-  }).canQueuePrompt
-
-  useVaultOpenedTelemetry({
-    entryCount: vault.entries.length,
-    gitRepoState,
-    resolvedPath,
   })
+  const quickPromptTargetReady = quickPromptReadiness.canQueuePrompt
+
   const mcpSetupDialog = useMcpSetupDialogController(resolvedPath, setToastMessage, appLocale)
   const loadDefaultVaultModifiedFiles = vault.loadModifiedFiles
   const loadAllGitModifiedFiles = gitSurfaces.loadAllModifiedFiles
@@ -465,6 +460,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     enabled: !noteWindowParams,
     entries: visibleEntries,
     isVaultLoading: noteLocationLoading,
+    mountedWorkspacePaths: visibleWorkspacePathList,
     openNote: handleSelectNote,
     selection,
     setSelection: handleSetSelection,
@@ -927,10 +923,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   const handleDeleteType = useCallback((typeName: string) => {
     const request = resolveTypeDeleteRequest(vault.entries, typeName)
     if (request.kind === 'blocked') {
-      trackEvent('sidebar_type_delete_blocked', {
-        reason: request.reason,
-        instance_count: request.instanceCount,
-      })
       setToastMessage(translate(appLocale, typeDeleteBlockedMessageKey(request), {
         count: request.instanceCount,
         type: typeName,
@@ -938,7 +930,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
       return
     }
 
-    trackEvent('sidebar_type_delete_requested')
     deleteActions.handleDeleteNote(request.typeEntry.path)
   }, [appLocale, deleteActions, vault.entries])
 
@@ -988,31 +979,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     windowMode: Boolean(noteWindowParams),
   })
   const turnCurrentBlockIntoRef = useRef<((target: RichEditorBlockTypeDefinition) => void) | null>(null)
-
-  const { status: updateStatus, actions: updateActions } = useUpdater(
-    settings.release_channel,
-    areAutomaticUpdateChecksEnabled(settings),
-  )
-
-  const handleCheckForUpdates = useCallback(async () => {
-    if (updateStatus.state === 'downloading') {
-      setToastMessage(translate(appLocale, 'update.downloading', { version: updateStatus.displayVersion }))
-      return
-    }
-    if (updateStatus.state === 'ready') {
-      await restartApp()
-      return
-    }
-    setToastMessage(translate(appLocale, 'update.checking'))
-    const result = await updateActions.checkForUpdates()
-    if (result.kind === 'up-to-date') {
-      setToastMessage(translate(appLocale, 'update.noUpdate'))
-    } else if (result.kind === 'available') {
-      setToastMessage(`notebook ${result.displayVersion} ${translate(appLocale, 'update.available')}`)
-    } else {
-      setToastMessage(translate(appLocale, result.kind === 'package' ? 'update.error.package' : 'update.error.check'))
-    }
-  }, [appLocale, updateActions, updateStatus])
 
   const { handleRepairVault, restoreVaultAiGuidance } = useAppVaultMaintenance({
     resolvedPath, reloadVault: vault.reloadVault, refreshVaultAiGuidance, setToastMessage, appLocale,
@@ -1159,7 +1125,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   })
 
   const {
-    isStartupLoading,
     isVaultContentLoading,
     shouldResumeFreshStartOnboarding,
     shouldShowStartupScreen,
@@ -1171,7 +1136,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     selectedVaultPath,
     settingsLoaded,
     showMcpSetupDialog: mcpSetupDialog.open,
-    telemetryConsent: settings.telemetry_consent,
     vaultIsLoading: vault.isLoading,
     vaultSwitcher,
   }, {
@@ -1247,7 +1211,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     redoLabel: notes.redoLabel,
     onOpenSettings: handleOpenSettings,
     onOpenFeedback: openFeedback,
-    onOpenDiscord: () => openDiscord('native_menu'),
+    onOpenDiscord: openDiscord,
     onOpenWorkspacePicker: handleOpenWorkspacePicker,
     onSyncNow: handleSyncNow,
     onDeleteNote: deleteActions.handleDeleteNote,
@@ -1288,7 +1252,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     onCreateEmptyVault: vaultSwitcher.handleCreateEmptyVault,
     onCreateType: dialogs.openCreateType,
     ...commandAiActions,
-    onCheckForUpdates: handleCheckForUpdates,
     onRemoveActiveVault: removeActiveVaultCommand,
     onRestoreGettingStarted: cloneGettingStartedVault,
     isGettingStartedHidden: vaultSwitcher.isGettingStartedHidden,
@@ -1406,8 +1369,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   const sidebarUtilities = (
     <WorkspaceSidebarUtilities
       onOpenSettings={handleOpenSettings}
-      onContribute={openFeedback}
-      onDiscord={() => openDiscord('sidebar')}
       sidebarSync={sidebarSync}
       autoSync={autoSync}
       repositoryActions={gitSurfaces}
@@ -1570,6 +1531,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
           editor={{
             tabs: notes.tabs,
             activeTabPath: notes.activeTabPath,
+            persistEditorPosition: showPrimaryDesktopChrome,
             isVaultLoading: isVaultContentLoading,
             entries: visibleEntries,
             onNavigateWikilink: notes.handleNavigateWikilink,
@@ -1586,6 +1548,8 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             defaultAiTarget: aiAgentPreferences.defaultAiTarget,
             defaultAiAgentReadiness: aiAgentPreferences.defaultAiAgentReadiness,
             defaultAiAgentReady: aiAgentPreferences.defaultAiAgentReady,
+            aiWritingTarget: aiFeaturesEnabled && quickPromptReadiness.ready ? quickPromptTarget : undefined,
+            onNameGeneratedNote: appSave.handleTitleSync,
             onUnsupportedAiPaste: setToastMessage,
             onInspectorResize: layout.handleInspectorResize,
             inspectorEntry: activeTabEntry,
@@ -1598,7 +1562,11 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             onCreateAndOpenNote: notes.handleCreateNoteForRelationship,
             onInitializeProperties: handleInitializeProperties,
             showAIChat: effectiveShowAIChat,
-            aiWorkspaceSurface,
+            aiWorkspaceSurface: (
+              <AiSidePanelPersistenceContext.Provider value={showPrimaryDesktopChrome}>
+                {aiWorkspaceSurface}
+              </AiSidePanelPersistenceContext.Provider>
+            ),
             vaultPath: activeEditorVaultPath,
             vaultPaths: writableVaultPaths,
             noteList: aiNoteList,
@@ -1641,7 +1609,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             defaultTarget: settings.default_ai_target,
             providers: settings.ai_model_providers,
             locale: appLocale,
-            updateState: updateStatus.state,
             onOpen: handleToggleAiWorkspace,
           }}
         />
@@ -1651,8 +1618,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
           vaultReloading={vault.isReloading}
           vaultContentLoading={isVaultContentLoading}
           settingsLoaded={settingsLoaded}
-          updaterAvailable={platformCapabilities.updater}
-          update={{ status: updateStatus, actions: updateActions, locale: appLocale }}
           rename={{ renames: detectedRenames, onUpdate: handleUpdateWikilinks, onDismiss: handleDismissRenames }}
           gitFeaturesEnabled={gitFeaturesEnabled}
           addRemote={{
@@ -1696,7 +1661,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             onZoomReset: zoom.zoomReset,
             onToggleThemeMode: handleToggleThemeMode,
             buildNumber,
-            onCheckForUpdates: handleCheckForUpdates,
             aiFeaturesEnabled,
             mcpStatus: mcpSetupDialog.status,
             onInstallMcp: mcpSetupDialog.openDialog,
@@ -1704,7 +1668,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
         />
         <DeleteProgressNotice count={deleteActions.pendingDeleteCount} />
         <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
-        <QuickOpenPalette open={dialogs.showQuickOpen} entries={visibleEntries} isLoading={vault.isLoading} onSelect={notes.handleSelectNote} onCreateNote={(title) => notes.handleCreateNote(title, 'Note', 'quick_open')} onClose={dialogs.closeQuickOpen} locale={appLocale} />
+        <QuickOpenPalette open={dialogs.showQuickOpen} entries={visibleEntries} isLoading={vault.isLoading} onSelect={notes.handleSelectNote} onCreateNote={(title) => notes.handleCreateNote(title, 'Note')} onClose={dialogs.closeQuickOpen} locale={appLocale} />
         <CommandPalette
           open={dialogs.showCommandPalette}
           commands={commands}
@@ -1789,14 +1753,10 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
         aiAgentsOnboarding,
         aiAgentsStatus,
         isOffline: networkStatus.isOffline,
-        isStartupLoading,
         locale: appLocale,
         noteWindowParams,
         onboarding,
         runtimeMissingVaultPath,
-        saveSettings,
-        settings,
-        settingsLoaded,
         shouldResumeFreshStartOnboarding,
         showMcpSetupDialog: mcpSetupDialog.open,
         setToastMessage,

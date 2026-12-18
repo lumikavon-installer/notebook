@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTrackedWikilinkInputTransform } from './wikilinkInputExtension'
-import { trackEvent } from '../lib/telemetry'
+import { createWikilinkInputTransform } from './wikilinkInputExtension'
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: vi.fn(),
-}))
 
 function createTransaction() {
   const transaction = {
@@ -60,7 +56,7 @@ function beforeInputEvent(overrides: Partial<InputEvent> = {}) {
 function runTransform(beforeText: string, event = beforeInputEvent()) {
   const transaction = createTransaction()
   const view = createView(beforeText, transaction)
-  const transform = createTrackedWikilinkInputTransform()
+  const transform = createWikilinkInputTransform()
   const result = transform.handleBeforeInput(event, { view: view as never })
   if (result) {
     view.dispatch(result.transaction)
@@ -81,7 +77,6 @@ describe('createWikilinkInputTransform', () => {
       type: 'wikilink',
     })
     expect(transaction.scrollIntoView).toHaveBeenCalledOnce()
-    expect(trackEvent).toHaveBeenCalledWith('wikilink_inserted', { trigger: 'typed' })
   })
 
   it('ignores empty, multiline, and pasted wikilink text', () => {

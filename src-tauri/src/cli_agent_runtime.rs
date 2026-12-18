@@ -1,9 +1,10 @@
 use crate::ai_agents::{AiAgentPermissionMode, AiAgentStreamEvent};
 use serde::Deserialize;
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
 
 mod json_line_stdout;
 mod line_stream;
@@ -30,6 +31,30 @@ pub struct AgentStreamRequest {
     #[serde(default)]
     pub vault_paths: Vec<String>,
     pub permission_mode: AiAgentPermissionMode,
+}
+
+impl AgentStreamRequest {
+    pub(crate) fn qualified_model_override(&self) -> Result<Option<&str>, String> {
+        let model = self
+            .model
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty());
+        if model.is_some_and(|id| !is_qualified_model_id(id)) {
+            return Err("Expected a provider/model ID for the selected agent model".into());
+        }
+        Ok(model)
+    }
+}
+
+pub(crate) fn is_qualified_model_id(id: &str) -> bool {
+    id.split_once('/').is_some_and(|(provider, model)| {
+        !provider.is_empty()
+            && !provider.starts_with('-')
+            && !provider.contains(':')
+            && !model.is_empty()
+            && !model.starts_with('/')
+    }) && !id.contains(|ch: char| ch.is_whitespace() || ch.is_control())
 }
 
 pub(crate) struct JsonLineRun {
@@ -118,16 +143,51 @@ fn push_unique_vault_path(paths: &mut Vec<String>, path: &str) {
 }
 
 pub(crate) fn version_for_binary(binary: &Path) -> Option<String> {
-    let target = command_target_avoiding_windows_cmd_shim(binary).ok()?;
-    let mut command = crate::hidden_command(&target.program);
-    configure_agent_command_environment(&mut command, binary);
-    command.args(&target.prefix_args);
-    command
+    agent_command(binary)
+        .ok()?
         .arg("--version")
         .output()
         .ok()
         .filter(|output| output.status.success())
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+pub(crate) fn agent_command(binary: &Path) -> Result<Command, String> {
+    let target = command_target_avoiding_windows_cmd_shim(binary)?;
+    let mut command = crate::hidden_command(&target.program);
+    configure_agent_command_environment(&mut command, binary);
+    command.args(&target.prefix_args);
+    Ok(command)
+}
+
+pub(crate) fn read_agent_model_list(command: &mut Command, timeout: Duration) -> Option<String> {
+    // A file lets the CLI write its full catalog while we wait for it to exit.
+    let mut stdout = tempfile::tempfile().ok()?;
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(stdout.try_clone().ok()?)
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => break,
+            Ok(Some(_)) => return None,
+            Ok(None) if started.elapsed() < timeout => {
+                std::thread::sleep(Duration::from_millis(10))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    stdout.rewind().ok()?;
+    let mut output = String::new();
+    stdout.read_to_string(&mut output).ok()?;
+    Some(output)
 }
 
 pub(crate) fn command_target_avoiding_windows_cmd_shim(
@@ -374,7 +434,7 @@ fn with_stdin_write_error(mut stderr_output: String, stdin_write_error: Option<S
 fn format_spawn_error(process_name: &str, error: &std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::NotFound {
         return format!(
-            "Failed to start {process_name}: the CLI or one of its runtime dependencies was not found. If it was installed with Homebrew, make sure /opt/homebrew/bin or /usr/local/bin contains the CLI and Node.js, then restart Tolaria. Details: {error}"
+            "Failed to start {process_name}: the CLI or one of its runtime dependencies was not found. If it was installed with Homebrew, make sure /opt/homebrew/bin or /usr/local/bin contains the CLI and Node.js, then restart notebook. Details: {error}"
         );
     }
 

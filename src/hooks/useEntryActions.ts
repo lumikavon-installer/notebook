@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { VaultEntry } from '../types'
 import { isMissingFrontmatterTargetError, type FrontmatterOpOptions } from './frontmatterOps'
-import { trackEvent } from '../lib/telemetry'
 import { findTypeDefinition } from '../utils/typeDefinitions'
 import type { ActionHistoryController, ActionHistoryEntry } from './useActionHistory'
 
@@ -376,7 +375,6 @@ function createArchiveTransition(input: StateTransitionInput): ArchiveTransition
 
 async function runArchiveTransition(deps: ArchiveActionDeps, transition: ArchiveTransition): Promise<void> {
   deps.updateEntry(transition.path, { archived: transition.after })
-  trackEvent(transition.eventName)
   deps.setToastMessage(transition.toast)
   const persistPromise = persistBooleanProperty(deps, transition.path, '_archived', transition.after)
   const cleanupHistory = recordArchiveHistory(deps, transition, persistPromise)
@@ -576,7 +574,6 @@ async function runFavoriteTransition(
   transition: FavoriteTransition,
   applyFavoriteState: FavoriteReplay,
 ): Promise<void> {
-  trackEvent(transition.eventName)
   deps.updateEntry(transition.path, transition.after)
   const persistPromise = persistFavoriteFrontmatter(deps, transition.path, transition.after)
   const cleanupHistory = recordFavoriteHistory(deps, transition, applyFavoriteState, persistPromise)
@@ -663,7 +660,6 @@ function useOrganizedAction({
 async function runOrganizedTransition(deps: EntryStateActionDeps, transition: StateTransitionInput): Promise<boolean> {
   const action = createOrganizedTransition(transition)
   deps.updateEntry(transition.path, { organized: transition.after })
-  trackEvent(action.eventName)
   const persistPromise = persistBooleanProperty(deps, transition.path, '_organized', transition.after)
   const cleanupHistory = recordBooleanStateHistory(deps, {
     id: `${action.idPrefix}:${transition.path}:${Date.now()}`,

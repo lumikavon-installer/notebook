@@ -1,7 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
 @import "tw-animate-css";
 @import "./styles/palette.css";
 @import "./styles/syntax-colors.css";
+
+@source "../index.html";
+@source "../packages";
+@source "../apps/web/src";
 
 /* ============================================================
    Theme Variables — app-owned light/dark contract

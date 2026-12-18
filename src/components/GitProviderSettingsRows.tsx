@@ -3,11 +3,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { createTranslator } from '../lib/i18n'
-import {
-  trackGitProviderChanged,
-  trackGitProviderTested,
-  trackGitWslDistroChanged,
-} from '../lib/productAnalytics'
 import type { GitProviderId, GitProviderProbe, GitProviderStatus } from '../types'
 import { SelectControl, SettingsRow } from './SettingsControls'
 
@@ -184,7 +179,6 @@ function selectDefaultWslDistro(
 
 interface ChangeGitProviderOptions {
   clearResult: () => void
-  currentProvider: GitProviderId
   setDistro: (value: string | null) => void
   setProvider: (value: GitProviderId) => void
   value: string
@@ -192,13 +186,11 @@ interface ChangeGitProviderOptions {
 
 function changeGitProvider({
   clearResult,
-  currentProvider,
   setDistro,
   setProvider,
   value,
 }: ChangeGitProviderOptions) {
   const nextProvider: GitProviderId = value === 'wsl' ? 'wsl' : 'native'
-  if (nextProvider !== currentProvider) trackGitProviderChanged(nextProvider)
   setProvider(nextProvider)
   clearResult()
   if (nextProvider === 'native') setDistro(null)
@@ -206,12 +198,10 @@ function changeGitProvider({
 
 function changeWslDistro(
   value: string,
-  currentDistro: string | null,
   setDistro: (value: string | null) => void,
   clearResult: () => void,
 ) {
   const nextDistro = value === DEFAULT_WSL_DISTRO_VALUE ? null : value
-  if (nextDistro !== currentDistro) trackGitWslDistroChanged(nextDistro !== null)
   clearResult()
   setDistro(nextDistro)
 }
@@ -243,7 +233,6 @@ export function GitProviderSettingsRows({
   const handleProviderChange = (value: string) => {
     changeGitProvider({
       clearResult: clearProviderTestResult,
-      currentProvider: gitProvider,
       setDistro: setGitWslDistro,
       setProvider: setGitProvider,
       value,
@@ -251,7 +240,7 @@ export function GitProviderSettingsRows({
   }
 
   const handleDistroChange = (value: string) => {
-    changeWslDistro(value, gitWslDistro, setGitWslDistro, clearProviderTestResult)
+    changeWslDistro(value, setGitWslDistro, clearProviderTestResult)
   }
 
   const handleTestProvider = async () => {
@@ -259,7 +248,6 @@ export function GitProviderSettingsRows({
     setProviderTestResult(null)
     const result = await testSelectedProvider(gitProvider, gitWslDistro, t)
     setProviderTestResult(result)
-    trackGitProviderTested(gitProvider, result.available)
     setTestingProvider(false)
   }
 

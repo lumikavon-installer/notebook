@@ -44,7 +44,6 @@ type RichEditorTransformOnlyRecoveryReason =
   | 'invalid_insertion_depth'
   | 'mismatched_transaction'
   | 'null_fragment_append'
-  | 'stale_transaction'
   | 'transform_error'
 
 export type BlockNoteRenderRecoveryReason =
@@ -56,9 +55,7 @@ export type RichEditorTransformRecoveryReason =
   | RichEditorTransformOnlyRecoveryReason
 
 type RichEditorRecoverySurface = 'render' | 'transform'
-type StaticTransformRecoveryReason = Exclude<RichEditorTransformRecoveryReason, 'stale_transaction'>
-type StaticTransformOnlyRecoveryReason = Exclude<RichEditorTransformOnlyRecoveryReason, 'stale_transaction'>
-type RichEditorRecoveryReason = BlockNoteRenderRecoveryReason | StaticTransformRecoveryReason
+type RichEditorRecoveryReason = BlockNoteRenderRecoveryReason | RichEditorTransformRecoveryReason
 
 interface RecoveryErrorMatcherBase<Reason, Surfaces extends readonly RichEditorRecoverySurface[]> {
   matches: (error: unknown) => boolean
@@ -70,7 +67,7 @@ interface RecoveryErrorMatcherBase<Reason, Surfaces extends readonly RichEditorR
 type RecoveryErrorMatcher =
   | RecoveryErrorMatcherBase<RichEditorSharedRecoveryReason, readonly ['render', 'transform']>
   | RecoveryErrorMatcherBase<BlockNoteRenderOnlyRecoveryReason, readonly ['render']>
-  | RecoveryErrorMatcherBase<StaticTransformOnlyRecoveryReason, readonly ['transform']>
+  | RecoveryErrorMatcherBase<RichEditorTransformOnlyRecoveryReason, readonly ['transform']>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -287,7 +284,7 @@ export function classifyRichEditorRecoveryError(
 export function classifyRichEditorRecoveryError(
   error: unknown,
   surface: 'transform',
-): StaticTransformRecoveryReason | null
+): RichEditorTransformRecoveryReason | null
 export function classifyRichEditorRecoveryError(
   error: unknown,
   surface: RichEditorRecoverySurface,

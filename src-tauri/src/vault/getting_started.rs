@@ -5,8 +5,17 @@ use std::path::{Path, PathBuf};
 pub const GETTING_STARTED_REPO_URL: &str =
     "https://github.com/refactoringhq/tolaria-getting-started.git";
 
-/// Default location for the Getting Started vault.
+/// Configured default vault path. Resolving it does not create a directory.
 pub fn default_vault_path() -> Result<PathBuf, String> {
+    #[cfg(windows)]
+    return Ok(PathBuf::from(r"D:\@note"));
+
+    #[cfg(not(windows))]
+    getting_started_vault_path()
+}
+
+/// Default target for an explicit Getting Started template clone.
+pub fn getting_started_vault_path() -> Result<PathBuf, String> {
     documents_dir()
         .map(|d| d.join("Getting Started"))
         .ok_or_else(|| "Could not determine Documents directory".to_string())
@@ -21,24 +30,22 @@ const GETTING_STARTED_TEMPLATE_MARKERS: [&str; 2] = ["welcome.md", "views/active
 
 /// Check whether a vault path exists on disk.
 pub fn vault_exists(path: &str) -> bool {
-    let default_path = default_vault_path().ok();
-    vault_exists_with_default_path(Path::new(path), default_path.as_deref())
+    let path = Path::new(path);
+    #[cfg(windows)]
+    if default_vault_path().is_ok_and(|default_path| path == default_path) {
+        return fs::read_dir(path).is_ok();
+    }
+
+    let template_path = getting_started_vault_path().ok();
+    vault_exists_with_template_path(path, template_path.as_deref())
 }
 
-fn vault_exists_with_default_path(path: &Path, default_path: Option<&Path>) -> bool {
+fn vault_exists_with_template_path(path: &Path, template_path: Option<&Path>) -> bool {
     if !path.is_dir() {
         return false;
     }
 
-    if !is_canonical_getting_started_path(path, default_path) {
-        return true;
-    }
-
-    canonical_getting_started_vault_exists(path)
-}
-
-fn is_canonical_getting_started_path(path: &Path, default_path: Option<&Path>) -> bool {
-    default_path.is_some_and(|candidate| candidate == path)
+    template_path != Some(path) || canonical_getting_started_vault_exists(path)
 }
 
 fn canonical_getting_started_vault_exists(path: &Path) -> bool {
@@ -678,11 +685,18 @@ mod tests {
         assert!(dest.join("note.md").exists());
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn test_default_vault_path_appends_getting_started() {
         let path = default_vault_path().unwrap();
         let path_str = path.to_string_lossy();
         assert!(path_str.ends_with("Getting Started"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_windows_default_vault_path_is_note() {
+        assert_eq!(default_vault_path(), Ok(PathBuf::from(r"D:\@note")));
     }
 
     #[test]
@@ -700,7 +714,7 @@ mod tests {
 
         write_tolaria_config_files(&default_path);
 
-        assert!(!vault_exists_with_default_path(
+        assert!(!vault_exists_with_template_path(
             default_path.as_path(),
             Some(default_path.as_path())
         ));
@@ -710,11 +724,11 @@ mod tests {
     fn test_non_canonical_vault_path_stays_permissive() {
         let dir = tempfile::TempDir::new().unwrap();
         let default_path = dir.path().join("Getting Started");
-        let other_vault_path = dir.path().join("Existing Vault");
+        let other_vault_path = dir.path().join("@note");
 
         fs::create_dir_all(&other_vault_path).unwrap();
 
-        assert!(vault_exists_with_default_path(
+        assert!(vault_exists_with_template_path(
             other_vault_path.as_path(),
             Some(default_path.as_path())
         ));
@@ -753,7 +767,7 @@ mod tests {
         create_getting_started_vault_from_repo(default_path.as_path(), source.to_str().unwrap())
             .unwrap();
 
-        assert!(vault_exists_with_default_path(
+        assert!(vault_exists_with_template_path(
             default_path.as_path(),
             Some(default_path.as_path())
         ));

@@ -83,7 +83,6 @@ describe('useNoteCreation hook', () => {
 
     await act(async () => {
       result.current.handleCreateNoteImmediate(undefined, {
-        creationPath: 'folder_header',
         folderPath: 'Projects/2026 Planning',
         vaultPath: '/Users/luca/Team',
       })
@@ -268,7 +267,7 @@ describe('useNoteCreation hook', () => {
     const { result } = renderHook(() => useNoteCreation(makeConfig(), tabDeps))
 
     await act(async () => {
-      result.current.handleCreateNoteImmediate(undefined, { creationPath: 'cmd_sheet', format: 'sheet' })
+      result.current.handleCreateNoteImmediate(undefined, { format: 'sheet' })
       await flushImmediateCreate()
     })
 

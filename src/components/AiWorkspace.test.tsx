@@ -15,6 +15,7 @@ import { resetVaultConfigStore } from '../utils/vaultConfigStore'
 import type { VaultEntry } from '../types'
 import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
 import { setPreferredAgentModel } from '../lib/aiAgentModels'
+import { AiSidePanelPersistenceContext } from '../lib/aiSidePanelPreferences'
 
 let mockedAgentStatus: AgentStatus = 'idle'
 let mockMessages: ReturnType<typeof import('../hooks/useCliAiAgent').useCliAiAgent>['messages'] = []
@@ -174,6 +175,10 @@ function contextReadyControllerCalls(): unknown[] {
     const call = args as { activeEntry?: unknown; entries?: unknown[] }
     return call.activeEntry !== null && call.activeEntry !== undefined && Array.isArray(call.entries)
   })
+}
+
+function MainAiSidePanel({ children }: { children: ReactNode }) {
+  return <AiSidePanelPersistenceContext.Provider value={true}>{children}</AiSidePanelPersistenceContext.Provider>
 }
 
 describe('AiWorkspace', () => {
@@ -413,7 +418,8 @@ describe('AiWorkspace', () => {
   })
 
   it('restores the last resized side panel width when reopened', () => {
-    const { unmount } = render(<AiWorkspace open mode="side" aiAgentsStatus={installedStatuses()} aiModelProviders={providers} vaultPath="/tmp/vault" onClose={vi.fn()} />)
+    const panel = <AiWorkspace open mode="side" aiAgentsStatus={installedStatuses()} aiModelProviders={providers} vaultPath="/tmp/vault" onClose={vi.fn()} />
+    const { unmount } = render(panel, { wrapper: MainAiSidePanel })
 
     const workspace = screen.getByTestId('ai-workspace')
     fireEvent.mouseDown(screen.getByTestId('ai-workspace-left-resize'), { clientX: 100, clientY: 20 })
@@ -422,7 +428,7 @@ describe('AiWorkspace', () => {
     expect(workspace).toHaveStyle({ width: '420px' })
 
     unmount()
-    render(<AiWorkspace open mode="side" aiAgentsStatus={installedStatuses()} aiModelProviders={providers} vaultPath="/tmp/vault" onClose={vi.fn()} />)
+    render(panel, { wrapper: MainAiSidePanel })
 
     expect(screen.getByTestId('ai-workspace')).toHaveStyle({ width: '420px' })
   })
@@ -538,7 +544,7 @@ describe('AiWorkspace', () => {
       trigger.focus()
       fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     })
-    const menu = await screen.findByRole('menu')
+    const menu = await screen.findByRole('listbox')
 
     expect(within(menu).getByText('Local models')).toBeTruthy()
     expect(within(menu).getByText('API models')).toBeTruthy()
@@ -577,7 +583,7 @@ describe('AiWorkspace', () => {
       trigger.focus()
       fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     })
-    fireEvent.click(within(await screen.findByRole('menu')).getByText('GPT-5.6 Sol'))
+    fireEvent.click(within(await screen.findByRole('listbox')).getByText('GPT-5.6 Sol'))
 
     await waitFor(() => {
       expect(onConversationSettingsChange).toHaveBeenLastCalledWith([
@@ -585,6 +591,144 @@ describe('AiWorkspace', () => {
       ])
     })
     expect(controllerCalls.at(-1)).toEqual(expect.objectContaining({ model: 'gpt-5.6-sol' }))
+  })
+
+  it('filters model choices by display name, canonical ID, provider, and agent', async () => {
+    const onConversationSettingsChange = vi.fn()
+    render(<AiWorkspace
+      open
+      mode="side"
+      aiAgentsStatus={installedStatuses()}
+      aiModelProviders={providers}
+      defaultAiAgent="codex"
+      vaultPath="/tmp/vault"
+      onClose={vi.fn()}
+      onConversationSettingsChange={onConversationSettingsChange}
+    />)
+
+    const trigger = screen.getByTestId('ai-workspace-target-trigger')
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'false'))
+    onConversationSettingsChange.mockClear()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const search = screen.getByRole('combobox', { name: 'Search' })
+    expect(search).toHaveFocus()
+    const list = within(screen.getByRole('listbox'))
+    expect(list.getByRole('option', { name: 'Codex, Agent default', selected: true })).toBeVisible()
+
+    fireEvent.change(search, { target: { value: 'claude code' } })
+    expect(list.getByRole('option', { name: 'Claude Code, Agent default' })).toBeVisible()
+    expect(list.queryByRole('option', { name: 'Codex, Agent default' })).toBeNull()
+
+    fireEvent.change(search, { target: { value: 'Gpt-5.6 Ter' } })
+    expect(list.getByRole('option', { name: 'Codex, GPT-5.6 Terra' })).toBeVisible()
+
+    fireEvent.change(search, { target: { value: 'openai/gpt-4.1' } })
+    expect(list.getAllByRole('option')).toHaveLength(1)
+    expect(list.getByRole('option', { name: 'OpenAI · GPT-4.1' })).toBeVisible()
+
+    fireEvent.change(search, { target: { value: 'no such model' } })
+    expect(within(screen.getByRole('dialog', { name: 'AI target' })).getByRole('status')).toHaveTextContent('No results')
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onConversationSettingsChange).not.toHaveBeenCalled()
+
+    fireEvent.change(search, { target: { value: 'codex gpt-5.6-' } })
+    const choices = list.getAllByRole('option')
+    const intendedChoice = choices[1]
+    expect(intendedChoice).toBeDefined()
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(search).toHaveAttribute('aria-activedescendant', intendedChoice.id)
+    fireEvent.keyDown(search, { key: 'ArrowUp' })
+    expect(search).toHaveAttribute('aria-activedescendant', choices[0].id)
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onConversationSettingsChange).toHaveBeenCalledOnce()
+    expect(trigger).toHaveAccessibleName(`AI target: Codex, Model: ${intendedChoice.textContent}`)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('keeps the search outside the scrollable list and selects late entries in a large catalog', async () => {
+    const provider = {
+      ...providers[1],
+      id: 'catalog-provider',
+      name: 'Catalog Provider',
+      models: Array.from({ length: 240 }, (_, index) => ({
+        ...providers[1].models[0],
+        id: `opaque-${index}`,
+        display_name: `Model ${index}`,
+      })),
+    }
+    render(<AiWorkspace open mode="side" aiAgentsStatus={installedStatuses()} aiModelProviders={[provider]} vaultPath="/tmp/vault" onClose={vi.fn()} />)
+
+    const trigger = screen.getByTestId('ai-workspace-target-trigger')
+    fireEvent.click(trigger)
+    const search = screen.getByRole('combobox', { name: 'Search' })
+    const list = screen.getByRole('listbox')
+    expect(screen.getByRole('dialog', { name: 'AI target' })).toHaveClass('max-h-[min(20rem,var(--radix-popover-content-available-height))]')
+    expect(list).toHaveClass('overflow-y-auto')
+    expect(list).not.toContainElement(search)
+    expect(within(list).getByText('Catalog Provider · Model 239')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'CATALOG-PROVIDER/opaque-239' } })
+    fireEvent.click(within(list).getByRole('option', { name: 'Catalog Provider · Model 239' }))
+    expect(trigger).toHaveAccessibleName('AI target: Catalog Provider · Model 239')
+
+    fireEvent.click(trigger)
+    const reopenedSearch = await screen.findByRole('combobox', { name: 'Search' })
+    expect(reopenedSearch).toHaveValue('')
+    expect(within(screen.getByRole('listbox')).getByRole('option', { selected: true })).toHaveTextContent('Model 239')
+    fireEvent.keyDown(reopenedSearch, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it.each([
+    { agent: 'opencode', label: 'OpenCode', model: 'openai/gpt-5.4' },
+    { agent: 'pi', label: 'Pi', model: 'openai/gpt-4.1' },
+  ] as const)('switches $label between a provider model and the agent default', async ({ agent, label, model }) => {
+    const onConversationSettingsChange = vi.fn()
+    render(
+      <AiWorkspace
+        open
+        mode="side"
+        aiAgentsStatus={{ ...installedStatuses(), [agent]: createAiAgentAvailability('installed', '1.0.0') }}
+        defaultAiAgent={agent}
+        conversationSettings={[{
+          id: 'provider-model-chat',
+          title: 'Provider model chat',
+          target_id: null,
+          model_id: null,
+          archived: false,
+        }]}
+        vaultPath="/tmp/vault"
+        onClose={vi.fn()}
+        onConversationSettingsChange={onConversationSettingsChange}
+      />,
+    )
+
+    const trigger = await screen.findByTestId('ai-workspace-target-trigger')
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'false'))
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const menu = within(await screen.findByRole('listbox'))
+    expect(menu.getAllByRole('option')[0]).toHaveAccessibleName(`${label}, Agent default`)
+    const modelChoice = menu.getByRole('option', { name: `${label}, ${model}` })
+    fireEvent.click(modelChoice)
+
+    await waitFor(() => expect(trigger).toHaveAccessibleName(`AI target: ${label}, Model: ${model}`))
+    expect(onConversationSettingsChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ target_id: `agent:${agent}`, model_id: model }),
+    ])
+    expect(controllerCalls.at(-1)).toEqual(expect.objectContaining({ model }))
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', {
+      name: `${label}, Agent default`,
+    }))
+
+    await waitFor(() => expect(trigger).toHaveAccessibleName(`AI target: ${label}, Model: Agent default`))
+    expect(onConversationSettingsChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ target_id: `agent:${agent}`, model_id: null }),
+    ])
+    expect(controllerCalls.at(-1)).toEqual(expect.objectContaining({ model: undefined }))
   })
 
   it('combines installed agents and their models in one composer selector', async () => {
@@ -618,7 +762,7 @@ describe('AiWorkspace', () => {
       trigger.focus()
       fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     })
-    const menu = await screen.findByRole('menu')
+    const menu = await screen.findByRole('listbox')
     expect(within(menu).getByText('Claude Code')).toBeTruthy()
     expect(within(menu).getByText('Codex')).toBeTruthy()
     fireEvent.click(within(menu).getByText('GPT-5.6 Sol'))
@@ -665,7 +809,7 @@ describe('AiWorkspace', () => {
       targetTrigger.focus()
       fireEvent.keyDown(targetTrigger, { key: 'ArrowDown' })
     })
-    fireEvent.click(within(await screen.findByRole('menu')).getByText('Sonnet'))
+    fireEvent.click(within(await screen.findByRole('listbox')).getByText('Sonnet'))
     await waitFor(() => {
       expect(screen.getByTestId('ai-workspace-target-trigger')).toHaveAccessibleName('AI target: Claude Code, Model: Sonnet')
     })
@@ -675,7 +819,7 @@ describe('AiWorkspace', () => {
       claudeTrigger.focus()
       fireEvent.keyDown(claudeTrigger, { key: 'ArrowDown' })
     })
-    fireEvent.click(within(await screen.findByRole('menu')).getByText('GPT-5.6 Terra'))
+    fireEvent.click(within(await screen.findByRole('listbox')).getByText('GPT-5.6 Terra'))
     await waitFor(() => {
       expect(screen.getByTestId('ai-workspace-target-trigger')).toHaveAccessibleName('AI target: Codex, Model: GPT-5.6 Terra')
     })
@@ -772,10 +916,11 @@ describe('AiWorkspace', () => {
         vaultPath="/tmp/vault"
         onClose={vi.fn()}
       />,
+      { wrapper: MainAiSidePanel },
     )
 
     expect(screen.getByTestId('ai-workspace')).toHaveStyle({ minWidth: '320px', width: '320px' })
-    expect(await screen.findByTestId('ai-workspace-target-trigger')).toHaveClass('min-w-0', 'flex-1')
+    expect(await screen.findByTestId('ai-workspace-target-trigger')).toHaveClass('min-w-0', 'shrink')
     expect(screen.queryByTestId('ai-workspace-model-trigger')).toBeNull()
     expect(screen.getByTestId('ai-workspace-composer-controls')).toHaveClass('flex', 'items-center', 'overflow-hidden')
   })
@@ -807,8 +952,8 @@ describe('AiWorkspace', () => {
       trigger.focus()
       fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     })
-    const menu = await screen.findByRole('menu')
-    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Codex, Agent default' }))
+    const menu = await screen.findByRole('listbox')
+    fireEvent.click(within(menu).getByRole('option', { name: 'Codex, Agent default' }))
 
     await waitFor(() => {
       expect(onActiveTargetChange).toHaveBeenLastCalledWith(expect.objectContaining({

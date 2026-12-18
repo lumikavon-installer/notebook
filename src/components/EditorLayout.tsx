@@ -18,7 +18,6 @@ import type {
 	WorkspaceIdentity,
 } from "../types";
 import type { NoteListItem } from "../utils/ai-context";
-import type { NotePdfExportSource } from "../utils/notePdfExport";
 import { EditorContent } from "./EditorContent";
 import { EditorMemoryProbe } from "./EditorMemoryProbe";
 import { EditorRightPanel } from "./EditorRightPanel";
@@ -82,6 +81,7 @@ function EditorEmptyState({ locale = "en" }: { locale?: AppLocale }) {
 }
 
 interface EditorLayoutProps {
+	rootRef?: React.Ref<HTMLDivElement>;
 	tabs: Tab[];
 	activeTabPath: string | null;
 	activeTab: Tab | null;
@@ -180,7 +180,7 @@ interface EditorLayoutProps {
 	onUnsupportedAiPaste?: (message: string) => void;
 	onImageImportError?: ImageImportErrorHandler;
 	locale?: AppLocale;
-	onExportPdf?: (source?: NotePdfExportSource) => void;
+	onExportPdf?: () => void;
 }
 
 type EditorPanelResizeProps = Pick<
@@ -223,7 +223,7 @@ function editorNoteActions(options: EditorLayoutProps) {
 		onCopyFilePath: options.onCopyFilePath,
 		onCopyDeepLink: options.onCopyDeepLink,
 		onCopyGitUrl: options.onCopyGitUrl,
-		onExportPdf: () => options.onExportPdf?.("breadcrumb"),
+		onExportPdf: () => options.onExportPdf?.(),
 		onDeleteNote: options.onDeleteNote,
 		onArchiveNote: options.onArchiveNote,
 		onUnarchiveNote: options.onUnarchiveNote,
@@ -338,9 +338,9 @@ function EditorInspector({ options }: { options: EditorLayoutProps }) {
 	);
 }
 
-export function EditorLayout(options: EditorLayoutProps) {
+export function EditorLayout({ rootRef, ...options }: EditorLayoutProps) {
 	return (
-		<div className="editor flex flex-col min-h-0 overflow-hidden bg-background text-foreground">
+		<div ref={rootRef} className="editor flex flex-col min-h-0 overflow-hidden bg-background text-foreground">
 			<div className="relative flex flex-1 min-h-0">
 				<EditorMainSurface options={options} />
 				<EditorPanelResize

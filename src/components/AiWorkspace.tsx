@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { AiSidePanelPersistenceContext, readAiSidePanelPreference, writeAiSidePanelPreference } from '../lib/aiSidePanelPreferences'
+import { agentTargetId } from '../lib/aiTargets'
 import { translate } from '../lib/i18n'
 import { ConversationSession } from './AiWorkspaceConversationSession'
 import { WorkspaceResizeHandles } from './AiWorkspaceResizeHandles'
@@ -20,15 +22,23 @@ export type { AiConversation } from './aiWorkspaceConversations'
 
 function SideAiWorkspaceLayout({
   model,
+  persistSidePanel,
   sizing,
   workspace,
 }: {
   model: AiWorkspaceModel
+  persistSidePanel: boolean
   sizing: AiWorkspaceSizing
   workspace: ResolvedAiWorkspaceProps
 }) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(() => persistSidePanel && readAiSidePanelPreference('expanded') === 'true')
   const [headerSeparated, setHeaderSeparated] = useState(false)
+
+  function toggleExpanded() {
+    const nextExpanded = !expanded
+    setExpanded(nextExpanded)
+    if (persistSidePanel) writeAiSidePanelPreference('expanded', nextExpanded)
+  }
 
   return (
     <aside
@@ -52,7 +62,7 @@ function SideAiWorkspaceLayout({
           onRename={model.renameConversation}
           onReorder={model.reorderConversation}
           onSelect={model.setActiveId}
-          onToggleExpanded={() => setExpanded((current) => !current)}
+          onToggleExpanded={toggleExpanded}
           separated={headerSeparated}
           statuses={model.statuses}
         />
@@ -67,9 +77,10 @@ function SideAiWorkspaceLayout({
 }
 
 function AiWorkspaceLayout({ model, workspace }: { model: AiWorkspaceModel; workspace: ResolvedAiWorkspaceProps }) {
-  const sizing = useAiWorkspaceSizing(workspace.mode)
+  const persistSidePanel = useContext(AiSidePanelPersistenceContext)
+  const sizing = useAiWorkspaceSizing(workspace.mode, persistSidePanel)
   if (workspace.mode === 'side') {
-    return <SideAiWorkspaceLayout model={model} sizing={sizing} workspace={workspace} />
+    return <SideAiWorkspaceLayout model={model} persistSidePanel={persistSidePanel} sizing={sizing} workspace={workspace} />
   }
 
   return (
@@ -149,7 +160,13 @@ function ConversationSessions({
             onOpenNote={workspace.onOpenNote}
             onPopOut={workspace.onPopOut}
             onRestoreVaultAiGuidance={workspace.onRestoreVaultAiGuidance}
-            onSelectModel={(modelId) => model.setConversationModel(conversation.id, modelId)}
+            onSelectModel={(modelId, agentId) => {
+              if (agentId) {
+                model.setConversationTarget(conversation.id, agentTargetId(agentId), modelId)
+              } else {
+                model.setConversationModel(conversation.id, modelId)
+              }
+            }}
             onSelectTarget={(targetId) => model.setConversationTarget(conversation.id, targetId)}
             onStatusChange={model.handleStatusChange}
             onPromptSubmitted={model.markConversationActivity}

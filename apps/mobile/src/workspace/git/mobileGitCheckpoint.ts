@@ -8,7 +8,6 @@ import type { ActiveVault } from './useManagedVaultCatalog'
 export async function checkpointAndAcknowledgeMobileGitVault(options: {
   acknowledgePending: (checkpoint: number) => void
   author: GitAuthor
-  captureCommit: () => void
   connection: ReturnType<typeof managedGitConnection>
   message: string
   pendingCheckpoint: () => number
@@ -21,7 +20,6 @@ export async function checkpointAndAcknowledgeMobileGitVault(options: {
     () => createGitVault(options.connection).checkpoint(options.author, options.message),
   )
   options.acknowledgePending(pendingCheckpoint)
-  if (result.changedFiles > 0) options.captureCommit()
   return result
 }
 
@@ -29,7 +27,6 @@ export function createMobileGitCommitTask(options: {
   active: ActiveVault
   acknowledgePending: (checkpoint: number) => void
   author: GitAuthor
-  captureCommit: () => void
   connection: ReturnType<typeof managedGitConnection> | null
   message: string
   pendingCheckpoint: () => number
@@ -43,7 +40,6 @@ export function createMobileGitCommitTask(options: {
     const result = await checkpointAndAcknowledgeMobileGitVault({
       acknowledgePending: options.acknowledgePending,
       author: options.author,
-      captureCommit: options.captureCommit,
       connection: options.connection,
       message: options.message,
       pendingCheckpoint: options.pendingCheckpoint,

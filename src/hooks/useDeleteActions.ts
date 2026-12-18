@@ -1,7 +1,6 @@
 import { startTransition, useCallback, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
-import { trackEvent } from '../lib/telemetry'
 import { deleteRemoteNotes, hasRemoteVault } from '../lib/remoteNotes'
 
 interface ConfirmDeleteState {
@@ -123,9 +122,6 @@ function useDeleteRunner({
       const deletedPaths = await runDeleteCommand(paths, resolveVaultPathForPath)
       const deletedCount = deletedPaths.length
 
-      if (deletedCount > 0) {
-        trackEvent('note_deleted')
-      }
 
       if (deletedCount !== paths.length) {
         await reconcileDeleteFailure()

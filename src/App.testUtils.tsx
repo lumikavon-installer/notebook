@@ -10,7 +10,6 @@ import {
 import type { ReactElement } from "react";
 import { beforeEach, expect, vi } from "vitest";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { useUpdater } from "./hooks/useUpdater";
 import { DEFAULT_VAULTS } from "./hooks/useVaultSwitcher";
 import { isTauri } from "./mock-tauri";
 import type { Settings } from "./types";
@@ -166,10 +165,6 @@ export const expectedDefaultVaultPath =
 export function createSettings(overrides: Partial<Settings> = {}): Settings {
 	return {
 		auto_pull_interval_minutes: null,
-		telemetry_consent: true,
-		crash_reporting_enabled: null,
-		analytics_enabled: null,
-		anonymous_id: null,
 		release_channel: null,
 		...overrides,
 	};
@@ -400,27 +395,6 @@ vi.mock("./utils/streamAiAgent", () => ({
 	streamAiAgent: vi.fn(async () => {}),
 }));
 
-vi.mock("./hooks/useUpdater", async () => {
-	const actual =
-		await vi.importActual<typeof import("./hooks/useUpdater")>(
-			"./hooks/useUpdater",
-		);
-
-	return {
-		...actual,
-		useUpdater: vi.fn(() => ({
-			status: { state: "idle" },
-			actions: {
-				checkForUpdates: vi.fn(async () => ({ kind: "up-to-date" })),
-				startDownload: vi.fn(),
-				openReleaseNotes: vi.fn(),
-				dismiss: vi.fn(),
-			},
-		})),
-		restartApp: vi.fn(),
-	};
-});
-
 export const AI_AGENTS_ONBOARDING_DISMISSED_STORAGE_NAME =
 	"tolaria:ai-agents-onboarding-dismissed";
 export const CLAUDE_CODE_ONBOARDING_DISMISSED_STORAGE_NAME =
@@ -437,24 +411,6 @@ export function render(
 	});
 }
 
-export function createMockUpdaterResult(
-	checkForUpdates: () => Promise<
-		| { kind: "up-to-date" }
-		| { kind: "available"; version: string; displayVersion: string }
-		| { kind: "error"; message: string }
-	> = async () => ({ kind: "up-to-date" }),
-) {
-	return {
-		status: { state: "idle" as const },
-		actions: {
-			checkForUpdates,
-			startDownload: vi.fn(),
-			openReleaseNotes: vi.fn(),
-			dismiss: vi.fn(),
-		},
-	};
-}
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	resetMockCommandResults();
@@ -462,7 +418,6 @@ beforeEach(() => {
 		resolveMockCommandResult(cmd, args),
 	);
 	vi.mocked(isTauri).mockReturnValue(false);
-	vi.mocked(useUpdater).mockReturnValue(createMockUpdaterResult());
 	localStorage.clear();
 	window.history.replaceState({}, "", "/");
 	localStorage.setItem(CLAUDE_CODE_ONBOARDING_DISMISSED_STORAGE_NAME, "1");

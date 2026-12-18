@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from 'react'
-import type { AiWorkspaceMode } from '../components/aiWorkspaceSizing'
 import type { AiAgentId } from '../lib/aiAgents'
 import {
   AGENT_DEFAULT_MODEL_ID,
@@ -7,8 +6,7 @@ import {
   type AiAgentModelCatalog,
   type AiAgentModelOption,
 } from '../lib/aiAgentModels'
-import { setPreferredAgentModel } from '../lib/aiAgentModelPreferences'
-import { trackAiAgentModelFallback, trackAiAgentModelSelected } from '../lib/productAnalytics'
+import { preferredAgentModel, setPreferredAgentModel } from '../lib/aiAgentModelPreferences'
 
 export interface AgentModelSelection {
   agentId: AiAgentId | null
@@ -65,9 +63,8 @@ interface UseAiAgentModelActionsOptions {
   addLocalMarker: (message: string) => void
   disabled: boolean
   fallbackMessage: string
-  onSelectModel: (modelId: string | null) => void
+  onSelectModel: (modelId: string | null, agentId?: AiAgentId) => void
   selection: AgentModelSelection
-  surface: AiWorkspaceMode
 }
 
 export function useAiAgentModelActions({
@@ -76,7 +73,6 @@ export function useAiAgentModelActions({
   fallbackMessage,
   onSelectModel,
   selection,
-  surface,
 }: UseAiAgentModelActionsOptions): (agentId: AiAgentId, modelId: string) => void {
   const fallbackModelRef = useRef<string | null>(null)
   useEffect(() => {
@@ -86,9 +82,10 @@ export function useAiAgentModelActions({
     }
     if (fallbackModelRef.current === selection.unavailableModelId) return
     fallbackModelRef.current = selection.unavailableModelId
-    setPreferredAgentModel(selection.agentId, null)
+    if (preferredAgentModel(selection.agentId) === selection.unavailableModelId) {
+      setPreferredAgentModel(selection.agentId, null)
+    }
     onSelectModel(null)
-    trackAiAgentModelFallback(selection.agentId, 'unavailable')
     addLocalMarker(fallbackMessage)
   }, [addLocalMarker, fallbackMessage, onSelectModel, selection.agentId, selection.unavailableModelId])
 
@@ -96,7 +93,6 @@ export function useAiAgentModelActions({
     if (disabled) return
     const normalized = modelId.trim() || null
     setPreferredAgentModel(agentId, normalized)
-    onSelectModel(normalized)
-    trackAiAgentModelSelected(agentId, normalized === null, surface)
-  }, [disabled, onSelectModel, surface])
+    onSelectModel(normalized, agentId)
+  }, [disabled, onSelectModel])
 }

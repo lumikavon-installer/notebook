@@ -11,8 +11,6 @@ import {
 	TOUCH_INPUT_QUERY,
 } from "./touchInput";
 
-const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock("./telemetry", () => ({ trackEvent }));
 
 interface PointerInit {
 	pointerType?: string;
@@ -85,15 +83,11 @@ function recordContextMenus(target: Element): MouseEvent[] {
 describe("installTouchInput", () => {
 	let media: MediaQueriesStub;
 	let uninstall: () => void;
-	let opened: string[];
 
 	beforeEach(() => {
 		vi.useFakeTimers();
 		media = stubMediaQueries({ [TOUCH_INPUT_QUERY]: true });
-		opened = [];
-		uninstall = installTouchInput(window, (surface) => {
-			opened.push(surface);
-		});
+		uninstall = installTouchInput(window);
 	});
 
 	afterEach(() => {
@@ -129,7 +123,6 @@ describe("installTouchInput", () => {
 		expect([menus[0].clientX, menus[0].clientY, menus[0].button]).toEqual([
 			30, 40, 2,
 		]);
-		expect(opened).toEqual(["note_list"]);
 	});
 
 	it("swallows the click the lifted finger sends after the menu opened", () => {
@@ -208,7 +201,7 @@ describe("installTouchInput", () => {
 
 it("does nothing without matchMedia", () => {
 	vi.stubGlobal("matchMedia", undefined);
-	const uninstall = installTouchInput(window, () => {});
+	const uninstall = installTouchInput(window);
 	expect(document.documentElement.hasAttribute(TOUCH_INPUT_ATTRIBUTE)).toBe(
 		false,
 	);
@@ -216,27 +209,9 @@ it("does nothing without matchMedia", () => {
 	vi.unstubAllGlobals();
 });
 
-it("reports a long-press menu to product analytics by default", async () => {
-	vi.useFakeTimers();
-	stubMediaQueries({ [TOUCH_INPUT_QUERY]: true });
-	const uninstall = installTouchInput();
-	const { item } = mountShell();
-	pointer(item, "pointerdown");
-	vi.advanceTimersByTime(LONG_PRESS_MS);
-	uninstall();
-	vi.useRealTimers();
-	vi.unstubAllGlobals();
-	await vi.waitFor(() => {
-		expect(trackEvent).toHaveBeenCalledWith(
-			"web_touch_long_press_menu_opened",
-			{ surface: "note_list" },
-		);
-	});
-});
-
 it("keeps tooltips closed after a tap until it is uninstalled (TOL-419)", () => {
 	stubMediaQueries({ [TOUCH_INPUT_QUERY]: true });
-	const uninstall = installTouchInput(window, () => {});
+	const uninstall = installTouchInput(window);
 	const { item } = mountShell();
 	pointer(item, "pointerdown");
 	expect(tooltipMayOpen()).toBe(false);

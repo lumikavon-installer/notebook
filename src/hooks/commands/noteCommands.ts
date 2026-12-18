@@ -110,7 +110,7 @@ function buildCoreNoteCommands(config: NoteCommandsConfig): CommandAction[] {
       label: 'New Sheet',
       keywords: ['new', 'create', 'add', 'sheet', 'spreadsheet', 'table', 'csv'],
       enabled: true,
-      execute: () => config.onCreateNote(undefined, { creationPath: 'cmd_sheet', format: 'sheet' }),
+      execute: () => config.onCreateNote(undefined, { format: 'sheet' }),
     }),
     buildCurrentFolderNoteCommand(config),
     createNoteCommand({

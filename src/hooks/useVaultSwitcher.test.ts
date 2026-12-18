@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
+import { invoke } from '@tauri-apps/api/core'
+import { isTauri } from '../mock-tauri'
 import { useVaultSwitcher, DEFAULT_VAULTS } from './useVaultSwitcher'
 import type { PersistedVaultList } from './useVaultSwitcher'
 
 const mockDefaultVaultPath = '/mock/Documents/Getting Started'
+const windowsDefaultVaultPath = 'D:\\@note'
 const expectedDefaultVaultPath = DEFAULT_VAULTS[0].path || mockDefaultVaultPath
 
 let mockVaultListStore: PersistedVaultList = { vaults: [], active_vault: null, hidden_defaults: [] }
@@ -25,7 +28,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 vi.mock('../mock-tauri', () => ({
-  isTauri: () => false,
+  isTauri: vi.fn(() => false),
   mockInvoke: (cmd: string, args?: Record<string, unknown>) => mockInvokeFn(cmd, args),
 }))
 
@@ -110,6 +113,52 @@ describe('useVaultSwitcher', () => {
     vi.resetAllMocks()
     mockVaultListStore = { vaults: [], active_vault: null, hidden_defaults: [] }
     setMockInvokeBehavior()
+  })
+
+  function mockNativeWindows(defaultResult: () => Promise<string>) {
+    vi.mocked(isTauri).mockReturnValue(true)
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+    vi.mocked(invoke).mockImplementation(<T>(command: string, args?: Record<string, unknown>) => (
+      command === 'get_default_vault_path' ? defaultResult() : mockInvokeFn(command, args)
+    ) as Promise<T>)
+  }
+
+  describe('native Windows startup', () => {
+    afterEach(() => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockRestore()
+    })
+
+    it('opens the backend default as @note even with a local dev fixture', async () => {
+      mockNativeWindows(async () => windowsDefaultVaultPath)
+
+      const { result } = await renderLoadedVaultSwitcher()
+
+      expect(result.current.vaultPath).toBe(windowsDefaultVaultPath)
+      expect(result.current.allVaults).toEqual([{ label: '@note', path: windowsDefaultVaultPath, managedDefault: true }])
+      expect(invoke).toHaveBeenCalledWith('get_default_vault_path', {})
+      expect(invoke).not.toHaveBeenCalledWith('create_getting_started_vault', expect.anything())
+      expect(invoke).not.toHaveBeenCalledWith('create_empty_vault', expect.anything())
+    })
+
+    it('leaves an existing selected workspace open when the default is unavailable', async () => {
+      const selectedPath = 'C:\\Work'
+      mockVaultListStore = { vaults: [{ label: 'Work', path: selectedPath }], active_vault: selectedPath, hidden_defaults: [] }
+      mockNativeWindows(async () => { throw 'D:\\@note is unavailable' })
+
+      const { result } = await renderLoadedVaultSwitcher()
+
+      expect(result.current.vaultPath).toBe(selectedPath)
+      expect(result.current.allVaults).toEqual([expect.objectContaining({ label: 'Work', path: selectedPath, available: true })])
+    })
+
+    it('keeps the path empty when the Windows default fails to open', async () => {
+      mockNativeWindows(async () => { throw 'D:\\@note is unavailable' })
+
+      const { result } = await renderLoadedVaultSwitcher()
+
+      expect(result.current.vaultPath).toBe('')
+      expect(result.current.allVaults).toEqual([])
+    })
   })
 
   it('loads the default vault when the resolved path exists', async () => {
@@ -469,7 +518,8 @@ describe('useVaultSwitcher', () => {
 
   it('shows a clear toast when folder picking is blocked until restart', async () => {
     const { pickFolder } = await import('../utils/vault-dialog')
-    vi.mocked(pickFolder).mockRejectedValue(new NativeFolderPickerBlockedError())
+    const pickerError = new NativeFolderPickerBlockedError()
+    vi.mocked(pickFolder).mockRejectedValue(pickerError)
 
     const { result } = await renderLoadedVaultSwitcher()
 
@@ -477,9 +527,7 @@ describe('useVaultSwitcher', () => {
       await result.current.handleOpenLocalFolder()
     })
 
-    expect(onToast).toHaveBeenCalledWith(
-      'notebook needs a restart before macOS can open another folder picker. Restart to apply the downloaded update and try again.',
-    )
+    expect(onToast).toHaveBeenCalledWith(pickerError.message)
   })
 
   it('creates an empty vault and switches to it', async () => {

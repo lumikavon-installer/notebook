@@ -147,8 +147,8 @@ describe('vaultAiGuidance helpers', () => {
     const status = normalizeVaultAiGuidanceStatus({
       agents_state: 'managed', claude_state: 'managed', gemini_state: 'managed',
     })
-    expect(getVaultAiGuidanceSummary(status, 'zh-CN')).toBe('笔记本 指引已就绪')
-    expect(getVaultAiGuidanceSummary({ ...status, agentsState: 'missing' }, 'zh-CN')).toBe('笔记本 指引缺失或损坏')
+    expect(getVaultAiGuidanceSummary(status, 'zh-CN')).toBe('notebook 指引已就绪')
+    expect(getVaultAiGuidanceSummary({ ...status, agentsState: 'missing' }, 'zh-CN')).toBe('notebook 指引缺失或损坏')
   })
 
   it('builds a refresh key from AGENTS and CLAUDE entries only', () => {

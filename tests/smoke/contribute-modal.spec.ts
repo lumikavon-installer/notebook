@@ -119,7 +119,7 @@ test.describe("Contribute modal", () => {
 
 		await expect(page.getByTestId("feedback-dialog")).toBeVisible();
 		await expect(
-			page.getByRole("heading", { name: "Contribute to Tolaria" }),
+			page.getByRole("heading", { name: "Contribute to notebook" }),
 		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "Check out Refactoring" }),

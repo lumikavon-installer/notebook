@@ -1,10 +1,14 @@
 import { expect, it } from 'vitest'
 import { defaultMobileSettings, parseMobileSettings } from './mobileSettings'
 
-it('keeps automatic Git and telemetry opt-in on a fresh installation', () => {
+it('keeps automatic Git opt-in on a fresh installation', () => {
   expect(parseMobileSettings(null)).toEqual(defaultMobileSettings)
   expect(defaultMobileSettings.autoGit).toBe(false)
-  expect(defaultMobileSettings.analytics).toBe(false)
+})
+
+it('loads supported preferences from a file with retired privacy settings', () => {
+  expect(parseMobileSettings('{"autoGit":true,"theme":"dark","updateChannel":"alpha","analytics":true,"crashReporting":true}'))
+    .toEqual({ ...defaultMobileSettings, autoGit: true, theme: 'dark', updateChannel: 'alpha' })
 })
 
 it('round-trips explicit choices without accepting malformed booleans or theme values', () => {

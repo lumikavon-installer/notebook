@@ -9,7 +9,6 @@ import type {
 } from "../../../collections/layoutRegistry";
 import { useDateDisplayFormat } from "../../../hooks/useAppPreferences";
 import { type AppLocale, translate } from "../../../lib/i18n";
-import { trackEvent } from "../../../lib/telemetry";
 import type { VaultEntry } from "../../../types";
 import { useKanbanSensors } from "../useKanbanDrag";
 import { CalendarEmptyState } from "./CalendarEmptyState";
@@ -131,10 +130,6 @@ function useLatestDateWriter(
 function useDropHandler(latest: LatestDateWriterRef, sources: CalendarSources) {
 	return useCallback(
 		({ item, next, fromTray }: CalendarDrop) => {
-			trackEvent("calendar_note_rescheduled", {
-				source: fromTray ? "tray" : "grid",
-				range: item.start !== item.end ? 1 : 0,
-			});
 			const scheduled = fromTray
 				? { ...item, start: next.start, end: next.start }
 				: item;

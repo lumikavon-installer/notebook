@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Linking } from 'react-native'
-import { useMobileAnalytics } from '../analytics/useMobileAnalytics'
 import { mobileText } from '../i18n/mobileText'
 import {
   type MobileDeepLinkPath,
@@ -24,15 +23,14 @@ type IncomingLinkState = {
   setPending: (link: PendingLink | null) => void
 }
 type RouteResolution =
-  | { kind: 'failure'; messageKey: Parameters<typeof mobileText>[0]; outcome: 'unknown_vault' | 'ambiguous_vault' | 'missing_file' }
+  | { kind: 'failure'; messageKey: Parameters<typeof mobileText>[0] }
   | { kind: 'open'; noteId: string }
   | { kind: 'select'; vault: MobileDeepLinkVaultChoice }
   | { kind: 'wait' }
 
 export function useMobileIncomingDeepLink(picker: VaultPicker, snapshot: MobileWorkspaceSnapshot) {
-  const analytics = useMobileAnalytics()
   const incoming = useIncomingLinkState()
-  const [navigation, setNavigation] = useIncomingLinkSelection({ analytics, incoming, picker, snapshot })
+  const [navigation, setNavigation] = useIncomingLinkSelection({ incoming, picker, snapshot })
   const acknowledgeNavigation = useCallback((requestId: number) => {
     setNavigation((current) => current?.requestId === requestId ? null : current)
   }, [setNavigation])
@@ -106,12 +104,10 @@ function useNoticeTimeout(notice: string | null, setNotice: IncomingLinkState['s
 }
 
 function useIncomingLinkSelection({
-  analytics,
   incoming,
   picker,
   snapshot,
 }: {
-  analytics: ReturnType<typeof useMobileAnalytics>
   incoming: IncomingLinkState
   picker: VaultPicker
   snapshot: MobileWorkspaceSnapshot
@@ -124,9 +120,9 @@ function useIncomingLinkSelection({
     void Promise.resolve().then(() => {
       if (!incoming.mounted.current || incoming.latestRequestId.current !== pending.requestId) return
       const resolution = resolvePendingLink(pending, picker, snapshot)
-      applyRouteResolution(resolution, { analytics, incoming, selecting, setNavigation })
+      applyRouteResolution(resolution, { incoming, selecting, setNavigation })
     })
-  }, [analytics, incoming, picker, snapshot])
+  }, [incoming, picker, snapshot])
   return [navigation, setNavigation] as const
 }
 
@@ -138,21 +134,20 @@ function resolvePendingLink(
   const resolved = resolveMobileDeepLinkVault(pending.slug, picker.choices)
   if (resolved.kind !== 'matched') {
     return resolved.kind === 'unknown'
-      ? { kind: 'failure', messageKey: 'deepLinks.error.unknownVault', outcome: 'unknown_vault' }
-      : { kind: 'failure', messageKey: 'deepLinks.error.ambiguousVault', outcome: 'ambiguous_vault' }
+      ? { kind: 'failure', messageKey: 'deepLinks.error.unknownVault' }
+      : { kind: 'failure', messageKey: 'deepLinks.error.ambiguousVault' }
   }
   if (!resolved.vault.selected) return { kind: 'select', vault: resolved.vault }
   if (!activeVaultMatches(snapshot, pending.slug)) return { kind: 'wait' }
   const noteId = resolveMobileDeepLinkNote(snapshot, pending.relativePath)
   return noteId
     ? { kind: 'open', noteId }
-    : { kind: 'failure', messageKey: 'deepLinks.error.missingFile', outcome: 'missing_file' }
+    : { kind: 'failure', messageKey: 'deepLinks.error.missingFile' }
 }
 
 function applyRouteResolution(
   resolution: RouteResolution,
-  { analytics, incoming, selecting, setNavigation }: {
-    analytics: ReturnType<typeof useMobileAnalytics>
+  { incoming, selecting, setNavigation }: {
     incoming: IncomingLinkState
     selecting: { current: number | null }
     setNavigation: (navigation: MobileDeepLinkNavigationRequest) => void
@@ -161,25 +156,22 @@ function applyRouteResolution(
   const requestId = incoming.pending?.requestId
   if (resolution.kind === 'wait' || requestId === undefined || incoming.latestRequestId.current !== requestId) return
   if (resolution.kind === 'failure') {
-    analytics.capture({ name: 'mobile_deep_link_opened', outcome: resolution.outcome })
     incoming.setNotice(mobileText(resolution.messageKey))
     incoming.setPending(null)
     return
   }
   if (resolution.kind === 'select') {
-    selectDeepLinkVault(resolution.vault, { analytics, incoming, selecting, requestId })
+    selectDeepLinkVault(resolution.vault, { incoming, selecting, requestId })
     return
   }
   incoming.setPending(null)
-  analytics.capture({ name: 'mobile_deep_link_opened', outcome: 'opened' })
   setNavigation({ noteId: resolution.noteId, requestId })
   incoming.setNotice(null)
 }
 
 function selectDeepLinkVault(
   vault: MobileDeepLinkVaultChoice,
-  { analytics, incoming, selecting, requestId }: {
-    analytics: ReturnType<typeof useMobileAnalytics>
+  { incoming, selecting, requestId }: {
     incoming: IncomingLinkState
     selecting: { current: number | null }
     requestId: number
@@ -189,7 +181,6 @@ function selectDeepLinkVault(
   selecting.current = requestId
   void vault.select().catch(() => {
     if (!incoming.mounted.current || incoming.latestRequestId.current !== requestId) return
-    analytics.capture({ name: 'mobile_deep_link_opened', outcome: 'unavailable_vault' })
     incoming.setNotice(mobileText('deepLinks.error.unavailableVault'))
     incoming.setPending(null)
   }).finally(() => {

@@ -45,16 +45,12 @@ beforeEach(() => {
 });
 
 it("registers the verified local starter and activates it once on first launch", async () => {
-	const onCreated = vi.fn();
-	expect(await initializeLocalVaultCatalog(onCreated)).toEqual({
+	expect(await initializeLocalVaultCatalog()).toEqual({
 		vaults: [],
 		activeId: null,
 		localVaults: [starter],
 		activeLocalId: starter.id,
 	});
-	expect(onCreated).toHaveBeenCalledOnce();
-	await initializeLocalVaultCatalog(onCreated);
-	expect(onCreated).toHaveBeenCalledOnce();
 	await initializeLocalVaultCatalog();
 	expect(state.starter).toHaveBeenCalledOnce();
 	expect(state.write).toHaveBeenCalledOnce();

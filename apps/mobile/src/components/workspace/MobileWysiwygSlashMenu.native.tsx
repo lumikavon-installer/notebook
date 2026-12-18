@@ -9,16 +9,10 @@ import { useMobileStyles } from '../../ui/theme/useMobileTheme'
 import type { MobileSlashEditorBridge } from './MobileWysiwygSlashBridge'
 import type { MobileSlashAction, MobileSlashState } from './MobileWysiwygSlashCommands'
 import { formattingCommands } from './mobileFormattingCommands'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 
 export function MobileWysiwygSlashMenu({ editor }: { editor: EditorBridge }) {
   const state = useBridgeState(editor) as { mobileSlash?: MobileSlashState | null; isFocused?: boolean }
   const menu = activeSlashMenu(state)
-  const analytics = useMobileAnalytics()
-  const visible = Boolean(menu)
-  useEffect(() => {
-    if (visible) analytics.capture({ name: 'mobile_editor_tool_opened', tool: 'slash' })
-  }, [analytics, visible])
   const scroll = useRef<ScrollView>(null)
   const { styles, mobileColors, rowHeight } = useMobileStyles(createStyles)
   useEffect(() => {

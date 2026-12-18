@@ -1,11 +1,8 @@
-import { trackEvent } from '../lib/telemetry'
 import {
   RICH_EDITOR_BLOCK_TYPE_DEFINITIONS,
   type RichEditorBlockTypeDefinition,
   type RichEditorBlockTypeKey,
 } from '../utils/richEditorBlockTypes'
-
-export type RichEditorBlockTypeCommandSource = 'block_menu' | 'command_palette' | 'keyboard_shortcut'
 
 type RichEditorBlock = {
   id: string
@@ -21,7 +18,6 @@ type RichEditorBlockTypeUpdate = {
 type TurnBlocksIntoTypeOptions = {
   blockIds: string[]
   editor: RichEditorBlockTypeCommandEditor
-  source: RichEditorBlockTypeCommandSource
   target: RichEditorBlockTypeDefinition
 }
 
@@ -31,19 +27,6 @@ export type RichEditorBlockTypeCommandEditor = {
   getTextCursorPosition?: () => { block?: RichEditorBlock | null }
   transact?: (callback: () => void) => void
   updateBlock: (blockId: string, update: RichEditorBlockTypeUpdate) => unknown
-}
-
-function blockTypeTelemetry(
-  target: RichEditorBlockTypeDefinition,
-  source: RichEditorBlockTypeCommandSource,
-) {
-  const metadata: Record<string, string | number> = {
-    block_type: target.type,
-    source,
-  }
-  const level = target.props?.level
-  if (typeof level === 'number') metadata.level = level
-  return metadata
 }
 
 function findBlockTypeDefinition(key: RichEditorBlockTypeKey): RichEditorBlockTypeDefinition {
@@ -70,7 +53,6 @@ function applyBlockTypeUpdates(
   editor: RichEditorBlockTypeCommandEditor,
   blocks: RichEditorBlock[],
   target: RichEditorBlockTypeDefinition,
-  source: RichEditorBlockTypeCommandSource,
 ): boolean {
   const update = {
     type: target.type as never,
@@ -88,7 +70,6 @@ function applyBlockTypeUpdates(
     runUpdate()
   }
   editor.focus?.()
-  trackEvent('editor_block_type_changed', blockTypeTelemetry(target, source))
   return true
 }
 
@@ -96,11 +77,10 @@ function applyResolvedBlockTypeUpdates(
   editor: RichEditorBlockTypeCommandEditor,
   blocks: RichEditorBlock[],
   target: RichEditorBlockTypeDefinition,
-  source: RichEditorBlockTypeCommandSource,
 ): boolean {
   if (!blocks.length) return false
 
-  return applyBlockTypeUpdates(editor, blocks, target, source)
+  return applyBlockTypeUpdates(editor, blocks, target)
 }
 
 function resolveBlocksById(
@@ -123,15 +103,13 @@ function resolveBlocksById(
 export function turnCurrentBlockIntoType(
   editor: RichEditorBlockTypeCommandEditor,
   target: RichEditorBlockTypeDefinition,
-  source: RichEditorBlockTypeCommandSource,
 ): boolean {
   const block = resolveCurrentBlock(editor)
-  return applyResolvedBlockTypeUpdates(editor, block ? [block] : [], target, source)
+  return applyResolvedBlockTypeUpdates(editor, block ? [block] : [], target)
 }
 
 export function toggleCurrentBlockTodoType(
   editor: RichEditorBlockTypeCommandEditor,
-  source: RichEditorBlockTypeCommandSource,
 ): boolean {
   const block = resolveCurrentBlock(editor)
   if (!block) return false
@@ -139,19 +117,17 @@ export function toggleCurrentBlockTodoType(
   const target = block.type === CHECKLIST_BLOCK_TYPE.type
     ? PARAGRAPH_BLOCK_TYPE
     : CHECKLIST_BLOCK_TYPE
-  return applyResolvedBlockTypeUpdates(editor, [block], target, source)
+  return applyResolvedBlockTypeUpdates(editor, [block], target)
 }
 
 export function turnBlockIntoType(
   editor: RichEditorBlockTypeCommandEditor,
   blockId: string,
   target: RichEditorBlockTypeDefinition,
-  source: RichEditorBlockTypeCommandSource,
 ): boolean {
   return turnBlocksIntoType({
     blockIds: [blockId],
     editor,
-    source,
     target,
   })
 }
@@ -159,13 +135,11 @@ export function turnBlockIntoType(
 export function turnBlocksIntoType({
   blockIds,
   editor,
-  source,
   target,
 }: TurnBlocksIntoTypeOptions): boolean {
   return applyResolvedBlockTypeUpdates(
     editor,
     resolveBlocksById(editor, blockIds),
     target,
-    source,
   )
 }

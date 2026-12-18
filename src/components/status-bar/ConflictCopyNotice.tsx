@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fileNameOf } from "../../lib/conflictCopyPaths";
 import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
-import { trackEvent } from "../../lib/telemetry";
 import { requestVaultEntriesReload } from "../../lib/vaultEntriesStale";
 import { Button } from "../ui/button";
 
@@ -16,12 +15,10 @@ function useConflictCopyNotice(conflictCopy: string | undefined) {
 	useEffect(() => {
 		if (conflictCopy === undefined) return;
 		requestVaultEntriesReload();
-		trackEvent("web_conflict_copy_notice_shown");
 	}, [conflictCopy]);
 	const visible = conflictCopy !== dismissed ? conflictCopy : undefined;
 	const dismiss = () => {
 		setDismissed(conflictCopy ?? null);
-		trackEvent("web_conflict_copy_notice_dismissed");
 	};
 	return { visible, dismiss };
 }

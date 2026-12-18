@@ -60,7 +60,6 @@ export interface AppCommandHandlers {
   onExportNoteAsPdf?: () => void
   onGoBack?: () => void
   onGoForward?: () => void
-  onCheckForUpdates?: () => void
   onSelectFilter?: (filter: SidebarFilter) => void
   onOpenVault?: () => void
   onRemoveActiveVault?: () => void
@@ -86,7 +85,6 @@ type SimpleHandlerKey = keyof Pick<
   | 'onOpenDiscord'
   | 'onOpenWorkspacePicker'
   | 'onSyncNow'
-  | 'onCheckForUpdates'
   | 'onCreateNote'
   | 'onCreateType'
   | 'onQuickOpen'
@@ -138,7 +136,6 @@ const SIMPLE_HANDLER_EXECUTORS: readonly [SimpleHandlerKey, SimpleHandlerExecuto
   ['onOpenDiscord', (handlers) => handlers.onOpenDiscord?.()],
   ['onOpenWorkspacePicker', (handlers) => handlers.onOpenWorkspacePicker?.()],
   ['onSyncNow', (handlers) => handlers.onSyncNow?.()],
-  ['onCheckForUpdates', (handlers) => handlers.onCheckForUpdates?.()],
   ['onCreateNote', (handlers) => handlers.onCreateNote()],
   ['onCreateType', (handlers) => handlers.onCreateType?.()],
   ['onQuickOpen', (handlers) => handlers.onQuickOpen()],

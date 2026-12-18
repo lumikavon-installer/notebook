@@ -294,8 +294,8 @@ mod tests {
         let platform_path = preferred_path_in(platform.path(), "settings.json");
         std::fs::create_dir_all(primary_path.parent().unwrap()).unwrap();
         std::fs::create_dir_all(platform_path.parent().unwrap()).unwrap();
-        std::fs::write(&primary_path, r#"{"telemetry_consent":null}"#).unwrap();
-        std::fs::write(&platform_path, r#"{"telemetry_consent":false}"#).unwrap();
+        std::fs::write(&primary_path, r#"{"theme_mode":"light"}"#).unwrap();
+        std::fs::write(&platform_path, r#"{"theme_mode":"dark"}"#).unwrap();
 
         let config_dirs = [primary.path().to_path_buf(), platform.path().to_path_buf()];
         let write_path = writable_path_in_dirs(&config_dirs, "settings.json", |candidate| {

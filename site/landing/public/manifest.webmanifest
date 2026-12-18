@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Tolaria",
-  "short_name": "Tolaria",
+  "name": "notebook",
+  "short_name": "notebook",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

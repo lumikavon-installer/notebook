@@ -80,10 +80,6 @@ Create three restricted CircleCI contexts.
 | `APPLE_ID` | Authenticate Apple notarization. |
 | `APPLE_PASSWORD` | App-specific Apple notarization password. |
 | `APPLE_TEAM_ID` | Select the Apple developer team. |
-| `VITE_SENTRY_DSN` | Configure frontend crash reporting in packaged builds. |
-| `SENTRY_DSN` | Configure native crash reporting in packaged builds. |
-| `VITE_POSTHOG_KEY` | Configure packaged-build analytics. |
-| `VITE_POSTHOG_HOST` | Select the PostHog endpoint. |
 
 ### `tolaria-github`
 

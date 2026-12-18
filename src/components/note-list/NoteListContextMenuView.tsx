@@ -19,7 +19,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { APP_COMMAND_IDS, getAppCommandShortcutDisplay } from '../../hooks/appCommandCatalog'
 import { translate, type AppLocale } from '../../lib/i18n'
-import { trackEvent } from '../../lib/telemetry'
 import type { VaultEntry } from '../../types'
 import { isMarkdownEntry } from '../../utils/typeDefinitions'
 import type { NoteListContextMenuState } from './NoteListContextMenu'
@@ -34,7 +33,7 @@ interface NoteListContextMenuItem {
   shortcut?: string
 }
 
-type SelectContextAction = (action: string, run: () => void) => void
+type SelectContextAction = (run: () => void) => void
 
 interface NoteListContextMenuNodeProps {
   ctxMenu: NoteListContextMenuState | null
@@ -82,7 +81,7 @@ function openWindowItem(
   return [{
     icon: ArrowSquareOut,
     label: translate(locale, 'command.note.openNewWindow'),
-    onSelect: () => { selectAction('open_new_window', () => { onOpenInNewWindow(entry); }); },
+    onSelect: () => { selectAction(() => { onOpenInNewWindow(entry); }); },
     shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteOpenInNewWindow),
   }]
 }
@@ -98,7 +97,7 @@ function favoriteItem(
     icon: Star,
     iconWeight: entry.favorite ? 'fill' as const : 'regular' as const,
     label: translate(locale, entry.favorite ? 'command.note.removeFavorite' : 'command.note.addFavorite'),
-    onSelect: () => { selectAction('toggle_favorite', () => { onToggleFavorite(entry.path); }); },
+    onSelect: () => { selectAction(() => { onToggleFavorite(entry.path); }); },
     shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteToggleFavorite),
   }]
 }
@@ -114,7 +113,7 @@ function organizedItem(
     icon: CheckCircle,
     iconWeight: entry.organized ? 'fill' as const : 'regular' as const,
     label: translate(locale, entry.organized ? 'command.note.markUnorganized' : 'command.note.markOrganized'),
-    onSelect: () => { selectAction('toggle_organized', () => { onToggleOrganized(entry.path); }); },
+    onSelect: () => { selectAction(() => { onToggleOrganized(entry.path); }); },
     shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteToggleOrganized),
   }]
 }
@@ -129,7 +128,7 @@ function renameItem(
   return [{
     icon: PencilSimple,
     label: translate(locale, 'noteList.context.renameNote'),
-    onSelect: () => { selectAction('rename_filename', () => { onRequestRename(entry); }); },
+    onSelect: () => { selectAction(() => { onRequestRename(entry); }); },
   }]
 }
 
@@ -143,7 +142,7 @@ function neighborhoodItem(
   return [{
     icon: MapTrifold,
     label: translate(locale, 'editor.toolbar.openNeighborhood'),
-    onSelect: () => { selectAction('open_neighborhood', () => { onEnterNeighborhood(entry); }); },
+    onSelect: () => { selectAction(() => { onEnterNeighborhood(entry); }); },
   }]
 }
 
@@ -157,7 +156,7 @@ function revealFileItem(
   return [{
     icon: FolderOpen,
     label: translate(locale, 'editor.toolbar.revealFile'),
-    onSelect: () => { selectAction('reveal_file', () => { onRevealFile(entry.path); }); },
+    onSelect: () => { selectAction(() => { onRevealFile(entry.path); }); },
   }]
 }
 
@@ -171,7 +170,7 @@ function copyFilePathItem(
   return [{
     icon: ClipboardText,
     label: translate(locale, 'editor.toolbar.copyFilePath'),
-    onSelect: () => { selectAction('copy_file_path', () => { onCopyFilePath(entry.path); }); },
+    onSelect: () => { selectAction(() => { onCopyFilePath(entry.path); }); },
   }]
 }
 
@@ -186,7 +185,7 @@ function copyGitUrlItem(
   return [{
     icon: GitBranch,
     label: translate(locale, 'editor.toolbar.copyNoteGitUrl'),
-    onSelect: () => { selectAction('copy_git_url', () => { onCopyGitUrl(entry); }); },
+    onSelect: () => { selectAction(() => { onCopyGitUrl(entry); }); },
   }]
 }
 
@@ -200,7 +199,7 @@ function exportPdfItem(
   return [{
     icon: FilePdf,
     label: translate(locale, 'editor.toolbar.exportPdf'),
-    onSelect: () => { selectAction('export_pdf', () => { onExportPdf(entry); }); },
+    onSelect: () => { selectAction(() => { onExportPdf(entry); }); },
     shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteExportPdf),
   }]
 }
@@ -215,7 +214,7 @@ function archiveItem(
   return [{
     icon: Archive,
     label: translate(locale, 'editor.toolbar.archive'),
-    onSelect: () => { selectAction('archive', () => { onArchivePaths([entry.path]); }); },
+    onSelect: () => { selectAction(() => { onArchivePaths([entry.path]); }); },
   }]
 }
 
@@ -230,7 +229,7 @@ function deleteItem(
     destructive: true,
     icon: Trash,
     label: translate(locale, 'editor.toolbar.delete'),
-    onSelect: () => { selectAction('delete', () => { onDeletePaths([entry.path]); }); },
+    onSelect: () => { selectAction(() => { onDeletePaths([entry.path]); }); },
     shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteDelete),
   }]
 }
@@ -294,8 +293,7 @@ export function NoteListContextMenuNode(props: NoteListContextMenuNodeProps) {
   if (!ctxMenu) return null
 
   const { entry } = ctxMenu
-  const selectAction = (action: string, run: () => void) => {
-    trackEvent('note_item_context_menu_action', { action })
+  const selectAction = (run: () => void) => {
     onClose()
     run()
   }
@@ -375,7 +373,6 @@ function NoteListRenameForm({
       return
     }
 
-    trackEvent('note_item_context_menu_rename_filename_submitted')
     onRename(nextFilenameStem)
   }
 

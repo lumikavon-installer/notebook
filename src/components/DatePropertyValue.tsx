@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAppLocale, useDateDisplayFormat } from '../hooks/useAppPreferences'
 import { translate, type AppLocale } from '../lib/i18n'
-import { trackDatePropertyDirectEntrySaved } from '../lib/productAnalytics'
 import { formatDateValue, toISODate } from '../utils/propertyTypes'
 import { PROPERTY_CHIP_STYLE } from './propertyChipStyles'
 
@@ -110,7 +109,6 @@ function useDatePicker({ value, onSave, autoOpen = false, onCancel }: DateValueP
     }
 
     onSave(parsed)
-    trackDatePropertyDirectEntrySaved()
     setOpen(false)
   }
 

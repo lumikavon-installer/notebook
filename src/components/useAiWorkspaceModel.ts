@@ -6,7 +6,6 @@ import { type AiAgentId, type AiAgentReadiness, type AiAgentsStatus, DEFAULT_AI_
 import type { AiModelProvider, AiTarget } from '../lib/aiTargets'
 import { cloneAiWorkspaceSessionUntilMessage } from '../lib/aiWorkspaceSessionStore'
 import type { AppLocale } from '../lib/i18n'
-import { trackAiWorkspaceChatTitled, trackAiWorkspaceSidebarToggled } from '../lib/productAnalytics'
 import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
 import type { AiWorkspaceConversationSetting, VaultEntry } from '../types'
 import type { NoteListItem } from '../utils/ai-context'
@@ -88,7 +87,7 @@ export interface AiWorkspaceModel {
   restoreConversation: (id: string) => void
   sidebarCollapsed: boolean
   setActiveId: (id: string) => void
-  setConversationTarget: (id: string, targetId: string) => void
+  setConversationTarget: (id: string, targetId: string, modelId?: string | null) => void
   setConversationModel: (id: string, modelId: string | null) => void
   setShowArchived: (show: boolean) => void
   showArchived: boolean
@@ -142,35 +141,6 @@ function useArchiveConversationSafely({
     },
     [addConversation, archiveConversation, conversations, fallbackTarget],
   )
-}
-
-function useTrackedConversationActions({
-  conversations,
-  renameConversation,
-  titleConversationFromAnswer,
-}: {
-  conversations: AiConversation[]
-  renameConversation: (id: string, title: string) => void
-  titleConversationFromAnswer: (request: GenerateAiConversationTitleRequest & { id: string }) => void
-}) {
-  const trackedRenameConversation = useCallback(
-    (id: string, title: string) => {
-    if (!title.trim()) return
-    renameConversation(id, title)
-    trackAiWorkspaceChatTitled('manual')
-    },
-    [renameConversation],
-  )
-  const trackedTitleConversationFromAnswer = useCallback(
-    (request: GenerateAiConversationTitleRequest & { id: string }) => {
-    const conversation = conversations.find((candidate) => candidate.id === request.id)
-    titleConversationFromAnswer(request)
-    if (conversation?.usesDefaultTitle) trackAiWorkspaceChatTitled('generated')
-    },
-    [conversations, titleConversationFromAnswer],
-  )
-
-  return { trackedRenameConversation, trackedTitleConversationFromAnswer }
 }
 
 function useAiWorkspaceNewChatEvent(open: boolean, addDefaultConversation: () => void) {
@@ -238,32 +208,30 @@ function useConversationStatuses() {
   return { handleStatusChange, statuses }
 }
 
-function useSidebarCollapsedToggle(mode: AiWorkspaceMode) {
+function useSidebarCollapsedToggle() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const toggleSidebarCollapsed = useCallback(() => {
-    setSidebarCollapsed((current) => {
-      const next = !current
-      trackAiWorkspaceSidebarToggled(next, mode)
-      return next
-    })
-  }, [mode])
+    setSidebarCollapsed((current) => !current)
+  }, [])
   return { sidebarCollapsed, toggleSidebarCollapsed }
 }
 
 function useConversationTargetActions(targets: AiWorkspaceTargets, state: ConversationsState) {
   const { fallbackModelId, fallbackTarget, groups } = targets
-  const { addConversation, forkConversation, setConversationModel, setConversationTarget } = state
+  const { addConversation, forkConversation, setConversationTarget } = state
   const addDefaultConversation = useCallback(() => {
     addConversation(fallbackTarget, fallbackModelId)
   }, [addConversation, fallbackModelId, fallbackTarget])
   const selectConversationTarget = useCallback(
-    (id: string, targetId: string) => {
+    (id: string, targetId: string, modelId?: string | null) => {
       const nextTarget = flatTargets(groups).find((target) => target.id === targetId)
       if (!nextTarget) return
-      setConversationTarget(id, targetId)
-      setConversationModel(id, nextTarget.kind === 'agent' ? preferredAgentModel(nextTarget.agent) : null)
+      const nextModel = modelId !== undefined ? modelId : (
+        nextTarget.kind === 'agent' ? preferredAgentModel(nextTarget.agent) : null
+      )
+      setConversationTarget(id, targetId, nextModel)
     },
-    [groups, setConversationModel, setConversationTarget],
+    [groups, setConversationTarget],
   )
   const forkConversationUntilMessage = useCallback(
     (sourceId: string, messageId: string) => {
@@ -293,7 +261,7 @@ export function useAiWorkspaceModel(workspace: ResolvedAiWorkspaceProps): AiWork
   const targets = useAiWorkspaceTargets(workspace)
   const state = useWorkspaceConversations(workspace, targets)
   const { handleStatusChange, statuses } = useConversationStatuses()
-  const { sidebarCollapsed, toggleSidebarCollapsed } = useSidebarCollapsedToggle(workspace.mode)
+  const { sidebarCollapsed, toggleSidebarCollapsed } = useSidebarCollapsedToggle()
   const activeConversation = activeConversationForState(state.conversations, state.activeId, state.showArchived)
   const targetActions = useConversationTargetActions(targets, state)
   const archiveConversationSafely = useArchiveConversationSafely({
@@ -303,8 +271,10 @@ export function useAiWorkspaceModel(workspace: ResolvedAiWorkspaceProps): AiWork
     fallbackTarget: targets.fallbackTarget,
   })
   useActiveConversationSync(activeConversation, state.activeId, state.setActiveId)
-  const { trackedRenameConversation, trackedTitleConversationFromAnswer } = useTrackedConversationActions(state)
-  const { updateDefaultConversationTargets } = state
+  const { renameConversation, updateDefaultConversationTargets } = state
+  const renameNonEmptyConversation = useCallback((id: string, title: string) => {
+    if (title.trim()) renameConversation(id, title)
+  }, [renameConversation])
 
   useAiWorkspaceNewChatEvent(workspace.open, targetActions.addDefaultConversation)
   useEffect(() => {
@@ -320,11 +290,11 @@ export function useAiWorkspaceModel(workspace: ResolvedAiWorkspaceProps): AiWork
     canArchiveConversation,
     closeConversationSafely: state.closeConversation,
     handleStatusChange,
-    renameConversation: trackedRenameConversation,
+    renameConversation: renameNonEmptyConversation,
     sidebarCollapsed,
     setConversationTarget: targetActions.selectConversationTarget,
     statuses,
-    titleConversationFromAnswer: trackedTitleConversationFromAnswer,
+    titleConversationFromAnswer: state.titleConversationFromAnswer,
     toggleSidebarCollapsed,
   }
 }

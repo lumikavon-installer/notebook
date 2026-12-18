@@ -75,7 +75,7 @@ describe('useGettingStartedClone', () => {
     expect(onError).toHaveBeenCalledWith('Could not download Getting Started vault: git clone failed: fatal: unable to access')
   })
 
-  it('surfaces the restart-required message when folder picking is blocked after update install', async () => {
+  it('surfaces the restart-required message after a native folder picker failure', async () => {
     vi.mocked(pickFolder).mockRejectedValue(new NativeFolderPickerBlockedError())
 
     const onSuccess = vi.fn()
@@ -88,7 +88,7 @@ describe('useGettingStartedClone', () => {
 
     expect(onSuccess).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledWith(
-      'notebook needs a restart before macOS can open another folder picker. Restart to apply the downloaded update and try again.',
+      'Restart notebook before opening another folder picker on macOS.',
     )
   })
 })

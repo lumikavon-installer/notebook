@@ -4,13 +4,6 @@ fn assert_empty_settings(settings: &Settings) {
     assert_eq!(settings, &Settings::default());
 }
 
-fn save_and_reload(settings: Settings) -> Settings {
-    let dir = tempfile::TempDir::new().unwrap();
-    let path = dir.path().join("settings.json");
-    save_settings_at(&path, settings).unwrap();
-    get_settings_at(&path).unwrap()
-}
-
 fn create_last_vault_path(path_parts: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::TempDir::new().unwrap();
     let path = path_parts
@@ -63,6 +56,26 @@ fn test_get_settings_removes_misplaced_hidden_defaults() {
 }
 
 #[test]
+fn test_get_settings_removes_legacy_telemetry_values_from_disk() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = dir.path().join("settings.json");
+    fs::write(
+        &path,
+        r#"{"telemetry_consent":"old","crash_reporting_enabled":true,"analytics_enabled":false,"anonymous_id":123,"theme_mode":"dark","future_setting":true}"#,
+    )
+    .unwrap();
+
+    let loaded = get_settings_at(&path).unwrap();
+    assert_eq!(loaded.theme_mode.as_deref(), Some("dark"));
+    let stored: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(
+        stored,
+        serde_json::json!({"theme_mode":"dark","future_setting":true})
+    );
+}
+
+#[test]
 fn test_save_creates_parent_directories() {
     let dir = tempfile::TempDir::new().unwrap();
     let path = dir.path().join("nested").join("dir").join("settings.json");
@@ -70,15 +83,15 @@ fn test_save_creates_parent_directories() {
     save_settings_at(
         &path,
         Settings {
-            anonymous_id: Some("test-uuid".to_string()),
+            theme_mode: Some("dark".to_string()),
             ..Default::default()
         },
     )
     .unwrap();
     assert!(path.exists());
     assert_eq!(
-        get_settings_at(&path).unwrap().anonymous_id.as_deref(),
-        Some("test-uuid")
+        get_settings_at(&path).unwrap().theme_mode.as_deref(),
+        Some("dark")
     );
 }
 
@@ -93,28 +106,7 @@ fn test_get_settings_malformed_json() {
 }
 
 #[test]
-fn test_telemetry_fields_roundtrip() {
-    let loaded = save_and_reload(Settings {
-        telemetry_consent: Some(true),
-        crash_reporting_enabled: Some(true),
-        analytics_enabled: Some(false),
-        anonymous_id: Some("test-uuid-v4".to_string()),
-        ..Default::default()
-    });
-    assert_eq!(
-        loaded,
-        Settings {
-            telemetry_consent: Some(true),
-            crash_reporting_enabled: Some(true),
-            analytics_enabled: Some(false),
-            anonymous_id: Some("test-uuid-v4".to_string()),
-            ..Default::default()
-        }
-    );
-}
-
-#[test]
-fn test_old_settings_json_missing_telemetry_fields() {
+fn test_settings_ignores_removed_github_auth_fields() {
     let dir = tempfile::TempDir::new().unwrap();
     let path = dir.path().join("settings.json");
     // Simulate an old settings.json that still contains removed GitHub auth fields.

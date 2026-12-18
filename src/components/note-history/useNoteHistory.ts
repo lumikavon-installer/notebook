@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { NoteCheckpoint } from '../../../packages/protocol/src/index'
 import { type DiffLine, isComparable, lineDiff } from '../../lib/noteHistory/lineDiff'
 import { currentNoteContent, noteHistoryClient, type RemoteNoteHistory } from '../../lib/noteHistory/noteHistoryClient'
-import { trackEvent } from '../../lib/telemetry'
 
 /** Something the drawer fetches: still coming, there, or failed. */
 export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed' }
@@ -64,12 +63,10 @@ function useRestore(client: RemoteNoteHistory | null, path: string, selectedId: 
     setRestoreState('restoring')
     client.restore(path, selectedId).then(
       (outcome) => {
-        trackEvent('note_history_restored', { outcome })
         setRestoreState(outcome)
         onRestored()
       },
       () => {
-        trackEvent('note_history_restore_failed')
         setRestoreState('failed')
       },
     )
@@ -91,10 +88,8 @@ export function useNoteHistory(path: string): NoteHistoryModel {
     [client, path, selectedId],
   )
 
-  useEffect(() => { trackEvent('note_history_opened') }, [])
 
   const select = useCallback((checkpointId: string) => {
-    trackEvent('note_history_previewed')
     setSelectedId(checkpointId)
     setRestoreState('idle')
   }, [setRestoreState])

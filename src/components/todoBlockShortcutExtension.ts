@@ -57,7 +57,7 @@ export const createTodoBlockShortcutExtension = createExtension(({ editor }) => 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (!isTodoBlockShortcut(event)) return
     if (!isEditable(shortcutEditor) || isComposingKeyEvent(event, readView())) return
-    if (!toggleCurrentBlockTodoType(shortcutEditor as RichEditorBlockTypeCommandEditor, 'keyboard_shortcut')) return
+    if (!toggleCurrentBlockTodoType(shortcutEditor as RichEditorBlockTypeCommandEditor)) return
 
     event.preventDefault()
     event.stopPropagation()

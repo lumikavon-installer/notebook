@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from 'react'
-import { trackEvent } from '../lib/telemetry'
 import { SETTINGS_SECTION_IDS } from '../components/settingsSectionIds'
 import { AI_WORKSPACE_DOCK_REQUESTED_EVENT, OPEN_AI_CHAT_EVENT } from '../utils/aiPromptBridge'
 
@@ -7,7 +6,6 @@ interface UseAppAiWorkspaceBridgeOptions {
   aiFeaturesEnabled: boolean
   aiWorkspaceWindow: boolean
   closeAIChat: () => void
-  modelSelectorAvailable: boolean
   openAIChat: () => void
   openSettings: () => void
   setSettingsInitialSectionId: (sectionId: string | null) => void
@@ -20,11 +18,11 @@ interface AppAiWorkspaceBridge {
   handleOpenDockedAiWorkspace: () => void
 }
 
-function useOpenAiChatEvent(aiFeaturesEnabled: boolean, openAiWorkspace: (source: 'event') => void) {
+function useOpenAiChatEvent(aiFeaturesEnabled: boolean, openAiWorkspace: () => void) {
   useEffect(() => {
     const handleOpenAiChat = () => {
       if (!aiFeaturesEnabled) return
-      openAiWorkspace('event')
+      openAiWorkspace()
     }
 
     window.addEventListener(OPEN_AI_CHAT_EVENT, handleOpenAiChat)
@@ -39,7 +37,6 @@ function useDockRequestEvent(aiFeaturesEnabled: boolean, aiWorkspaceWindow: bool
     const handleDockRequest = () => {
       if (!aiFeaturesEnabled) return
       openAIChat()
-      trackEvent('ai_workspace_docked', { source: 'window' })
     }
 
     window.addEventListener(AI_WORKSPACE_DOCK_REQUESTED_EVENT, handleDockRequest)
@@ -61,7 +58,6 @@ export function useAppAiWorkspaceBridge(options: UseAppAiWorkspaceBridgeOptions)
     aiFeaturesEnabled,
     aiWorkspaceWindow,
     closeAIChat,
-    modelSelectorAvailable,
     openAIChat,
     openSettings,
     setSettingsInitialSectionId,
@@ -75,26 +71,11 @@ export function useAppAiWorkspaceBridge(options: UseAppAiWorkspaceBridgeOptions)
     openSettings()
   }, [openSettings, setSettingsInitialSectionId])
 
-  const openAiWorkspace = useCallback(
-    (source: 'event' | 'status_bar') => {
-      trackEvent('ai_workspace_open', {
-        model_selector_available: modelSelectorAvailable ? 1 : 0,
-        source,
-      })
-      openAIChat()
-    },
-    [modelSelectorAvailable, openAIChat],
-  )
-
-  useOpenAiChatEvent(aiFeaturesEnabled, openAiWorkspace)
-
-  const handleOpenDockedAiWorkspace = useCallback(() => {
-    openAiWorkspace('status_bar')
-  }, [openAiWorkspace])
+  useOpenAiChatEvent(aiFeaturesEnabled, openAIChat)
 
   return {
     effectiveShowAIChat: aiFeaturesEnabled && showAIChat,
     handleOpenAiSettings,
-    handleOpenDockedAiWorkspace,
+    handleOpenDockedAiWorkspace: openAIChat,
   }
 }

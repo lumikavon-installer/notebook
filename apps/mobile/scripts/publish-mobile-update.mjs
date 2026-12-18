@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const mobileRoot = path.join(repoRoot, 'apps/mobile')
 const profiles = {
-  alpha: { profile: 'testflight', distribution: 'testflight', release: 'alpha', environment: 'preview' },
-  stable: { profile: 'production', distribution: 'store', release: 'stable', environment: 'production' },
-  'ota-validation': { profile: 'ota-validation', distribution: 'internal', release: 'alpha', environment: 'preview' },
+  alpha: { profile: 'testflight', environment: 'preview' },
+  stable: { profile: 'production', environment: 'production' },
+  'ota-validation': { profile: 'ota-validation', environment: 'preview' },
 }
 
 export function publishMobileUpdate(environment, execute = executeCommand) {
@@ -21,7 +21,7 @@ export function publishMobileUpdate(environment, execute = executeCommand) {
   const files = execute('git', ['diff', '--name-only', '-z', base, 'HEAD', '--'], options).split('\0')
   if (!files.some(mobileRuntimePath)) return { published: false, reason: 'No mobile runtime inputs changed' }
   validateNativeTarget(environment)
-  requireCredentials(environment)
+  assert(environment.EXPO_TOKEN?.trim(), 'EXPO_TOKEN is required for OTA publishing')
   const runtime = JSON.parse(execute('pnpm', ['exec', 'expo-updates', 'runtimeversion:resolve',
     '--platform', 'ios', '--workflow', 'managed'], { ...options, cwd: mobileRoot })).runtimeVersion
   assert.equal(runtime, environment.TOLARIA_OTA_RUNTIME, 'Expected native runtime differs; install and accept a new binary first')
@@ -29,11 +29,7 @@ export function publishMobileUpdate(environment, execute = executeCommand) {
   assert.match(sha, /^[a-f0-9]{40}$/, 'Invalid source commit')
   const output = `/tmp/tolaria-ota-${sha}`
   execute('pnpm', ['--filter', '@tolaria/mobile', 'exec', 'expo', 'export', '--platform', 'ios',
-    '--source-maps', '--output-dir', output], options)
-  execute('pnpm', ['--filter', '@tolaria/mobile', 'exec', 'sentry-cli', 'sourcemaps', 'upload',
-    '--org', environment.SENTRY_ORG, '--project', environment.SENTRY_PROJECT,
-    '--strict', '--validate', '--wait-for', '120', '--debug-id-reference', '--ext', 'hbc', '--ext', 'map',
-    path.join(output, '_expo/static/js/ios')], options)
+    '--output-dir', output], options)
   const receipt = execute(environment.TOLARIA_EAS_CLI || 'eas', ['update', '--channel', options.channel,
     '--environment', profiles[options.channel].environment, '--platform', 'ios',
     '--input-dir', output, '--skip-bundler', '--message', `Tolaria mobile ${sha}`, '--non-interactive', '--json'],
@@ -46,7 +42,6 @@ function publishingOptions(environment) {
   const channel = releaseChannel(environment)
   return { cwd: repoRoot, channel, env: {
     ...environment, EXPO_NO_DOTENV: '1', TOLARIA_BUILD_PROFILE: profiles[channel].profile, TOLARIA_UPDATE_CHANNEL: channel,
-    EXPO_PUBLIC_DISTRIBUTION: profiles[channel].distribution, EXPO_PUBLIC_RELEASE_CHANNEL: profiles[channel].release,
   } }
 }
 
@@ -66,13 +61,6 @@ function mobileRuntimePath(file) {
   if (/^apps\/mobile\/(?:docs|tests|native-ui-tests|scripts)\//.test(file)) return false
   return /^(?:apps\/mobile\/|packages\/|src\/(?:lib|utils|shared)\/|src-tauri\/icons\/)/.test(file)
     || ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'].includes(file)
-}
-
-function requireCredentials(environment) {
-  for (const key of ['EXPO_TOKEN', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT',
-    'EXPO_PUBLIC_SENTRY_DSN', 'EXPO_PUBLIC_POSTHOG_KEY', 'EXPO_PUBLIC_POSTHOG_HOST']) {
-    assert(environment[key]?.trim(), `${key} is required for OTA publishing`)
-  }
 }
 
 function validatePublication(receipt, expected) {

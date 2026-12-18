@@ -27,7 +27,7 @@ export function useTurnCurrentBlockIntoCommand({
 }: TurnCurrentBlockIntoCommandConfig) {
   const handleTurnCurrentBlockInto = useCallback((target: RichEditorBlockTypeDefinition) => {
     if (!activeTab || activeTab.entry.fileKind === 'binary' || rawMode || diffMode) return
-    turnCurrentBlockIntoType(editor, target, 'command_palette')
+    turnCurrentBlockIntoType(editor, target)
   }, [activeTab, diffMode, editor, rawMode])
 
   useEffect(() => {

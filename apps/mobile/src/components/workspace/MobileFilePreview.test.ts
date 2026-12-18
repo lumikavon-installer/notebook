@@ -6,8 +6,6 @@ import { MobileFilePreview } from './MobileFilePreview'
 import type { MobileNote } from '../../workspace/mobileWorkspaceModel'
 
 const platform = vi.hoisted(() => ({ OS: 'ios' }))
-const capture = vi.hoisted(() => vi.fn())
-vi.mock('../../analytics/useMobileAnalytics', () => ({ useMobileAnalytics: () => ({ capture }) }))
 type PdfProps = {
   source: { uri: string }; onError: () => void; onContentProcessDidTerminate: () => void
   allowingReadAccessToURL: string; javaScriptEnabled: boolean; allowUniversalAccessFromFileURLs: boolean
@@ -36,14 +34,6 @@ const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
   platform.OS = 'ios'
-  capture.mockClear()
-})
-
-it('records preview opening and decode failure without file identity', async () => {
-  const preview = await renderPreview('private-image.png')
-  expect(capture).toHaveBeenCalledWith({ name: 'file_preview_opened', preview_kind: 'image' })
-  await preview.imageEvent('error')
-  expect(capture).toHaveBeenLastCalledWith({ name: 'file_preview_failed', preview_kind: 'image' })
 })
 
 it('removes loading after an image loads, then displays fallback on a decode failure', async () => {

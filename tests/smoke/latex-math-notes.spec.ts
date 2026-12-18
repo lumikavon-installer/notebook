@@ -102,7 +102,7 @@ async function expectMathSvgPath(page: Page, latex: string): Promise<void> {
 }
 
 function readNoteBFile(): string {
-  return fs.readFileSync(path.join(tempVaultDir, 'note', 'note-b.md'), 'utf8')
+  return fs.readFileSync(path.join(tempVaultDir, 'note', 'note-b.md'), 'utf8').replaceAll('\r\n', '\n')
 }
 
 test('LaTeX math source round-trips through rich mode, save, and reopen @smoke', async ({ page }) => {

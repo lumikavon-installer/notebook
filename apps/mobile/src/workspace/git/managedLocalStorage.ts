@@ -2,10 +2,7 @@ import type { NativeWorkspaceSelection } from "../nativeWorkspacePicker";
 import { readManagedGitCatalog } from "./managedGitStorage";
 import type { ManagedLocalVault } from "./managedLocalVaults";
 
-export async function initializeLocalVaultCatalog(
-	onStarterCreated?: () => void,
-) {
-	void onStarterCreated;
+export async function initializeLocalVaultCatalog() {
 	return readManagedGitCatalog();
 }
 export async function rememberLocalVault(

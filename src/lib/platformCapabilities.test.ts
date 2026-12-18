@@ -7,7 +7,7 @@ describe('resolvePlatformCapabilities', () => {
     
     expect(capabilities.git).toBe(true)
     expect(capabilities.mcp).toBe(true)
-    expect(capabilities.updater).toBe(true)
+    expect(capabilities.desktopShell).toBe(true)
     expect(capabilities.multiWindow).toBe(true)
     expect(capabilities.openCode).toBe(true)
     expect(capabilities.cliAgents).toBe(true)
@@ -19,7 +19,7 @@ describe('resolvePlatformCapabilities', () => {
     
     expect(capabilities.git).toBe(true)
     expect(capabilities.mcp).toBe(true)
-    expect(capabilities.updater).toBe(true)
+    expect(capabilities.desktopShell).toBe(true)
     expect(capabilities.multiWindow).toBe(true)
     expect(capabilities.openCode).toBe(true)
     expect(capabilities.cliAgents).toBe(true)
@@ -31,7 +31,7 @@ describe('resolvePlatformCapabilities', () => {
     
     expect(capabilities.git).toBe(false)
     expect(capabilities.mcp).toBe(false)
-    expect(capabilities.updater).toBe(false)
+    expect(capabilities.desktopShell).toBe(false)
     expect(capabilities.multiWindow).toBe(false)
     expect(capabilities.openCode).toBe(false)
     expect(capabilities.cliAgents).toBe(false)
@@ -43,7 +43,7 @@ describe('resolvePlatformCapabilities', () => {
     
     expect(capabilities).toHaveProperty('git')
     expect(capabilities).toHaveProperty('mcp')
-    expect(capabilities).toHaveProperty('updater')
+    expect(capabilities).toHaveProperty('desktopShell')
     expect(capabilities).toHaveProperty('multiWindow')
     expect(capabilities).toHaveProperty('openCode')
     expect(capabilities).toHaveProperty('cliAgents')

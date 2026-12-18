@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from 'react'
 import { resolveAgentModelSelection, useAiAgentModelActions } from '../hooks/useAiAgentModelSelection'
 import type { AgentStatus } from '../hooks/useCliAiAgent'
 import type { AiAgentModelCatalog } from '../lib/aiAgentModels'
-import type { AiAgentReadiness, AiAgentsStatus } from '../lib/aiAgents'
+import type { AiAgentId, AiAgentReadiness, AiAgentsStatus } from '../lib/aiAgents'
 import { type AiTarget, resolveAiTargetReadiness, targetAgent } from '../lib/aiTargets'
 import { type AppLocale, translate } from '../lib/i18n'
 import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
@@ -42,7 +42,7 @@ export type ConversationSessionProps = {
   onOpenNote?: (path: string) => void
   onPopOut?: () => void
   onRestoreVaultAiGuidance?: () => void
-  onSelectModel: (modelId: string | null) => void
+  onSelectModel: (modelId: string | null, agentId?: AiAgentId) => void
   onSelectTarget: (targetId: string) => void
   onStatusChange: (id: string, status: AgentStatus) => void
   onPromptSubmitted: (id: string) => void
@@ -231,7 +231,7 @@ function ConversationSessionPanel({ options }: { options: ConversationSessionVie
 }
 
 function useConversationSessionRuntime(props: ConversationSessionProps) {
-  const { conversation, locale, mode, target } = props
+  const { conversation, locale, target } = props
   const context = activeContextForSession(props)
   const targetReadiness = resolveAiTargetReadiness(target, props.aiAgentsStatus, {
     readyFallbackTargetId: props.readyFallbackTargetId,
@@ -267,7 +267,6 @@ function useConversationSessionRuntime(props: ConversationSessionProps) {
     fallbackMessage: translate(locale, 'ai.workspace.modelUnavailable'),
     onSelectModel: props.onSelectModel,
     selection: modelSelection,
-    surface: mode,
   })
 
   return { context, controller, handleModelChange, modelSelection, running, targetReadiness }

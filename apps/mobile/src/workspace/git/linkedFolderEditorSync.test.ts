@@ -48,8 +48,6 @@ vi.mock('./useGitHubAccount', () => ({
 vi.mock('../../settings/useMobileSettings', () => ({
   useMobileSettings: () => ({ ready: true, opened: false, settings: { autoGit: false } }),
 }))
-vi.mock('../../analytics/useMobileAnalytics', () => ({ useMobileAnalytics: () => ({ capture: vi.fn() }) }))
-vi.mock('../../analytics/useMobileDiscoveryEvents', () => ({ useMobileVaultEvents: vi.fn() }))
 vi.mock('../useVaultSyncLedger', () => ({ useVaultSyncLedger: () => state.ledger }))
 vi.mock('../useVaultNotices', () => ({ useVaultNotices: () => ({ show: state.noticeShow, recovered: vi.fn() }) }))
 vi.mock('./usePreparedVaultRefresh', () => ({

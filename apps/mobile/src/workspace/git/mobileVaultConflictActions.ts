@@ -1,4 +1,3 @@
-import type { MobileAnalyticsEvent } from '../../analytics/mobileAnalytics'
 import type { SyncConflictChoices } from '../syncConflictModel'
 import type { VaultSyncState } from '../syncLedgerModel'
 import type { useVaultNotices } from '../useVaultNotices'
@@ -10,7 +9,6 @@ import type { ActiveVault } from './useManagedVaultCatalog'
 
 type MobileVaultConflictActionsOptions = {
   active: ActiveVault
-  analytics: { capture: (event: MobileAnalyticsEvent) => void }
   author: () => GitAuthor
   autoGit: boolean
   busy: boolean
@@ -30,10 +28,6 @@ export function createMobileVaultConflictActions(options: MobileVaultConflictAct
     if (oid) options.setLastCommitId(oid.slice(0, 8))
     options.setStatus(oid ? 'committed' : 'synced')
     options.notices.recovered()
-    options.analytics.capture({
-      name: options.active.git ? 'mobile_git_operation_requested' : 'mobile_folder_sync_requested',
-      operation: 'resolveConflicts',
-    })
     options.setConflictReview(null)
   }
   const reviewConflicts = () =>

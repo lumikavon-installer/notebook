@@ -135,7 +135,7 @@ const TOOLS = [
   },
   {
     name: 'get_vault_context',
-    description: 'Get vault orientation for the active Tolaria vaults: entity types, AGENTS.md instructions, note count, folders, and recent notes.',
+    description: 'Get vault orientation for the active notebook vaults: entity types, AGENTS.md instructions, note count, folders, and recent notes.',
     annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -146,7 +146,7 @@ const TOOLS = [
   },
   {
     name: 'list_vaults',
-    description: 'List the current active Tolaria vaults available to MCP tools, including whether each vault has AGENTS.md instructions.',
+    description: 'List the current active notebook vaults available to MCP tools, including whether each vault has AGENTS.md instructions.',
     annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -155,7 +155,7 @@ const TOOLS = [
   },
   {
     name: 'attach_vault',
-    description: 'Register an existing accessible local folder as a mounted Tolaria vault. This does not initialize Git or change the active vault.',
+    description: 'Register an existing accessible local folder as a mounted notebook vault. This does not initialize Git or change the active vault.',
     annotations: LOCAL_CREATE_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -168,7 +168,7 @@ const TOOLS = [
   },
   {
     name: 'clone_vault',
-    description: 'Clone a Git repository with the system Git configuration, then register the resulting folder as a mounted Tolaria vault. Existing destinations are rejected.',
+    description: 'Clone a Git repository with the system Git configuration, then register the resulting folder as a mounted notebook vault. Existing destinations are rejected.',
     annotations: LOCAL_OPEN_WORLD_CREATE_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -195,7 +195,7 @@ const TOOLS = [
   },
   {
     name: 'create_note',
-    description: 'Create a new markdown note inside an active Tolaria vault. Does not overwrite existing files. Use content for the full markdown including YAML frontmatter and H1.',
+    description: 'Create a new markdown note inside an active notebook vault. Does not overwrite existing files. Use content for the full markdown including YAML frontmatter and H1.',
     annotations: LOCAL_CREATE_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -241,7 +241,7 @@ const TOOLS = [
   },
   {
     name: 'open_note',
-    description: 'Open a note in the Tolaria UI as a new tab. Use after creating or editing a note so the user can see it.',
+    description: 'Open a note in the notebook UI as a new tab. Use after creating or editing a note so the user can see it.',
     annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -254,7 +254,7 @@ const TOOLS = [
   },
   {
     name: 'highlight_editor',
-    description: 'Visually highlight a UI element in Tolaria (editor, tab, properties panel, or note list). The highlight auto-clears after a short delay.',
+    description: 'Visually highlight a UI element in notebook (editor, tab, properties panel, or note list). The highlight auto-clears after a short delay.',
     annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -267,7 +267,7 @@ const TOOLS = [
   },
   {
     name: 'refresh_vault',
-    description: 'Trigger a vault rescan so new or modified files appear immediately in the Tolaria note list.',
+    description: 'Trigger a vault rescan so new or modified files appear immediately in the notebook note list.',
     annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -343,7 +343,7 @@ function handleOpenNote(args) {
   // Refresh vault first so the new/modified note appears in the note list,
   // then signal the UI to open it in a tab.
   const { targetPath } = toolService.openNoteAsTab(args)
-  return { content: [{ type: 'text', text: `Opening ${targetPath} in Tolaria` }] }
+  return { content: [{ type: 'text', text: `Opening ${targetPath} in notebook` }] }
 }
 
 function handleHighlightEditor(args) {
@@ -437,7 +437,7 @@ async function main() {
 
   connectUiBridge()
   await server.connect(transport)
-  console.error('Tolaria MCP server running (vaults resolved per call)')
+  console.error('notebook MCP server running (vaults resolved per call)')
 }
 
 main().catch((error) => {

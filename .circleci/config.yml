@@ -325,10 +325,6 @@ commands:
             required=(
               TAURI_SIGNING_PRIVATE_KEY
               TAURI_KEY_PASSWORD
-              VITE_SENTRY_DSN
-              SENTRY_DSN
-              VITE_POSTHOG_KEY
-              VITE_POSTHOG_HOST
             )
             for name in "${required[@]}"; do
               if [[ -z "${!name:-}" ]]; then
@@ -380,7 +376,7 @@ jobs:
                 keys:
                   - v1-mobile-ota-alpha-main-
       - run:
-          name: Publish compatible iOS update after Sentry source-map upload
+          name: Publish compatible iOS update
           command: |
             set -euo pipefail
             if [[ "$TOLARIA_OTA_CHANNEL" == "stable" ]]; then
@@ -1093,7 +1089,6 @@ jobs:
             set -euo pipefail
             source /tmp/tolaria-release/release.env
             export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$TAURI_KEY_PASSWORD"
-            export VITE_SENTRY_RELEASE="$VERSION"
             # Tauri 2.12.1 invokes actool with a closed stdin; Icon Composer
             # inputs can make actool crash unless it receives /dev/null.
             icon_tools="$(mktemp -d)"
@@ -1212,7 +1207,6 @@ jobs:
             set -euo pipefail
             source /tmp/tolaria-release/release.env
             export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$TAURI_KEY_PASSWORD"
-            export VITE_SENTRY_RELEASE="$VERSION"
             export LINUXDEPLOY_EXCLUDED_LIBRARIES
             LINUXDEPLOY_EXCLUDED_LIBRARIES="$(node scripts/appimage-launcher-tools.mjs print-linuxdeploy-exclusions)"
             pnpm tauri build --target x86_64-unknown-linux-gnu --bundles deb,rpm,appimage
@@ -1346,11 +1340,7 @@ jobs:
           command: |
             $required = @(
               "TAURI_SIGNING_PRIVATE_KEY",
-              "TAURI_KEY_PASSWORD",
-              "VITE_SENTRY_DSN",
-              "SENTRY_DSN",
-              "VITE_POSTHOG_KEY",
-              "VITE_POSTHOG_HOST"
+              "TAURI_KEY_PASSWORD"
             )
             foreach ($name in $required) {
               if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
@@ -1380,14 +1370,8 @@ jobs:
       - run:
           name: Build Windows bundle
           command: |
-            $release = @{}
-            Get-Content "C:\tmp\tolaria-release\release.env" | ForEach-Object {
-              $name, $value = $_ -split "=", 2
-              $release[$name] = $value
-            }
             $env:Path = "C:\Program Files\nodejs;$env:USERPROFILE\.cargo\bin;$env:Path"
             $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $env:TAURI_KEY_PASSWORD
-            $env:VITE_SENTRY_RELEASE = $release["VERSION"]
             corepack prepare pnpm@10.33.0 --activate
             $authenticodeAvailable = (Get-Content "C:\tmp\tolaria-release\authenticode.txt").Trim()
             if ($authenticodeAvailable -eq "true") {

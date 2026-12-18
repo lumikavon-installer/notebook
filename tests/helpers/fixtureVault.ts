@@ -18,6 +18,7 @@ interface FixtureVaultPageArgs {
   isGitRepo: boolean
   folders: FolderNode[]
   installedAiAgents: string[]
+  preserveLocalStorage: boolean
 }
 
 interface FixturePageArgs {
@@ -29,6 +30,7 @@ interface FixtureVaultOptions {
   expectedReadyTitle?: string
   folders?: FolderNode[]
   installedAiAgents?: string[]
+  preserveLocalStorage?: boolean
 }
 
 interface CopyDirArgs {
@@ -73,9 +75,9 @@ export function removeFixtureVaultCopy(tempVaultDir: string | null | undefined):
   removeFixtureVaultDirectory({ tempVaultDir })
 }
 
-async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folders, installedAiAgents }: FixtureVaultPageArgs): Promise<void> {
-  await page.addInitScript(({ dismissedKey, fixtureFolders, fixtureInstalledAiAgents, initialIsGitRepo, resolvedVaultPath }: { dismissedKey: string; fixtureFolders: FolderNode[]; fixtureInstalledAiAgents: string[]; initialIsGitRepo: boolean; resolvedVaultPath: string }) => {
-    localStorage.clear()
+async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folders, installedAiAgents, preserveLocalStorage }: FixtureVaultPageArgs): Promise<void> {
+  await page.addInitScript(({ dismissedKey, fixtureFolders, fixtureInstalledAiAgents, initialIsGitRepo, resolvedVaultPath, keepLocalStorage }) => {
+    if (!keepLocalStorage) localStorage.clear()
     localStorage.setItem(dismissedKey, '1')
     let gitRepoReady = initialIsGitRepo
     const installedAiAgentSet = new Set(fixtureInstalledAiAgents)
@@ -355,14 +357,9 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
           },
         },
       }, null, 2),
-      reinit_telemetry: () => null,
       update_menu_state: () => null,
       get_settings: () => ({
         auto_pull_interval_minutes: 5,
-        telemetry_consent: false,
-        crash_reporting_enabled: null,
-        analytics_enabled: null,
-        anonymous_id: null,
         release_channel: null,
       }),
       get_ai_agents_status: () => {
@@ -527,6 +524,7 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
     fixtureInstalledAiAgents: installedAiAgents,
     initialIsGitRepo: isGitRepo,
     resolvedVaultPath: vaultPath,
+    keepLocalStorage: preserveLocalStorage,
   })
 }
 
@@ -550,6 +548,7 @@ export async function openFixtureVault(
     isGitRepo: options.isGitRepo ?? true,
     folders: options.folders ?? [],
     installedAiAgents: options.installedAiAgents ?? [],
+    preserveLocalStorage: options.preserveLocalStorage ?? false,
   })
   await waitForFixtureVaultReady({
     page,

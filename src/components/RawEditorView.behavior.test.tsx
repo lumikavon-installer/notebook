@@ -11,7 +11,6 @@ const {
   getRawEditorDropdownPositionMock,
   noteSearchListState,
   replaceActiveWikilinkQueryMock,
-  trackEventMock,
   useCodeMirrorMock,
   viewRefState,
 } = vi.hoisted(() => ({
@@ -23,7 +22,6 @@ const {
   getRawEditorDropdownPositionMock: vi.fn(),
   noteSearchListState: { lastProps: null as null | Record<string, unknown> },
   replaceActiveWikilinkQueryMock: vi.fn(),
-  trackEventMock: vi.fn(),
   useCodeMirrorMock: vi.fn(),
   viewRefState: { current: null as null | Record<string, unknown> },
 }))
@@ -45,9 +43,6 @@ vi.mock('../utils/typeColors', () => ({
   buildTypeEntryMap: buildTypeEntryMapMock,
 }))
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 vi.mock('./NoteSearchList', () => ({
   NoteSearchList: (props: {
@@ -214,7 +209,7 @@ describe('RawEditorView behavior coverage', () => {
     expect(onContentChange).toHaveBeenLastCalledWith('/vault/b.md', 'flush on unmount')
   })
 
-  it('opens the autocomplete dropdown, updates selection, inserts wikilinks, and tracks the insert event', () => {
+  it('opens autocomplete, updates the selection, and inserts wikilinks', () => {
     extractWikilinkQueryMock.mockReturnValue('alp')
     buildRawEditorAutocompleteStateMock.mockImplementation(({ onInsertTarget }: { onInsertTarget: (target: string) => void }) => ({
       items: [
@@ -285,7 +280,6 @@ describe('RawEditorView behavior coverage', () => {
       selection: { anchor: 12 },
     })
     expect(onContentChange).toHaveBeenCalledWith('/vault/a.md', '[[Inserted]]')
-    expect(trackEventMock).toHaveBeenCalledWith('wikilink_inserted')
     expect(mockView.focus).toHaveBeenCalledTimes(1)
     callbacks = latestCodeMirrorCallbacks<typeof callbacks>()
     expect(callbacks.onEscape()).toBe(false)

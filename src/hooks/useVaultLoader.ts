@@ -25,8 +25,6 @@ import { isNoteWindow } from '../utils/windowMode'
 import { useVaultEntriesStaleReload } from '../lib/vaultEntriesStale'
 import {
   recordActiveVaultSnapshot,
-  recordActiveVaultUsable,
-  recordBackgroundReconciled,
   markStartupPhase,
 } from '../lib/startupPerformance'
 import { useUnavailableVaultState } from './useUnavailableVaultState'
@@ -65,12 +63,6 @@ interface InitialVaultChromeOptions extends Pick<
   shouldApplyChrome: () => boolean
 }
 
-interface InitialVaultEntriesResult {
-  entryCount: number
-  source: 'scan' | 'snapshot'
-  unavailable: boolean
-}
-
 async function loadInitialVaultChromeState(options: InitialVaultChromeOptions): Promise<boolean> {
   const {
     defaultWorkspacePath,
@@ -103,7 +95,7 @@ async function loadInitialVaultChromeState(options: InitialVaultChromeOptions): 
 async function loadInitialVaultEntriesState(options: Pick<
   InitialVaultLoadStateOptions,
   'defaultWorkspacePath' | 'forceReload' | 'handleVaultAvailable' | 'handleVaultUnavailable' | 'isCurrentVaultPath' | 'path' | 'reloadIfEmpty' | 'setEntries' | 'vaults'
->): Promise<InitialVaultEntriesResult> {
+>): Promise<boolean> {
   const { handleVaultAvailable, handleVaultUnavailable, isCurrentVaultPath, path, setEntries } = options
 
   try {
@@ -128,7 +120,7 @@ async function loadInitialVaultEntriesState(options: Pick<
     }
     void reconciliation?.then((reconciledEntries) => {
       if (!isCurrentVaultPath(path)) return
-      recordBackgroundReconciled(reconciledEntries.length)
+      markStartupPhase('background_reconciled')
       setEntries((currentEntries) => replaceLoadedWorkspaceEntries({
         defaultWorkspacePath: options.defaultWorkspacePath,
         entries: currentEntries,
@@ -139,13 +131,12 @@ async function loadInitialVaultEntriesState(options: Pick<
     }).catch((error: unknown) => {
       console.warn('Vault background reconciliation failed:', error)
     })
-    return { entryCount: entries.length, source, unavailable: false }
   } catch (err) {
     const unavailable = await handleUnavailableVaultPath({ handleVaultUnavailable, isCurrentVaultPath, path })
-    if (unavailable) return { entryCount: 0, source: 'scan', unavailable: true }
+    if (unavailable) return true
     console.warn('Vault scan failed:', err)
   }
-  return { entryCount: 0, source: 'scan', unavailable: false }
+  return false
 }
 
 async function loadInitialVaultState(options: InitialVaultLoadStateOptions) {
@@ -157,12 +148,11 @@ async function loadInitialVaultState(options: InitialVaultLoadStateOptions) {
   })
 
   setIsLoading(true)
-  const entriesResult = await loadInitialVaultEntriesState(options)
-  vaultUnavailable = entriesResult.unavailable
+  vaultUnavailable = await loadInitialVaultEntriesState(options)
   if (isCurrentVaultPath(path)) {
     setIsLoading(false)
     setHasCompletedInitialLoad(true)
-    recordActiveVaultUsable(entriesResult.source, entriesResult.entryCount)
+    markStartupPhase('active_usable')
   }
   await chromeLoad
 }

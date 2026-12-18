@@ -1181,9 +1181,16 @@ export function useEditorTabSwap({ tabs, activeTabPath, editor, onContentChange,
     flushPendingEditorChange,
   })
 
+  const editorPositionVersion = useCallback((path: string) => {
+    if (editorContentPathRef.current !== path || prevActivePathRef.current !== path
+      || suppressChangeRef.current || prevRawModeRef.current) return null
+    return swapSeqRef.current
+  }, [])
+
   return {
     editorContentPath: editorContentSignal.path,
     editorContentVersion: editorContentSignal.version,
+    editorPositionVersion,
     handleEditorChange: handleForegroundEditorChange,
     flushPendingEditorChange,
     editorMountedRef,

@@ -1,15 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import { trackEvent } from '../lib/telemetry'
 import { isTauri, mockInvoke } from '../mock-tauri'
 
-export type PlainTextPasteSurface =
-  | 'focused_contenteditable'
-  | 'focused_input'
-  | 'raw_editor'
-  | 'rich_editor'
-
 export interface PlainTextPasteTarget {
-  surface: PlainTextPasteSurface
   contains: (element: Element | null) => boolean
   insert: (text: string) => boolean
   isConnected: () => boolean
@@ -28,10 +20,6 @@ function isCommandPaletteElement(element: Element | null): boolean {
 
 function isUsableTarget(target: PlainTextPasteTarget | null): target is PlainTextPasteTarget {
   return Boolean(target?.isConnected())
-}
-
-function recordPlainTextPaste(surface: PlainTextPasteSurface): void {
-  trackEvent('plain_text_paste_used', { surface })
 }
 
 function inputEvent(text: string): Event {
@@ -109,12 +97,6 @@ function isEditableHTMLElementForPlainTextPaste(element: HTMLElement | null): bo
     || element.closest('[contenteditable="true"]') !== null
 }
 
-function insertIntoTarget(target: PlainTextPasteTarget, text: string): boolean {
-  if (!target.insert(text)) return false
-  recordPlainTextPaste(target.surface)
-  return true
-}
-
 function currentPasteTarget(): PlainTextPasteTarget | null {
   return isUsableTarget(activePasteTarget) ? activePasteTarget : null
 }
@@ -124,15 +106,7 @@ function insertIntoContainedTarget(
   element: HTMLElement | null,
   text: string,
 ): boolean {
-  return Boolean(target?.contains(element) && insertIntoTarget(target, text))
-}
-
-function insertIntoFocusedSurface(text: string, element: HTMLElement | null): boolean {
-  const focusedSurface = insertIntoFocusedEditable(text, element)
-  if (!focusedSurface) return false
-
-  recordPlainTextPaste(focusedSurface)
-  return true
+  return Boolean(target?.contains(element) && target.insert(text))
 }
 
 function shouldUseLastPasteTarget(element: HTMLElement | null): boolean {
@@ -147,7 +121,7 @@ function insertIntoLastTarget(
   text: string,
 ): boolean {
   if (!target || !shouldUseLastPasteTarget(element)) return false
-  return insertIntoTarget(target, text)
+  return target.insert(text)
 }
 
 export function registerPlainTextPasteTarget(target: PlainTextPasteTarget): () => void {
@@ -171,7 +145,7 @@ export function insertPlainTextFromClipboardText(text: string): boolean {
   const target = currentPasteTarget()
 
   return insertIntoContainedTarget(target, currentElement, text)
-    || insertIntoFocusedSurface(text, currentElement)
+    || insertIntoFocusedEditable(text, currentElement)
     || insertIntoLastTarget(target, currentElement, text)
 }
 
@@ -193,10 +167,10 @@ export async function requestPlainTextPaste(): Promise<boolean> {
   return insertPlainTextFromClipboardText(text)
 }
 
-function insertIntoFocusedEditable(text: string, element: HTMLElement | null): PlainTextPasteSurface | null {
-  if (!element || isCommandPaletteElement(element)) return null
+function insertIntoFocusedEditable(text: string, element: HTMLElement | null): boolean {
+  if (!element || isCommandPaletteElement(element)) return false
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-    return insertIntoTextControl(element, text) ? 'focused_input' : null
+    return insertIntoTextControl(element, text)
   }
-  return insertIntoContentEditable(element, text) ? 'focused_contenteditable' : null
+  return insertIntoContentEditable(element, text)
 }

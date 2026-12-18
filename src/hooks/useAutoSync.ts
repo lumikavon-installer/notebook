@@ -3,7 +3,6 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { GitPullResult, GitPushResult, GitRemoteStatus, LastCommitInfo, SyncStatus } from '../types'
-import { trackEvent } from '../lib/telemetry'
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000
 const AUTO_SYNC_COOLDOWN_MS = 30_000
@@ -668,7 +667,6 @@ export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState 
     (targetVaultPath?: string) => {
     if (!enabled) return
 
-    trackEvent('sync_triggered')
       void performPull(targetVaultPath, {
         force: true,
         refreshAfterUpToDate: true,

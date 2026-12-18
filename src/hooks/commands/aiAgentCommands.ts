@@ -1,4 +1,5 @@
 import { AI_AGENT_DEFINITIONS, isAiAgentInstalled, type AiAgentId, type AiAgentsStatus } from '../../lib/aiAgents'
+import { EN_TRANSLATIONS } from '../../lib/i18n'
 import {
   isVaultAiGuidanceStatusChecking,
   vaultAiGuidanceNeedsRestore,
@@ -62,7 +63,7 @@ function restoreGuidanceCommands({
   return [
     {
       id: 'restore-vault-ai-guidance',
-      label: 'Restore Tolaria AI Guidance',
+      label: EN_TRANSLATIONS['command.ai.restoreGuidance'],
       group: 'Settings',
       keywords: aiAgentKeywords('ai', 'agent', 'guidance', 'restore', 'repair', 'agents', 'antigravity', 'gemini'),
       enabled: true,

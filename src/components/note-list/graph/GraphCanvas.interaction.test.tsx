@@ -1,11 +1,10 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GraphCanvas from './GraphCanvas'
-import { fitGraph, lastRenderer, layout, resetGraphCanvasDoubles, revealNodes, trackEvent, zoomGraph } from './graphCanvasDoubles'
+import { fitGraph, lastRenderer, layout, resetGraphCanvasDoubles, revealNodes, zoomGraph } from './graphCanvasDoubles'
 import { DIM_NODE_OPACITY } from './graphEmphasis'
 import { ada, label, launch, loner, mountEditorPanel, nextFrames, placeNodes, pressStage, renderCanvas } from './graphCanvasTestSupport'
 
-vi.mock('../../../lib/telemetry', async () => (await import('./graphCanvasDoubles')).telemetryModule)
 vi.mock('./graphLayoutClient', async () => (await import('./graphCanvasDoubles')).layoutClientModule)
 vi.mock('./graphCamera', async () => (await import('./graphCanvasDoubles')).cameraModule)
 vi.mock('./graphRenderer', async () => (await import('./graphCanvasDoubles')).rendererModule)
@@ -18,7 +17,6 @@ describe('GraphCanvas interaction', () => {
     pressStage({ sigmaEvent: 'downNode', node: ada.path, release: { clientX: 11, clientY: 10 } })
     expect(props.onOpen).toHaveBeenCalledWith(ada, expect.objectContaining({ type: 'click' }))
     expect(screen.getByRole('application')).toHaveAttribute('data-focused-node', ada.path)
-    expect(trackEvent).toHaveBeenCalledWith('graph_node_focused', { neighbour_count: 1 })
     pressStage({ sigmaEvent: 'downStage', release: { clientX: 10, clientY: 10 } })
     expect(props.onBackgroundClick).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('application')).not.toHaveAttribute('data-focused-node')
@@ -121,7 +119,6 @@ describe('GraphCanvas interaction', () => {
     expect(layout.hold).toHaveBeenNthCalledWith(1, ada.path, 40, 60)
     expect(layout.hold).toHaveBeenNthCalledWith(2, ada.path, 70, 90)
     expect(layout.release).toHaveBeenCalledWith(ada.path)
-    expect(trackEvent).toHaveBeenCalledWith('graph_node_dragged', { node_count: 3 })
   })
 
   it('emphasises a hovered node and its neighbours, then lets go after a short grace period', async () => {

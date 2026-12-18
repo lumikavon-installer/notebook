@@ -1,7 +1,6 @@
 import { type MutableRefObject, useCallback, useEffect, useRef } from "react";
 import type { VaultOption } from "../components/status-bar/types";
 import { entryAtStoredPath, newNotePath } from "../lib/remoteNotes";
-import { trackEvent } from "../lib/telemetry";
 import type { VaultEntry } from "../types";
 import {
 	NOTE_FORMAT_SHEET,
@@ -43,17 +42,7 @@ interface ImmediateCreateDeps {
 	setToastMessage: (msg: string | null) => void;
 }
 
-type ImmediateCreationPath =
-	| "calendar_day"
-	| "cmd_n"
-	| "cmd_sheet"
-	| "folder_command_palette"
-	| "folder_context_menu"
-	| "folder_header"
-	| "type_section";
-
 export interface ImmediateCreateOptions {
-	creationPath?: ImmediateCreationPath;
 	format?: NoteFormat;
 	folderPath?: string;
 	vaultPath?: string;
@@ -213,14 +202,14 @@ function resolveImmediateEntry(
 async function createNoteImmediate(
 	deps: ImmediateCreateDeps,
 	request: ImmediateCreateRequest,
-): Promise<boolean> {
+): Promise<void> {
 	const resolved = resolveImmediateEntry(deps, request);
 	const storedPath = await persistImmediateEntry(
 		deps,
 		resolved.entry,
 		resolved.content,
 	);
-	if (storedPath === null) return false;
+	if (storedPath === null) return;
 	const created = entryAtStoredPath(resolved.entry, storedPath);
 	cacheNoteContent(created.path, resolved.content, created);
 	deps.openTabWithContent(created, resolved.content);
@@ -229,20 +218,6 @@ async function createNoteImmediate(
 		t0: performance.now(),
 		selectTitle: true,
 		path: created.path,
-	});
-	return true;
-}
-
-function trackImmediateCreate(
-	request: ImmediateCreateRequest,
-	didCreate: boolean,
-): void {
-	if (!didCreate) return;
-	trackEvent("note_created", {
-		has_type: request.type ? 1 : 0,
-		creation_path:
-			request.creationPath ?? (request.type ? "type_section" : "cmd_n"),
-		format: normalizeNoteFormat(request.format),
 	});
 }
 
@@ -317,8 +292,7 @@ export function useImmediateCreateQueue(
 			if (!deps) return;
 
 			try {
-				const didCreate = await createNoteImmediate(deps, request);
-				trackImmediateCreate(request, didCreate);
+				await createNoteImmediate(deps, request);
 			} catch (error) {
 				console.warn("Failed to create immediate note:", error);
 			}

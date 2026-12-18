@@ -128,6 +128,7 @@ export function useCliAiAgent(
   const sharedRuntime = useSharedCliAiAgentRuntime(sessionId, fileCallbacks)
   const runtime = sessionId ? sharedRuntime : localRuntime
   const { messages, status } = runtime
+  const conversationRevision = useRef(0)
 
   async function buildAgentContext() {
     const agentDocsPath = await getAgentDocsPath()
@@ -147,9 +148,13 @@ export function useCliAiAgent(
   }
 
   async function sendPrompt(text: string, references?: NoteReference[]): Promise<void> {
+    const revision = conversationRevision.current
+    const context = await buildAgentContext()
+    if (revision !== conversationRevision.current) return
+
     await sendAgentMessage({
       runtime,
-      context: await buildAgentContext(),
+      context,
       prompt: { text, references },
     })
   }
@@ -159,9 +164,13 @@ export function useCliAiAgent(
   }
 
   async function regenerateMessage(messageId: string): Promise<void> {
+    const revision = conversationRevision.current
+    const context = await buildAgentContext()
+    if (revision !== conversationRevision.current) return
+
     await regenerateAgentMessage({
       runtime,
-      context: await buildAgentContext(),
+      context,
       messageId,
     })
   }
@@ -171,6 +180,7 @@ export function useCliAiAgent(
   }
 
   function clearConversation(): void {
+    conversationRevision.current += 1
     clearAgentConversation(runtime)
   }
 

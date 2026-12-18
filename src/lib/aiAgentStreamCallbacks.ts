@@ -10,10 +10,6 @@ import {
 import { type AiAgentId, getAiAgentDefinition } from './aiAgents'
 import type { AppLocale } from './i18n'
 import { localizedStreamErrorMessage } from './localizedStreamError'
-import {
-  trackAiAgentResponseCompleted,
-  trackAiAgentResponseFailed,
-} from './productAnalytics'
 
 const MAX_RETAINED_TOOL_OUTPUT_CHARS = 20_000
 const ASCII_WORD_RE = /^[A-Za-z0-9_]$/u
@@ -90,7 +86,7 @@ function finalResponseText(response: AssistantResponseText, agent: AiAgentId): A
     return [
       'OpenCode returned no assistant text.',
       'Check the selected provider/model context limit or retry the request.',
-      'For large active notes, Tolaria sends a compact note snapshot and OpenCode can read the full file with get_note(path).',
+      'For large active notes, notebook sends a compact note snapshot and OpenCode can read the full file with get_note(path).',
     ].join(' ')
   }
 
@@ -142,7 +138,6 @@ export function createStreamCallbacks(context: StreamMutationContext) {
     toolInputMapRef,
     fileCallbacksRef,
   } = context
-  let failureTracked = false
   let streamFailed = false
   let responseFrame: number | null = null
 
@@ -226,8 +221,6 @@ export function createStreamCallbacks(context: StreamMutationContext) {
       streamFailed = true
       const displayError = localizedStreamErrorMessage({ message: error, locale })
       const partial = normalizeAssistantResponseText(responseAccRef.current)
-      failureTracked = true
-      trackAiAgentResponseFailed(agent, partial, toolInputMapRef.current.size)
       updateMessage(setMessages, messageId, (message) => ({
         ...message,
         isStreaming: false,
@@ -246,7 +239,6 @@ export function createStreamCallbacks(context: StreamMutationContext) {
       discardResponseUpdate()
       setStatus('done')
       const finalResponse = finalResponseText(responseAccRef.current, agent)
-      trackAiAgentResponseCompleted(agent, responseAccRef.current, toolInputMapRef.current.size, failureTracked)
       updateMessage(setMessages, messageId, (message) => ({
         ...message,
         isStreaming: false,

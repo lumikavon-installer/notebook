@@ -1,4 +1,3 @@
-import { trackEvent } from '../lib/telemetry'
 import { injectLinkedCodeInBlocks, preProcessLinkedCodeMarkdown } from '../utils/linkedCodeMarkdown'
 import { clipboardRemoteImages, type RemoteImageImportResult } from '../utils/remoteImagePaste'
 import { createTolariaCodeBlockOptions } from './codeBlockOptions'
@@ -488,12 +487,6 @@ function finishRichRemoteImageImport(
   options.onImportResult?.({
     failedCount: result.failedCount,
     totalCount: result.totalCount,
-  })
-  trackEvent('remote_images_paste_imported', {
-    surface: 'rich_editor',
-    total_count: result.totalCount,
-    success_count: result.totalCount - result.failedCount,
-    failure_count: result.failedCount,
   })
 }
 

@@ -6,8 +6,6 @@ import { stubMediaQueries } from '../test-utils/mediaQueries'
 import { render, renderEditor, resetEditorTestState } from './Editor.helpers.test'
 import { TouchEmptyState } from './TouchEmptyState'
 
-const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }))
-vi.mock('../lib/telemetry', () => ({ trackEvent }))
 
 function recordCommands(): string[] {
   const commands: string[] = []
@@ -27,8 +25,6 @@ describe('TouchEmptyState', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create new note' }))
 
     expect(commands).toEqual([APP_COMMAND_IDS.fileQuickOpen, APP_COMMAND_IDS.fileNewNote])
-    expect(trackEvent).toHaveBeenCalledWith('web_touch_empty_state_action', { action: 'search' })
-    expect(trackEvent).toHaveBeenCalledWith('web_touch_empty_state_action', { action: 'new_note' })
   })
 })
 

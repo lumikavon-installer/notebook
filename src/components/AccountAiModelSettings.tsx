@@ -8,7 +8,6 @@ import {
 import { getAccountAi, refreshAccountAi, removeAccountAi, saveAccountAi, subscribeAccountAi, type AccountAiState } from '../lib/accountAi/accountAiStore'
 import { aiModelProviderCatalogEntry } from '../lib/aiTargets'
 import type { TranslationKey } from '../lib/i18n'
-import { trackAccountAiKeyRemoved, trackAccountAiKeySaved } from '../lib/accountAi/accountAiAnalytics'
 import type { Translate } from './settingsPanelModel'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -96,13 +95,11 @@ function useAccountAiForm() {
   }
   const save = () => run(async () => {
     const modelId = draft.modelId.trim() || defaultModelId(draft.provider)
-    const model = await saveAccountAi({ provider: draft.provider, modelId, apiKey: draft.apiKey.trim() })
+    await saveAccountAi({ provider: draft.provider, modelId, apiKey: draft.apiKey.trim() })
     setEdits(null)
-    trackAccountAiKeySaved(model.provider)
   }, 'settings.accountAi.savedFeedback')
   const remove = () => run(async () => {
     await removeAccountAi()
-    trackAccountAiKeyRemoved()
   }, 'settings.accountAi.removedFeedback')
 
   const canSave = !busy && account.status !== 'unavailable' && draft.apiKey.trim().length > 0

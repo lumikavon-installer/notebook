@@ -71,7 +71,7 @@ function harness(active: ActiveVault = { selection, git: null }) {
 	};
 	const context = {
 		active,
-		catalog: { vaults: [gitVault], reload: vi.fn(async () => {}) },
+		catalog: { reload: vi.fn(async () => {}) },
 		perform: vi.fn((task: VaultTask) => task()),
 		currentSession: vi.fn(async () => ({
 			accessToken: "fixture-token",
@@ -81,7 +81,6 @@ function harness(active: ActiveVault = { selection, git: null }) {
 		runClone: async <T>(task: (options: GitCloneControl) => Promise<T>) =>
 			task(control),
 		startClone: vi.fn(),
-		capture: vi.fn(),
 	};
 	return {
 		...context,
@@ -101,15 +100,6 @@ it("adds a picked folder through the save barrier, then activates its catalog en
 	expect(rememberLocalVault).toHaveBeenCalledWith(selection);
 	expect(h.catalog.reload).toHaveBeenCalledOnce();
 	expect(activateManagedLocalVault).toHaveBeenCalledWith(localVault);
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_catalog_used",
-		action: "add",
-		kind: "local",
-	});
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_created",
-		kind: "folder",
-	});
 });
 
 it("does not remember or activate anything when the folder picker is cancelled", async () => {
@@ -118,7 +108,6 @@ it("does not remember or activate anything when the folder picker is cancelled",
 	expect(await h.actions.openFolder()).toBe("cancelled");
 	expect(pickNativeWorkspaceDirectory).toHaveBeenCalledWith(undefined);
 	expect(rememberLocalVault).not.toHaveBeenCalled();
-	expect(h.capture).not.toHaveBeenCalled();
 });
 
 it("cannot execute catalog mutations when the save barrier fails", async () => {
@@ -136,7 +125,6 @@ it("cannot execute catalog mutations when the save barrier fails", async () => {
 	expect(activateManagedGitVault).not.toHaveBeenCalled();
 	expect(activateManagedLocalVault).not.toHaveBeenCalled();
 	expect(forgetManagedVault).not.toHaveBeenCalled();
-	expect(h.capture).not.toHaveBeenCalled();
 });
 
 it("switches Git vaults only after their working copy is resolved", async () => {
@@ -155,11 +143,6 @@ it("switches Git vaults only after their working copy is resolved", async () => 
 	});
 	expect(order).toEqual(["resolve", "activate"]);
 	expect(h.perform).toHaveBeenCalledOnce();
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_catalog_used",
-		action: "switch",
-		kind: "git",
-	});
 });
 
 it("does not change the active catalog entry when a Git working copy is unavailable", async () => {
@@ -167,7 +150,6 @@ it("does not change the active catalog entry when a Git working copy is unavaila
 	vi.mocked(managedGitSelection).mockRejectedValue(new Error("unavailable"));
 	await expect(h.actions.select(gitVault)).rejects.toThrow("unavailable");
 	expect(activateManagedGitVault).not.toHaveBeenCalled();
-	expect(h.capture).not.toHaveBeenCalled();
 });
 
 it("switches local vaults through the same save barrier", async () => {
@@ -178,11 +160,6 @@ it("switches local vaults through the same save barrier", async () => {
 	});
 	expect(h.perform).toHaveBeenCalledOnce();
 	expect(activateManagedLocalVault).toHaveBeenCalledWith(localVault);
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_catalog_used",
-		action: "switch",
-		kind: "local",
-	});
 });
 
 it.each([
@@ -206,17 +183,12 @@ it.each([
 	},
 ])(
 	"forgets $kind catalog metadata without changing unrelated selection",
-	async ({ active, id, kind, next }) => {
+	async ({ active, id, next }) => {
 		const h = harness(active);
 		expect(await h.actions.forget(id)).toEqual(next);
 		expect(h.perform).toHaveBeenCalledOnce();
 		expect(forgetManagedVault).toHaveBeenCalledExactlyOnceWith(id);
 		expect(h.catalog.reload).toHaveBeenCalledOnce();
-		expect(h.capture).toHaveBeenCalledWith({
-			name: "mobile_vault_catalog_used",
-			action: "forget",
-			kind,
-		});
 	},
 );
 
@@ -233,20 +205,6 @@ it("clones with progress and refreshed credentials before publishing the active 
 	);
 	expect(h.catalog.reload).toHaveBeenCalledOnce();
 	expect(activateManagedGitVault).toHaveBeenCalledWith(gitVault.id);
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_catalog_used",
-		action: "add",
-		kind: "git",
-	});
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_vault_created",
-		kind: "git",
-	});
-	expect(h.capture).toHaveBeenCalledWith({
-		name: "mobile_git_clone_completed",
-		outcome: "success",
-		duration_bucket: "<10s",
-	});
 });
 
 it("cancels before transport when authorization returns after cancellation", async () => {
@@ -256,11 +214,6 @@ it("cancels before transport when authorization returns after cancellation", asy
 	expect(await h.perform.mock.results[0].value).toBe("cancelled");
 	expect(cloneManagedGitVault).not.toHaveBeenCalled();
 	expect(h.catalog.reload).not.toHaveBeenCalled();
-	expect(h.capture).toHaveBeenCalledExactlyOnceWith({
-		name: "mobile_git_clone_completed",
-		outcome: "cancelled",
-		duration_bucket: "<10s",
-	});
 });
 
 it("does not report cancellation as a clone failure or publish a partial clone", async () => {
@@ -273,11 +226,6 @@ it("does not report cancellation as a clone failure or publish a partial clone",
 	expect(await h.perform.mock.results[0].value).toBe("cancelled");
 	expect(h.catalog.reload).not.toHaveBeenCalled();
 	expect(activateManagedGitVault).not.toHaveBeenCalled();
-	expect(h.capture).toHaveBeenCalledExactlyOnceWith({
-		name: "mobile_git_clone_completed",
-		outcome: "cancelled",
-		duration_bucket: "<10s",
-	});
 });
 
 it("propagates real clone failures to the recovery owner without activating the clone", async () => {
@@ -288,12 +236,6 @@ it("propagates real clone failures to the recovery owner without activating the 
 	);
 	expect(h.catalog.reload).not.toHaveBeenCalled();
 	expect(activateManagedGitVault).not.toHaveBeenCalled();
-	expect(h.capture).toHaveBeenCalledExactlyOnceWith({
-		name: "mobile_git_clone_completed",
-		outcome: "failed",
-		failure_kind: "network",
-		duration_bucket: "<10s",
-	});
 });
 
 it.each([
@@ -324,16 +266,12 @@ it.each([
 				.mockRejectedValue(new Error("private")),
 	},
 ])(
-	"reports only the $stage failure category, never a successful folder open",
+	"propagates a $stage folder failure without changing the active vault",
 	async ({ stage, reject }) => {
 		const h = harness();
 		const active = h.active;
 		reject();
 		await expect(h.actions.openFolder()).rejects.toMatchObject({ stage });
-		expect(h.capture).toHaveBeenCalledExactlyOnceWith({
-			name: "mobile_folder_open_failed",
-			stage,
-		});
 		expect(h.active).toBe(active);
 		expect(forgetManagedVault).not.toHaveBeenCalled();
 	},

@@ -1,5 +1,4 @@
 import type { ComponentProps } from 'react'
-import type { UpdateStatus } from '../hooks/useUpdater'
 import { AiWorkspaceFloatingButton } from './AiWorkspaceFloatingButton'
 import { LazyEditor } from './LazyEditor'
 import { NoteList } from './NoteList'
@@ -18,9 +17,8 @@ interface PaneLayout {
 type SidebarProps = ComponentProps<typeof Sidebar>
 type AiButtonProps = ComponentProps<typeof AiWorkspaceFloatingButton>
 
-interface WorkspaceAiOptions extends Omit<AiButtonProps, 'defaultTarget' | 'providers' | 'updateBannerVisible'> {
+interface WorkspaceAiOptions extends Omit<AiButtonProps, 'defaultTarget' | 'providers'> {
   enabled: boolean
-  updateState: UpdateStatus['state']
   defaultTarget?: AiButtonProps['defaultTarget'] | null
   providers?: AiButtonProps['providers'] | null
 }
@@ -105,14 +103,13 @@ function WorkspaceEditor({ ai, editor, highlightedPane, list, noteActions }: Pic
 }
 
 function WorkspaceAiLauncher({ visible, options }: { visible: boolean; options: WorkspaceAiOptions }) {
-  const { defaultTarget, enabled, updateState, providers, ...button } = options
+  const { defaultTarget, enabled, providers, ...button } = options
   if (!visible || !enabled) return null
   return (
     <AiWorkspaceFloatingButton
       {...button}
       defaultTarget={defaultTarget ?? undefined}
       providers={providers ?? []}
-      updateBannerVisible={updateState !== 'idle' && updateState !== 'error'}
     />
   )
 }

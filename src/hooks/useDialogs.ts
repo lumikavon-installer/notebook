@@ -1,4 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+	readAiSidePanelPreference,
+	writeAiSidePanelPreference,
+} from "../lib/aiSidePanelPreferences";
 import type { ViewDefinition } from "../types";
 import { transitionWorkspacePanes } from "./transitionWorkspacePanes";
 
@@ -9,19 +13,36 @@ function useDialogVisibility() {
 	return [visible, open, close] as const;
 }
 
-function useAiChatVisibility() {
-	const [showAIChat, setShowAIChat] = useState(false);
+interface AiChatVisibilityOptions {
+	persistAiPanel: boolean;
+	restoreAiPanel: boolean;
+}
+
+function useAiChatVisibility({ persistAiPanel, restoreAiPanel }: AiChatVisibilityOptions) {
+	const [savedOpen] = useState(
+		() => persistAiPanel && readAiSidePanelPreference("open") === "true",
+	);
+	const [requestedOpen, setRequestedOpen] = useState<boolean | null>(null);
+	const restoredOpen = restoreAiPanel && savedOpen;
+	const showAIChat = requestedOpen ?? restoredOpen;
+
+	useEffect(() => {
+		if (persistAiPanel && requestedOpen !== null) {
+			writeAiSidePanelPreference("open", requestedOpen);
+		}
+	}, [persistAiPanel, requestedOpen]);
+
 	const openAIChat = useCallback(
-		() => transitionWorkspacePanes("ai", () => setShowAIChat(true)),
+		() => transitionWorkspacePanes("ai", () => setRequestedOpen(true)),
 		[],
 	);
 	const closeAIChat = useCallback(
-		() => transitionWorkspacePanes("ai", () => setShowAIChat(false)),
+		() => transitionWorkspacePanes("ai", () => setRequestedOpen(false)),
 		[],
 	);
 	const toggleAIChat = useCallback(
-		() => transitionWorkspacePanes("ai", () => setShowAIChat((open) => !open)),
-		[],
+		() => transitionWorkspacePanes("ai", () => setRequestedOpen((open) => !(open ?? restoredOpen))),
+		[restoredOpen],
 	);
 	return { showAIChat, openAIChat, closeAIChat, toggleAIChat };
 }
@@ -57,7 +78,7 @@ function useCreateViewVisibility() {
 	};
 }
 
-export function useDialogs() {
+export function useDialogs(aiChatOptions: AiChatVisibilityOptions) {
 	const [showCreateTypeDialog, openCreateType, closeCreateType] =
 		useDialogVisibility();
 	const [showQuickOpen, openQuickOpen, closeQuickOpen] = useDialogVisibility();
@@ -69,7 +90,7 @@ export function useDialogs() {
 	const [showSearch, openSearch, closeSearch] = useDialogVisibility();
 	const [showConflictResolver, openConflictResolver, closeConflictResolver] =
 		useDialogVisibility();
-	const aiChat = useAiChatVisibility();
+	const aiChat = useAiChatVisibility(aiChatOptions);
 	const view = useCreateViewVisibility();
 
 	return {

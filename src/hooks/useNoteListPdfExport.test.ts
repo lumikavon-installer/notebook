@@ -20,7 +20,7 @@ it('exports the active note immediately without reselecting it', () => {
   act(() => result.current(firstNote))
 
   expect(onSelectNote).not.toHaveBeenCalled()
-  expect(exportPdf).toHaveBeenCalledExactlyOnceWith('note_list_context_menu')
+  expect(exportPdf).toHaveBeenCalledOnce()
 })
 
 it('waits for the requested note and cancels its queued export if selection changes before the frame', () => {
@@ -45,5 +45,5 @@ it('waits for the requested note and cancels its queued export if selection chan
 
   rerender({ activeEntry: secondNote })
   act(() => vi.runOnlyPendingTimers())
-  expect(exportPdf).toHaveBeenCalledExactlyOnceWith('note_list_context_menu')
+  expect(exportPdf).toHaveBeenCalledOnce()
 })

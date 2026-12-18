@@ -3,18 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SET_COLLECTION_LAYOUT_EVENT } from "../../../collections/collectionTypes";
 import { presentationFromViewDefinition } from "../../../collections/presentationConfig";
 import type { SidebarSelection, ViewFile } from "../../../types";
-import { invoke, trackEvent } from "./graphCollectionDoubles";
+import { invoke } from "./graphCollectionDoubles";
 import { project, person, guide, lonely, ENTRIES, openMenu, chooseMenuOption, savedLayouts, nodeTitles } from "./graphCollectionFixtures";
 import { Harness } from "./GraphCollectionHarness";
 
 vi.mock("@tauri-apps/api/core", async () => (await import("./graphCollectionDoubles")).tauriModule);
-vi.mock("../../../lib/telemetry", async () => (await import("./graphCollectionDoubles")).telemetryModule);
 vi.mock("./GraphCanvas", async () => (await import("./graphCollectionDoubles")).canvasModule);
 
 describe("graph collection layout", () => {
 	beforeEach(() => {
 		invoke.mockReset().mockResolvedValue({});
-		trackEvent.mockReset();
 		localStorage.setItem("ff_graph_layout", "true");
 	});
 	afterEach(() => localStorage.removeItem("ff_graph_layout"));
@@ -76,10 +74,6 @@ describe("graph collection layout", () => {
 				}),
 			},
 		]);
-		expect(trackEvent).toHaveBeenCalledWith("collection_layout_changed", {
-			layout: "graph",
-			collection: "filter",
-		});
 	});
 	it("applies and persists every legend filter", async () => {
 		render(<Harness />);
@@ -129,9 +123,6 @@ describe("graph collection layout", () => {
 				}),
 			}),
 		);
-		expect(trackEvent).toHaveBeenCalledWith("graph_filter_changed", {
-			filter: "showWikiLinks",
-		});
 	});
 	it("restores saved graph filters when the list opens again", async () => {
 		invoke.mockResolvedValueOnce({

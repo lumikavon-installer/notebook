@@ -3,18 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TOLARIA_DISCORD_INVITE_URL } from "../../constants/feedback";
 import { StatusBar } from "../StatusBar";
 
-const { openExternalUrl, trackEvent } = vi.hoisted(() => ({
+const { openExternalUrl } = vi.hoisted(() => ({
 	openExternalUrl: vi.fn(),
-	trackEvent: vi.fn(),
 }));
 
 vi.mock("../../utils/url", () => ({ openExternalUrl }));
-vi.mock("../../lib/telemetry", () => ({ trackEvent }));
 
 describe("StatusBar Discord button", () => {
 	beforeEach(() => {
 		openExternalUrl.mockClear();
-		trackEvent.mockClear();
 	});
 
 	it("renders an accessible button with a tooltip and opens the shared Discord invite", async () => {
@@ -39,9 +36,5 @@ describe("StatusBar Discord button", () => {
 		fireEvent.click(button);
 
 		expect(openExternalUrl).toHaveBeenCalledWith(TOLARIA_DISCORD_INVITE_URL);
-		expect(trackEvent).toHaveBeenCalledWith("contribution_action_clicked", {
-			action: "discord",
-			surface: "status_bar",
-		});
 	});
 });

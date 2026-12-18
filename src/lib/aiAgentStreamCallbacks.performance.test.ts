@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiAgentMessage } from './aiAgentConversation'
 
-const { trackEventMock } = vi.hoisted(() => ({ trackEventMock: vi.fn() }))
 
-vi.mock('./telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
 
 import { createStreamCallbacks } from './aiAgentStreamCallbacks'
 

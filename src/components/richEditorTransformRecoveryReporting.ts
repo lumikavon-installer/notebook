@@ -1,4 +1,3 @@
-import { trackEvent } from '../lib/telemetry'
 import {
   classifyRichEditorRecoveryError,
   type RichEditorTransformRecoveryReason,
@@ -15,7 +14,6 @@ export function isRecoverableEditorTransformError(error: unknown): boolean {
   return richEditorTransformRecoveryErrorReason(error) !== null
 }
 
-export const reportRecoveredEditorTransformError = (reason: RichEditorTransformRecoveryReason, error: unknown): void => {
+export function reportRecoveredEditorTransformError(error: unknown): void {
   console.warn('[editor] Recovered rich-editor transform error:', error)
-  trackEvent('rich_editor_transform_error_recovered', { reason })
 }

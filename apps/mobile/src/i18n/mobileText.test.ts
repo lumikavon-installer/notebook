@@ -6,4 +6,10 @@ describe('mobileText', () => {
     expect(mobileText('sidebar.nav.inbox')).toBe('Inbox')
     expect(mobileCopy.properties).toBe('Properties')
   })
+
+  it('uses notebook branding in the English catalog it reads directly', () => {
+    expect(mobileText('mobile.settings.autoGitForeground')).toBe(
+      'AutoGit runs after a 30-second editing pause while notebook is active.',
+    )
+  })
 })

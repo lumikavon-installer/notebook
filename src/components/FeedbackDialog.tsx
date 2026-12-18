@@ -6,18 +6,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   BUG_REPORT_PATH,
-  CONTRIBUTION_ANALYTICS_EVENT,
-  CONTRIBUTION_ANALYTICS_SURFACE,
   CONTRIBUTION_PATHS,
   NEWSLETTER_PATH,
   SPONSOR_DEVELOPMENT_ARTICLE_LINK,
   SPONSOR_LOGOS,
-  type ContributionAnalyticsAction,
   type ContributionIcon,
   type ContributionTone,
 } from '../constants/feedback'
 import { buildSanitizedDiagnosticBundle, startFeedbackDiagnosticsCapture } from '../lib/feedbackDiagnostics'
-import { trackEvent } from '../lib/telemetry'
 import { cn } from '../lib/utils'
 import { takeFeedbackDialogOpener } from '../lib/feedbackDialogOpener'
 import { useBuildNumber } from '../hooks/useBuildNumber'
@@ -70,24 +66,6 @@ const CONTRIBUTION_BUTTON_CLASSES: Record<ContributionTone, string> = {
   yellow: 'border-[var(--accent-yellow)] hover:bg-[var(--accent-yellow-light)] [&_svg]:text-[var(--accent-yellow)]',
   purple: 'border-[var(--accent-purple)] hover:bg-[var(--accent-purple-light)] [&_svg]:text-[var(--accent-purple)]',
   red: 'border-[var(--accent-red)] hover:bg-[var(--accent-red-light)] [&_svg]:text-[var(--accent-red)]',
-}
-
-function trackContributionAction(action: ContributionAnalyticsAction, url?: string): void {
-  trackEvent(CONTRIBUTION_ANALYTICS_EVENT, {
-    action,
-    surface: CONTRIBUTION_ANALYTICS_SURFACE,
-    ...(url ? { url } : {}),
-  })
-}
-
-function openTrackedContributionLink(
-  action: ContributionAnalyticsAction,
-  label: string,
-  url: string,
-  onOpenLink: (label: string, url: string) => void,
-): void {
-  trackContributionAction(action, url)
-  onOpenLink(label, url)
 }
 
 function ContributionLinkButton({
@@ -209,9 +187,7 @@ function SponsorLogoCard({
                     aria-label={t('feedback.sponsors.logoLinkLabel', {
                       sponsor: sponsor.name,
                     })}
-                    onClick={() =>
-                      openTrackedContributionLink(sponsor.analyticsAction, sponsor.name, sponsor.url, onOpenLink)
-                    }
+                    onClick={() => onOpenLink(sponsor.name, sponsor.url)}
                   >
                     <img className="max-h-6 max-w-[7.25rem] object-contain dark:hidden" src={sponsor.darkLogo} alt="" />
                     <img
@@ -234,11 +210,9 @@ function SponsorLogoCard({
             variant="link"
             className="h-auto p-0 align-baseline text-sm leading-6 text-[var(--accent-blue)]"
             onClick={() =>
-              openTrackedContributionLink(
-              SPONSOR_DEVELOPMENT_ARTICLE_LINK.analyticsAction,
-              t(SPONSOR_DEVELOPMENT_ARTICLE_LINK.labelKey),
-              SPONSOR_DEVELOPMENT_ARTICLE_LINK.url,
-              onOpenLink,
+              onOpenLink(
+                t(SPONSOR_DEVELOPMENT_ARTICLE_LINK.labelKey),
+                SPONSOR_DEVELOPMENT_ARTICLE_LINK.url,
               )
             }
           >
@@ -297,10 +271,7 @@ function BugReportActions({
         type="button"
         variant="outline"
         className={cn('w-full justify-between', buttonClassName)}
-        onClick={() => {
-          trackContributionAction('copy_diagnostics')
-          onCopyDiagnostics()
-        }}
+        onClick={onCopyDiagnostics}
         disabled={!canCopyDiagnostics}
       >
         {getCopyDiagnosticsLabel(copyState, t)}
@@ -417,14 +388,7 @@ function ContributionGrid({
         tone={NEWSLETTER_PATH.tone}
         autoFocus={true}
         inlineAction={true}
-        onAction={() =>
-          openTrackedContributionLink(
-          NEWSLETTER_PATH.analyticsAction,
-          t(NEWSLETTER_PATH.labelKey),
-          NEWSLETTER_PATH.url,
-          onOpenLink,
-          )
-        }
+        onAction={() => onOpenLink(t(NEWSLETTER_PATH.labelKey), NEWSLETTER_PATH.url)}
       />
       <SponsorLogoCard className="sm:col-span-2" onOpenLink={onOpenLink} t={t} />
       {CONTRIBUTION_PATHS.map((path) => {
@@ -438,7 +402,7 @@ function ContributionGrid({
             ctaLabel={t(path.ctaLabelKey)}
             icon={path.icon}
             tone={path.tone}
-            onAction={() => openTrackedContributionLink(path.analyticsAction, t(path.labelKey), path.url, onOpenLink)}
+            onAction={() => onOpenLink(t(path.labelKey), path.url)}
             secondaryAction={
               secondaryLink ? (
               <ContributionLinkButton
@@ -446,14 +410,7 @@ function ContributionGrid({
                 tone={path.tone}
                 accented={false}
                 className="min-w-0 px-3 text-sm"
-                  onAction={() =>
-                    openTrackedContributionLink(
-                  secondaryLink.analyticsAction,
-                  t(secondaryLink.labelKey),
-                  secondaryLink.url,
-                  onOpenLink,
-                    )
-                  }
+                onAction={() => onOpenLink(t(secondaryLink.labelKey), secondaryLink.url)}
               />
               ) : undefined
             }
@@ -466,14 +423,7 @@ function ContributionGrid({
         ctaLabel={t(BUG_REPORT_PATH.ctaLabelKey)}
         icon={BUG_REPORT_PATH.icon}
         tone={BUG_REPORT_PATH.tone}
-        onAction={() =>
-          openTrackedContributionLink(
-          BUG_REPORT_PATH.analyticsAction,
-          t(BUG_REPORT_PATH.labelKey),
-          BUG_REPORT_PATH.url,
-          onOpenLink,
-          )
-        }
+        onAction={() => onOpenLink(t(BUG_REPORT_PATH.labelKey), BUG_REPORT_PATH.url)}
         secondaryAction={
           <BugReportActions
             buttonClassName="min-w-0 px-3 text-sm"

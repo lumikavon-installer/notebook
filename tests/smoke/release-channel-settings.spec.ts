@@ -18,6 +18,8 @@ test.describe('notebook language settings', () => {
 
     await page.getByRole('tab', { name: /Sync|同步/ }).click()
     await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
+    await expect(page.getByTestId('settings-automatic-update-checks')).toHaveCount(0)
+    await expect(page.getByTestId('settings-pull-interval')).toBeVisible()
     await page.getByRole('tab', { name: /Appearance|外观/ }).click()
     await page.getByTestId('settings-ui-language').click()
     await page.getByRole('option', { name: '中文（简体） / Chinese' }).click()

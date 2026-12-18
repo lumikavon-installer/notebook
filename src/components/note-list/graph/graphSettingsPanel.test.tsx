@@ -1,16 +1,14 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { invoke, trackEvent } from "./graphCollectionDoubles";
+import { invoke } from "./graphCollectionDoubles";
 import { lastSavedGraph, openGraphSettings, nodeTitles } from "./graphCollectionFixtures";
 
 vi.mock("@tauri-apps/api/core", async () => (await import("./graphCollectionDoubles")).tauriModule);
-vi.mock("../../../lib/telemetry", async () => (await import("./graphCollectionDoubles")).telemetryModule);
 vi.mock("./GraphCanvas", async () => (await import("./graphCollectionDoubles")).canvasModule);
 
 describe("graph settings panel", () => {
 	beforeEach(() => {
 		invoke.mockReset().mockResolvedValue({});
-		trackEvent.mockReset();
 		localStorage.setItem("ff_graph_layout", "true");
 	});
 	afterEach(() => localStorage.removeItem("ff_graph_layout"));

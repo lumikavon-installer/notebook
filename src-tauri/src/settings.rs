@@ -110,10 +110,6 @@ pub struct Settings {
     pub autogit_idle_threshold_seconds: Option<u32>,
     pub autogit_inactive_threshold_seconds: Option<u32>,
     pub auto_advance_inbox_after_organize: Option<bool>,
-    pub telemetry_consent: Option<bool>,
-    pub crash_reporting_enabled: Option<bool>,
-    pub analytics_enabled: Option<bool>,
-    pub anonymous_id: Option<String>,
     pub release_channel: Option<String>,
     pub automatic_update_checks_enabled: Option<bool>,
     pub theme_mode: Option<String>,
@@ -239,10 +235,6 @@ pub(crate) fn normalize_settings(settings: Settings) -> Settings {
             settings.autogit_inactive_threshold_seconds,
         ),
         auto_advance_inbox_after_organize: settings.auto_advance_inbox_after_organize,
-        telemetry_consent: settings.telemetry_consent,
-        crash_reporting_enabled: settings.crash_reporting_enabled,
-        analytics_enabled: settings.analytics_enabled,
-        anonymous_id: normalize_optional_string(settings.anonymous_id),
         release_channel: normalize_release_channel(settings.release_channel.as_deref()),
         automatic_update_checks_enabled: settings.automatic_update_checks_enabled,
         theme_mode: normalize_theme_mode(settings.theme_mode.as_deref()),
@@ -312,6 +304,19 @@ pub(crate) fn settings_path() -> Result<PathBuf, String> {
     resolve_existing_or_preferred_app_config_path("settings.json")
 }
 
+pub(crate) fn remove_legacy_telemetry_settings(
+    settings: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    for key in [
+        "telemetry_consent",
+        "crash_reporting_enabled",
+        "analytics_enabled",
+        "anonymous_id",
+    ] {
+        settings.remove(key);
+    }
+}
+
 pub(crate) fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
     if !path.exists() {
         return Ok(Settings::default());
@@ -321,14 +326,15 @@ pub(crate) fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
     let mut value: serde_json::Value =
         serde_json::from_str(&content).map_err(|e| format!("Failed to parse settings: {}", e))?;
 
-    let removed_hidden_defaults = value
-        .as_object_mut()
-        .and_then(|settings| settings.remove("hidden_defaults"))
-        .is_some();
-    if removed_hidden_defaults {
-        let json = serde_json::to_string_pretty(&value)
-            .map_err(|e| format!("Failed to serialize settings: {}", e))?;
-        atomic_settings_write(path, json.as_bytes())?;
+    if let Some(settings) = value.as_object_mut() {
+        let original_key_count = settings.len();
+        settings.remove("hidden_defaults");
+        remove_legacy_telemetry_settings(settings);
+        if settings.len() != original_key_count {
+            let json = serde_json::to_string_pretty(&value)
+                .map_err(|e| format!("Failed to serialize settings: {}", e))?;
+            atomic_settings_write(path, json.as_bytes())?;
+        }
     }
 
     let settings =
@@ -336,7 +342,7 @@ pub(crate) fn get_settings_at(path: &PathBuf) -> Result<Settings, String> {
     Ok(normalize_settings(settings))
 }
 
-fn save_settings_at(path: &PathBuf, settings: Settings) -> Result<(), String> {
+fn save_settings_at(path: &Path, settings: Settings) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create config directory: {}", e))?;

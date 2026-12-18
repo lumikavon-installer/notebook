@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { trackEvent } from '../../lib/telemetry'
 import { extractWikilinkQuery, replaceActiveWikilinkQuery } from '../../utils/rawEditorUtils'
 import { isExternalFormulaInput } from '../../utils/sheetExternalReferences'
 import { selectedRangeArea } from '../../utils/sheetSelection'
@@ -44,7 +43,6 @@ function useWikilinkTarget(options: UseSheetInlineAutocompletesOptions) {
     setFormulaInputValue(input, replacement.text)
     input.setSelectionRange(replacement.cursor, replacement.cursor)
     dispatchSheetInput(input)
-    trackEvent('wikilink_inserted')
     input.focus()
     setWikilinkAutocomplete(null)
     setFormulaAutocomplete(null)

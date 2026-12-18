@@ -1,5 +1,5 @@
 import { Warning } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useRejectedOfflineEdits } from "../../hooks/useWebOffline";
 import { fileNameOf } from "../../lib/conflictCopyPaths";
@@ -8,7 +8,6 @@ import {
 	dismissRejectedOfflineEdit,
 	type OfflineEdit,
 } from "../../lib/offline/offlineEdits";
-import { trackEvent } from "../../lib/telemetry";
 import { Button } from "../ui/button";
 
 /**
@@ -19,14 +18,10 @@ import { Button } from "../ui/button";
 
 function useCopyEdit(edit: OfflineEdit | undefined) {
 	const [copiedId, setCopiedId] = useState<string | null>(null);
-	useEffect(() => {
-		if (edit) trackEvent("web_offline_edit_rejected_shown");
-	}, [edit]);
 	const copy = async () => {
 		if (!edit) return;
 		await navigator.clipboard.writeText(edit.content);
 		setCopiedId(edit.rejectedId ?? null);
-		trackEvent("web_offline_edit_rejected_copied");
 	};
 	return {
 		copied: edit?.rejectedId !== undefined && copiedId === edit.rejectedId,

@@ -2,7 +2,6 @@ import { Copy } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { createTranslator } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import { writeClipboardText } from '../utils/clipboardText'
 import { codeBlockText } from './editorRichCopy'
 import { ActionTooltip } from './ui/action-tooltip'
@@ -29,7 +28,6 @@ function useCodeBlockCopyAction(copyTarget: CodeBlockCopyTarget) {
   const handleCopy = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     stopCopyButtonEvent(event)
     void writeClipboardText(codeBlockText(copyTarget.codeBlock)).then(() => {
-      trackEvent('code_block_copied')
       setActive(true)
       if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current)
       resetTimerRef.current = window.setTimeout(() => {

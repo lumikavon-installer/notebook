@@ -1,6 +1,5 @@
 import { type EditorBridge, TenTapStartKit, useEditorBridge } from '@10play/tentap-editor'
 import { type MutableRefObject, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { mobileDocumentBody, mobileNoteEditableContent } from '../../workspace/mobileDocumentContent'
 import type { MobileWysiwygMarkdownEditorProps, NativeTentapEditorBridgeOptions, NativeTentapEditorRuntime, NativeWysiwygEditorMutation, NativeWysiwygInlineAutocompleteHandler, TimerHandle } from './MobileNativeEditor.types'
 import { useNativeWysiwygAutocompleteProbe } from './MobileWysiwygAutocompleteProbe.native'
@@ -93,7 +92,6 @@ export function useNativeTentapEditorRuntime(options: NativeTentapEditorBridgeOp
     onUpdateContent,
     vaultRootUri = null,
   } = options
-  const analytics = useMobileAnalytics()
   const initialBody = mobileDocumentBody(initialDocumentContent)
   const initialBodyHasContent = initialBody.trim().length > 0
   const initialContent = useMemo(
@@ -104,17 +102,14 @@ export function useNativeTentapEditorRuntime(options: NativeTentapEditorBridgeOp
     onNavigateWikilink: options.onNavigateWikilink,
     onOpenLink: options.onOpenLink,
   })
-  const analyticsRef = useRef(analytics)
   useLayoutEffect(() => {
     linkHandlersRef.current = {
       onNavigateWikilink: options.onNavigateWikilink,
       onOpenLink: options.onOpenLink,
     }
-    analyticsRef.current = analytics
-  }, [analytics, options.onNavigateWikilink, options.onOpenLink])
+  }, [options.onNavigateWikilink, options.onOpenLink])
   const onLinkTap = useCallback((href: string) => {
-    const kind = routeMobileWysiwygLink(href, linkHandlersRef.current)
-    if (kind && kind !== 'deepLink') analyticsRef.current.capture({ name: 'mobile_note_link_activated', kind })
+    routeMobileWysiwygLink(href, linkHandlersRef.current)
   }, [])
   const refs = useNativeTentapEditorRefs(initialDocumentContent, onLinkTap)
 

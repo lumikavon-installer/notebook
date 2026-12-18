@@ -16,7 +16,6 @@ function createNoteRequestForSelection(selection: SidebarSelection): CreateNoteR
   if (selection.kind === 'folder') {
     return {
       options: {
-        creationPath: 'folder_header',
         folderPath: selection.path,
         vaultPath: selection.rootPath,
       },
@@ -26,7 +25,7 @@ function createNoteRequestForSelection(selection: SidebarSelection): CreateNoteR
 }
 
 function withInitialProperties(request: CreateNoteRequest, properties: InitialNoteProperties): CreateNoteRequest {
-  return { ...request, options: { ...request.options, creationPath: 'calendar_day', properties } }
+  return { ...request, options: { ...request.options, properties } }
 }
 
 /** Creates a note that belongs to the selected list: its type, its folder, and any prefilled properties. */

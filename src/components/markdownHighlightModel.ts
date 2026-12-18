@@ -1,6 +1,5 @@
 import type { useCreateBlockNote } from '@blocknote/react'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { trackEvent } from '../lib/telemetry'
 import { dispatchRichEditorExternalChange } from './editorExternalChangeEvents'
 import {
   DEFAULT_MARKDOWN_HIGHLIGHT_COLOR,
@@ -15,8 +14,6 @@ export type HighlightRange = { from: number; to: number }
 export type MarkdownHighlightRange = HighlightRange & {
   color: MarkdownHighlightColor
 }
-
-export type HighlightControlSource = 'cursor' | 'toolbar'
 
 function isSelectedBlockNode(node: ProseMirrorNode, blockIds: readonly string[]): boolean {
   const id = node.attrs.id
@@ -92,12 +89,10 @@ export function applyMarkdownHighlightColor(
   editor: HighlightEditor,
   color: MarkdownHighlightColor,
   range: HighlightRange | null,
-  source: HighlightControlSource,
 ) {
   if (!validRange(editor, range)) return
 
   updateHighlightMarks(editor, range, color)
-  trackEvent('markdown_highlight_color_selected', { color, source })
 }
 
 export function toggleDefaultMarkdownHighlight(editor: HighlightEditor) {

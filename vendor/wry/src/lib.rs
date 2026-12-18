@@ -1684,7 +1684,8 @@ impl Default for PlatformSpecificWebViewAttributes {
   fn default() -> Self {
     Self {
       additional_browser_args: None,
-      browser_accelerator_keys: true, // This is WebView2's default behavior
+      // Let the notebook renderer handle app shortcuts such as Ctrl+P.
+      browser_accelerator_keys: false,
       default_context_menus: true,    // This is WebView2's default behavior
       theme: None,
       use_https: false, // To match macOS & Linux behavior in the context of mixed content.
@@ -2071,7 +2072,8 @@ impl WebView {
   ///
   /// ## Platform-specific
   ///
-  /// - **Windows / Android / iOS:** Not supported.
+  /// - **Windows:** Closes the inspector window opened through `open_devtools`.
+  /// - **Android / iOS:** Not supported.
   #[cfg(any(debug_assertions, feature = "devtools"))]
   pub fn close_devtools(&self) {
     self.webview.close_devtools()
@@ -2081,7 +2083,8 @@ impl WebView {
   ///
   /// ## Platform-specific
   ///
-  /// - **Windows / Android / iOS:** Not supported.
+  /// - **Windows:** Checks the inspector window opened through `open_devtools`.
+  /// - **Android / iOS:** Not supported.
   #[cfg(any(debug_assertions, feature = "devtools"))]
   pub fn is_devtools_open(&self) -> bool {
     self.webview.is_devtools_open()

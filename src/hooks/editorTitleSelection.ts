@@ -66,7 +66,7 @@ function recoverTitleSelectionError(error: unknown): boolean {
   const reason = richEditorTransformRecoveryErrorReason(error)
   if (!reason) return false
 
-  reportRecoveredEditorTransformError(reason, error)
+  reportRecoveredEditorTransformError(error)
   return true
 }
 

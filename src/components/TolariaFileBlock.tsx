@@ -1,6 +1,5 @@
 import { FileBlockWrapper, useResolveUrl } from "@blocknote/react";
 import { type ComponentProps, useCallback, useState } from "react";
-import { trackFilePreviewFailed } from "../lib/productAnalytics";
 import { PdfFilePreview } from "./PdfFilePreview";
 
 type FileProps = ComponentProps<typeof FileBlockWrapper>;
@@ -10,7 +9,6 @@ function InlinePdfPreview(props: FileProps) {
 	const [failed, setFailed] = useState(false);
 	const onError = useCallback(() => {
 		setFailed(true);
-		trackFilePreviewFailed("pdf");
 	}, []);
 	const fallback = <FileBlockWrapper {...props} />;
 	if (failed || resolved.loadingState !== "loaded") return fallback;

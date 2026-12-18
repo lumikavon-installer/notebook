@@ -4,7 +4,9 @@ The first launch flow is designed to get you into a real vault quickly without h
 
 ## What You Choose
 
-Tolaria asks whether you want to:
+On Windows, notebook opens `D:\@note` by default and creates the folder if needed. Press `Ctrl+P` in the workspace to find a note.
+
+On the other desktop platforms, notebook asks whether you want to:
 
 - Create or clone the Getting Started vault.
 - Open an existing local vault.
@@ -12,9 +14,9 @@ Tolaria asks whether you want to:
 
 The Getting Started vault is cloned locally and then disconnected from its remote. That keeps the sample safe to edit without accidentally pushing tutorial changes.
 
-## What Tolaria Creates
+## What notebook Creates
 
-Tolaria stores app-level settings on the local machine. Your notes stay in the vault folder you choose.
+notebook stores app-level settings on the local machine. Your notes stay in the vault folder you choose.
 
 | Data | Stored in |
 | --- | --- |
@@ -32,4 +34,4 @@ Tolaria stores app-level settings on the local machine. Your notes stay in the v
 
 ## AI Setup Prompt
 
-Tolaria can show an optional AI agents prompt after a vault is open. It checks common local install locations for supported coding agents and gives you setup paths, but you can dismiss it and use Tolaria without AI.
+notebook can show an optional AI agents prompt after a vault is open. It checks common local install locations for supported coding agents and gives you setup paths. You can dismiss it and use notebook without AI.

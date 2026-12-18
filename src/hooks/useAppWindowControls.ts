@@ -1,6 +1,5 @@
 import type { MutableRefObject } from 'react'
 import { useCallback, useRef } from 'react'
-import type { NotePdfExportSource } from '../utils/notePdfExport'
 import { isWindows } from '../utils/platform'
 import { isWebBuild } from '../utils/webBuild'
 import { useBuildNumber } from './useBuildNumber'
@@ -17,7 +16,7 @@ import { transitionWorkspacePanes } from './transitionWorkspacePanes'
 import { useZoom } from './useZoom'
 
 type FindInNoteHandler = (options?: { replace?: boolean }) => void
-type PdfExportHandler = (source?: NotePdfExportSource) => void
+type PdfExportHandler = () => void
 type WindowConstraintUpdater = (
   nextSidebarVisible: boolean,
   nextNoteListVisible: boolean,

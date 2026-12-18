@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { NoteWidthMode, VaultEntry } from '../../types'
 import { translate, type AppLocale } from '../../lib/i18n'
 import { isHtmlFileEntry } from '../../utils/filePreview'
@@ -19,9 +19,11 @@ import {
   Link,
   ListBullets,
   MapTrifold,
+  Sparkle,
   Trash,
 } from '@phosphor-icons/react'
 import { BreadcrumbOverflowMenuTrigger } from '../BreadcrumbOverflowMenuTrigger'
+import { EditorAiWritingActions } from '../editorAiWritingActions'
 import { NoteHistoryMenuItem } from '../note-history/NoteHistoryMenuItem'
 import { useBreadcrumbTooltipControl } from './breadcrumbTooltip'
 import type { BreadcrumbBarProps } from './breadcrumbBarProps'
@@ -99,6 +101,7 @@ export function BreadcrumbOverflowMenu(options: BreadcrumbOverflowMenuProps) {
   const moreActionsLabel = translate(locale, 'editor.toolbar.moreActions')
   const tooltipControl = useBreadcrumbTooltipControl(moreActionsLabel)
   const [menuOpen, setMenuOpen] = useState(false)
+  const aiWriting = useContext(EditorAiWritingActions)
 
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -114,6 +117,19 @@ export function BreadcrumbOverflowMenu(options: BreadcrumbOverflowMenuProps) {
           {translate(locale, 'editor.toolbar.exportPdf')}
         </DropdownMenuItem>
         <ResponsiveOverflowItems {...options} visible={options.showResponsiveActions} showMarkdownActions={showMarkdownActions} />
+        {aiWriting && (
+          <DropdownMenuItem onSelect={aiWriting.quickInsert}>
+            <Sparkle size={16} />
+            {translate(locale, 'editor.aiWriting.insert')}
+            <kbd className="ml-auto text-xs text-muted-foreground">Ctrl+I</kbd>
+          </DropdownMenuItem>
+        )}
+        {aiWriting?.smartRename && (
+          <DropdownMenuItem onSelect={aiWriting.smartRename}>
+            <Sparkle size={16} />
+            {translate(locale, 'editor.aiWriting.rename')}
+          </DropdownMenuItem>
+        )}
         <NoteManagementMenuItems {...options} showMarkdownActions={showMarkdownActions} />
       </DropdownMenuContent>
     </DropdownMenu>

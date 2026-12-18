@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { CalendarSettings } from "../../../collections/collectionTypes";
 import { type AppLocale, translate } from "../../../lib/i18n";
-import { trackEvent } from "../../../lib/telemetry";
 import { CREATED_DATE_PROPERTY, MODIFIED_DATE_PROPERTY } from "./calendarModel";
 
 const NO_END_DATE = "__none__";
@@ -58,9 +57,6 @@ function changeSetting(
 	onChange: CalendarDateMenuProps["onChange"],
 	patch: Partial<CalendarSettings>,
 ) {
-	trackEvent("calendar_settings_changed", {
-		setting: Object.keys(patch).join(","),
-	});
 	onChange(patch);
 }
 

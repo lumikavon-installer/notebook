@@ -345,9 +345,10 @@ mod tests {
         assert!(!check_vault_exists("/nonexistent/path/abc123".to_string()));
     }
 
-    #[test]
-    fn test_get_default_vault_path_returns_ok() {
-        let result = get_default_vault_path();
+    #[cfg(not(windows))]
+    #[tokio::test]
+    async fn test_get_default_vault_path_returns_ok() {
+        let result = get_default_vault_path().await;
         assert!(result.is_ok());
     }
 

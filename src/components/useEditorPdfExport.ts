@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from 'react'
 import { translate, type AppLocale } from '../lib/i18n'
-import { trackNotePdfExportFailed } from '../lib/productAnalytics'
-import { notePdfExportFilename, printActiveNoteAsPdf, type NotePdfExportSource } from '../utils/notePdfExport'
+import { notePdfExportFilename, printActiveNoteAsPdf } from '../utils/notePdfExport'
 import type { VaultEntry } from '../types'
 import { isMarkdownEntry } from '../utils/typeDefinitions'
 import { isHtmlFileEntry } from '../utils/filePreview'
@@ -18,7 +17,7 @@ interface UseEditorPdfExportParams {
   handleToggleRawExclusive: () => void
   locale?: AppLocale
   onToast?: (message: string | null) => void
-  pdfExportRef?: MutableRefObject<((source?: NotePdfExportSource) => void) | null>
+  pdfExportRef?: MutableRefObject<(() => void) | null>
   rawMode: boolean
 }
 
@@ -27,8 +26,7 @@ interface PreparePdfExportModeParams {
   handleToggleDiffExclusive: () => void | Promise<void>
   handleToggleRawExclusive: () => void
   rawMode: boolean
-  setPendingSource: (source: NotePdfExportSource | null) => void
-  source: NotePdfExportSource
+  setPendingExport: (pending: boolean) => void
 }
 
 interface PdfExportErrorParams {
@@ -42,9 +40,9 @@ interface PendingPdfExportParams {
   diffMode: boolean
   locale: AppLocale
   onToast?: (message: string | null) => void
-  pendingSource: NotePdfExportSource | null
+  pendingExport: boolean
   rawMode: boolean
-  setPendingSource: (source: NotePdfExportSource | null) => void
+  setPendingExport: (pending: boolean) => void
 }
 
 function isPdfExportableTab(activeTab: EditorPdfExportTab | null): activeTab is EditorPdfExportTab {
@@ -64,12 +62,11 @@ async function preparePdfExportMode({
   handleToggleDiffExclusive,
   handleToggleRawExclusive,
   rawMode,
-  setPendingSource,
-  source,
+  setPendingExport,
 }: PreparePdfExportModeParams): Promise<void> {
   if (diffMode) await Promise.resolve(handleToggleDiffExclusive())
   if (rawMode) handleToggleRawExclusive()
-  setPendingSource(source)
+  setPendingExport(true)
 }
 
 function usePendingPdfExport({
@@ -77,33 +74,33 @@ function usePendingPdfExport({
   diffMode,
   locale,
   onToast,
-  pendingSource,
+  pendingExport,
   rawMode,
-  setPendingSource,
+  setPendingExport,
 }: PendingPdfExportParams): void {
   useEffect(() => {
-    if (!pendingSource || diffMode || rawMode || !isPdfExportableTab(activeTab)) return
+    if (!pendingExport || diffMode || rawMode || !isPdfExportableTab(activeTab)) return
 
     let cancelled = false
     const defaultFilename = notePdfExportFilename(activeTab.entry.filename)
 
-    void printActiveNoteAsPdf({ defaultFilename, source: pendingSource })
+    void printActiveNoteAsPdf({ defaultFilename })
       .catch((error: unknown) => {
         if (!cancelled) reportPdfExportError({ error, locale, onToast })
       })
       .finally(() => {
-        if (!cancelled) setPendingSource(null)
+        if (!cancelled) setPendingExport(false)
       })
 
     return () => {
       cancelled = true
     }
-  }, [activeTab, diffMode, locale, onToast, pendingSource, rawMode, setPendingSource])
+  }, [activeTab, diffMode, locale, onToast, pendingExport, rawMode, setPendingExport])
 }
 
 function useRegisteredPdfExportHandler(
-  pdfExportRef: MutableRefObject<((source?: NotePdfExportSource) => void) | null> | undefined,
-  exportNoteAsPdf: (source?: NotePdfExportSource) => void,
+  pdfExportRef: MutableRefObject<(() => void) | null> | undefined,
+  exportNoteAsPdf: () => void,
 ): void {
   useEffect(() => {
     if (!pdfExportRef) return undefined
@@ -117,7 +114,7 @@ function useRegisteredPdfExportHandler(
   }, [exportNoteAsPdf, pdfExportRef])
 }
 
-export function useEditorPdfExport(options: UseEditorPdfExportParams): (source?: NotePdfExportSource) => void {
+export function useEditorPdfExport(options: UseEditorPdfExportParams): () => void {
   const {
     activeTab,
     diffMode,
@@ -128,26 +125,24 @@ export function useEditorPdfExport(options: UseEditorPdfExportParams): (source?:
     pdfExportRef,
     rawMode,
   } = options
-  const [pendingSource, setPendingSource] = useState<NotePdfExportSource | null>(null)
+  const [pendingExport, setPendingExport] = useState(false)
 
   const exportNoteAsPdf = useCallback(
-    (source: NotePdfExportSource = 'breadcrumb') => {
-    if (!isPdfExportableTab(activeTab)) {
-      trackNotePdfExportFailed(source, 'export_unavailable')
-      onToast?.(translate(locale, 'editor.exportPdf.unavailable'))
-      return
-    }
+    () => {
+      if (!isPdfExportableTab(activeTab)) {
+        onToast?.(translate(locale, 'editor.exportPdf.unavailable'))
+        return
+      }
 
-    void preparePdfExportMode({
-      diffMode,
-      handleToggleDiffExclusive,
-      handleToggleRawExclusive,
-      rawMode,
-      setPendingSource,
-      source,
+      void preparePdfExportMode({
+        diffMode,
+        handleToggleDiffExclusive,
+        handleToggleRawExclusive,
+        rawMode,
+        setPendingExport,
       }).catch((error: unknown) => {
-      reportPdfExportError({ error, locale, onToast })
-    })
+        reportPdfExportError({ error, locale, onToast })
+      })
     },
     [activeTab, diffMode, handleToggleDiffExclusive, handleToggleRawExclusive, locale, onToast, rawMode],
   )
@@ -157,9 +152,9 @@ export function useEditorPdfExport(options: UseEditorPdfExportParams): (source?:
     diffMode,
     locale,
     onToast,
-    pendingSource,
+    pendingExport,
     rawMode,
-    setPendingSource,
+    setPendingExport,
   })
   useRegisteredPdfExportHandler(pdfExportRef, exportNoteAsPdf)
 

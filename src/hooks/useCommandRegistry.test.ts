@@ -43,7 +43,6 @@ function makeConfig(overrides: Record<string, unknown> = {}) {
     onGoForward: vi.fn(),
     canGoBack: false,
     canGoForward: false,
-    onCheckForUpdates: vi.fn(),
     onCreateType: vi.fn(),
     ...overrides,
   }
@@ -68,6 +67,11 @@ function expectFolderCommandStates(overrides: Record<string, unknown>, expected:
 }
 
 describe('useCommandRegistry', () => {
+  it('omits app update checks from the command palette', () => {
+    const { result } = renderHook(() => useCommandRegistry(makeConfig()))
+    expect(findCommand(result.current, 'check-updates')).toBeUndefined()
+  })
+
   it('includes resolve-conflicts command in Git group', () => {
     const config = makeConfig()
     const { result } = renderHook(() => useCommandRegistry(config))
@@ -797,7 +801,6 @@ describe('useCommandRegistry', () => {
 
     command!.execute()
     expect(onCreateNote).toHaveBeenCalledWith(undefined, {
-      creationPath: 'folder_command_palette',
       folderPath: 'Projects/2026 Planning',
       vaultPath: '/vault',
     })
@@ -816,7 +819,6 @@ describe('useCommandRegistry', () => {
 
     command!.execute()
     expect(onCreateNote).toHaveBeenCalledWith(undefined, {
-      creationPath: 'cmd_sheet',
       format: 'sheet',
     })
   })

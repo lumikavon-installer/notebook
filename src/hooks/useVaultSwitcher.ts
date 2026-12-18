@@ -5,8 +5,8 @@ import { isTauri, mockInvoke } from '../mock-tauri'
 import { formatFolderPickerActionError, pickFolder } from '../utils/vault-dialog'
 import { loadVaultList, saveVaultList } from '../utils/vaultListStore'
 import type { VaultOption } from '../components/StatusBar'
-import { trackEvent } from '../lib/telemetry'
 import { buildAllVaults } from '../utils/vaultCollections'
+import { isNativeWindows } from '../utils/platform'
 import { labelFromWorkspacePath } from '../utils/workspaces'
 import { useVaultReorderAction } from './useVaultReorderAction'
 import { useWorkspaceIdentityActions } from './useWorkspaceIdentityActions'
@@ -151,7 +151,7 @@ function tauriCall<T>(command: string, args: Record<string, unknown>): Promise<T
 }
 
 async function resolveDefaultPath(): Promise<string> {
-  if (STATIC_DEFAULT_PATH) {
+  if (STATIC_DEFAULT_PATH && !isNativeWindows()) {
     return STATIC_DEFAULT_PATH
   }
 
@@ -163,7 +163,11 @@ async function resolveDefaultPath(): Promise<string> {
 }
 
 function syncDefaultVaultExport(path: string) {
-  DEFAULT_VAULTS[0] = { label: GETTING_STARTED_LABEL, path }
+  DEFAULT_VAULTS[0] = { label: defaultVaultLabel(path), path }
+}
+
+function defaultVaultLabel(path: string): string {
+  return isNativeWindows() ? labelFromWorkspacePath(path) : GETTING_STARTED_LABEL
 }
 
 function selectedBridgeVaultPath(selectedVaultPath: string | null): string | null {
@@ -208,19 +212,26 @@ async function loadInitialVaultState() {
           hiddenDefaults: [],
         }
   const resolvedDefaultPath = defaultPathResult.status === 'fulfilled' ? defaultPathResult.value : ''
-  const defaultAvailable = await checkVaultAvailability(resolvedDefaultPath)
+  const nativeWindows = isNativeWindows()
+  const defaultAvailable = nativeWindows ? Boolean(resolvedDefaultPath) : await checkVaultAvailability(resolvedDefaultPath)
 
   if (vaultListResult.status === 'rejected') {
     console.warn('Failed to load vault list:', vaultListResult.reason)
   }
 
-  const sanitizedState = sanitizeCanonicalGettingStartedState({
-    activeVault,
-    defaultAvailable,
-    hiddenDefaults,
-    resolvedDefaultPath,
-    vaults,
-  })
+  const sanitizedState = nativeWindows
+    ? {
+        activeVault,
+        defaultAvailable,
+        hiddenDefaults,
+        resolvedDefaultPath,
+        vaults: vaults.map((vault) => vault.path === resolvedDefaultPath ? {
+          ...vault,
+          available: defaultAvailable,
+          label: vault.label === GETTING_STARTED_LABEL ? defaultVaultLabel(resolvedDefaultPath) : vault.label,
+        } : vault),
+      }
+    : sanitizeCanonicalGettingStartedState({ activeVault, defaultAvailable, hiddenDefaults, resolvedDefaultPath, vaults })
   const persistedSnapshot = serializePersistedVaultSnapshot(vaults, activeVault, hiddenDefaults, defaultWorkspacePath)
   const sanitizedDefaultWorkspacePath = sanitizeDefaultWorkspacePath({
     activeVault: sanitizedState.activeVault,
@@ -319,7 +330,7 @@ function buildDefaultVaults({
     return []
   }
 
-  return [{ label: GETTING_STARTED_LABEL, path: defaultPath, managedDefault: true }]
+  return [{ label: defaultVaultLabel(defaultPath), path: defaultPath, managedDefault: true }]
 }
 
 function buildVisibleDefaultVaults({
@@ -423,7 +434,7 @@ function useVaultCollections(
     [extraVaults, hiddenDefaultPaths, visibleDefaults],
   )
   const isGettingStartedHidden = useMemo(
-    () => hiddenDefaultPaths.includes(defaultPath),
+    () => !isNativeWindows() && hiddenDefaultPaths.includes(defaultPath),
     [defaultPath, hiddenDefaultPaths],
   )
 
@@ -531,7 +542,7 @@ function useLoadPersistedVaultState(store: PersistedVaultStore, onSwitchRef: Mut
     }
 
     function usePersistedVaultState(onSwitchRef: MutableRefObject<() => void>): PersistedVaultState {
-      const [vaultPath, setVaultPath] = useState(STATIC_DEFAULT_PATH)
+      const [vaultPath, setVaultPath] = useState(() => isNativeWindows() ? '' : STATIC_DEFAULT_PATH)
       const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(null)
       const [defaultWorkspacePath, setDefaultWorkspacePath] = useState<string | null>(null)
       const [extraVaults, setExtraVaults] = useState<VaultOption[]>([])
@@ -539,7 +550,7 @@ function useLoadPersistedVaultState(store: PersistedVaultStore, onSwitchRef: Mut
       const [defaultAvailable, setDefaultAvailable] = useState(false)
       const lastPersistedSnapshotRef = useRef<string | null>(null)
       const [loaded, setLoaded] = useState(false)
-      const [defaultPath, setDefaultPath] = useState(STATIC_DEFAULT_PATH)
+      const [defaultPath, setDefaultPath] = useState(() => isNativeWindows() ? '' : STATIC_DEFAULT_PATH)
 
       const store: PersistedVaultStore = {
         defaultAvailable,
@@ -734,7 +745,6 @@ function switchVaultPath({
   onSwitchRef: MutableRefObject<() => void>
   path: string
 }) {
-  trackEvent('vault_switched')
   setSelectedVaultPath(path)
   setVaultPath(path)
   onSwitchRef.current()
@@ -1172,6 +1182,8 @@ async function restoreGettingStartedVault({
   setHiddenDefaults,
   switchVault,
 }: RestoreGettingStartedOptions) {
+  if (isNativeWindows()) return
+
   if (!defaultPath) {
     onToastRef.current('Could not resolve the Getting Started vault path')
     return

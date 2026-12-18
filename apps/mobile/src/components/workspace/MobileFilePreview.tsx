@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { WebView } from 'react-native-webview'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import { useMobileColors } from '../../ui/theme/useMobileTheme'
 import { mobileFilePreviewSource } from '../../workspace/mobileFilePreviewSource'
 import type { MobileNote } from '../../workspace/mobileWorkspaceModel'
@@ -22,7 +21,6 @@ function LocalImagePreview({ fallback, label, uri }: FileSourceProps) {
   const [loaded, setLoaded] = useState(false)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const colors = useMobileColors()
-  const failedPreview = usePreviewAnalytics('image')
   if (failed) return fallback
   return (
     <View style={[styles.host, { backgroundColor: colors.editor }]} testID="file-image-preview"
@@ -31,7 +29,7 @@ function LocalImagePreview({ fallback, label, uri }: FileSourceProps) {
         contentInsetAdjustmentBehavior="never" bounces={false} bouncesZoom={false}
         showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}>
         <Image accessibilityLabel={label} accessible resizeMode="contain" source={{ uri }} style={size}
-          onLoad={() => setLoaded(true)} onError={() => { failedPreview(); setFailed(true) }} testID="file-preview-image" />
+          onLoad={() => setLoaded(true)} onError={() => setFailed(true)} testID="file-preview-image" />
       </ScrollView>
       {!loaded ? <PreviewLoading /> : null}
     </View>
@@ -40,8 +38,7 @@ function LocalImagePreview({ fallback, label, uri }: FileSourceProps) {
 
 function LocalPdfPreview({ fallback, label, uri }: FileSourceProps) {
   const [failed, setFailed] = useState(false)
-  const failedPreview = usePreviewAnalytics('pdf')
-  const fail = () => { failedPreview(); setFailed(true) }
+  const fail = () => setFailed(true)
   if (failed) return fallback
   return (
     <WebView accessibilityLabel={label} source={{ uri }} style={styles.host} testID="file-pdf-preview"
@@ -51,22 +48,6 @@ function LocalPdfPreview({ fallback, label, uri }: FileSourceProps) {
       onError={fail} onContentProcessDidTerminate={fail}
       startInLoadingState renderLoading={() => <PreviewLoading />} />
   )
-}
-
-function usePreviewAnalytics(kind: 'image' | 'pdf') {
-  const analytics = useMobileAnalytics()
-  const opened = useRef(false)
-  const failed = useRef(false)
-  useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    analytics.capture({ name: 'file_preview_opened', preview_kind: kind })
-  }, [analytics, kind])
-  return () => {
-    if (failed.current) return
-    failed.current = true
-    analytics.capture({ name: 'file_preview_failed', preview_kind: kind })
-  }
 }
 
 function PreviewLoading() {

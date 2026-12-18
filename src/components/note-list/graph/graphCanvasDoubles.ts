@@ -20,7 +20,6 @@ export const createLayoutController = vi.fn<(graph: unknown, forces: unknown, on
 export const zoomGraph = vi.fn()
 export const fitGraph = vi.fn()
 export const revealNodes = vi.fn()
-export const trackEvent = vi.fn()
 
 function createFakeRenderer(graph: Graph): FakeRenderer {
   const handlers = new Map<string, Set<Handler>>()
@@ -48,14 +47,13 @@ function createFakeRenderer(graph: Graph): FakeRenderer {
   return renderer
 }
 
-export const telemetryModule = { trackEvent }
 export const layoutClientModule = { createLayoutController, FIRST_LAYOUT_ALPHA: 1, RELAYOUT_ALPHA: 0.3 }
 export const cameraModule = { zoomGraph, fitGraph, revealNodes }
 export const rendererModule = { createGraphRenderer: createFakeRenderer }
 
 export function resetGraphCanvasDoubles() {
   renderers.length = 0
-  for (const mock of [zoomGraph, fitGraph, revealNodes, trackEvent, createLayoutController, ...Object.values(layout)]) mock.mockClear()
+  for (const mock of [zoomGraph, fitGraph, revealNodes, createLayoutController, ...Object.values(layout)]) mock.mockClear()
 }
 
 export function lastRenderer(): FakeRenderer {

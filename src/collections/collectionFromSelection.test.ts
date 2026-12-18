@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setReleaseChannel } from "../lib/telemetry";
+import { setFeatureFlagReleaseChannel } from "../hooks/useFeatureFlag";
 import { makeEntry } from "../test-utils/noteListTestUtils";
 import type { ViewDefinition, ViewFile } from "../types";
 import { collectionFromSelection } from "./collectionFromSelection";
@@ -54,18 +54,17 @@ describe("collectionFromSelection", () => {
 	describe("graph_layout flag", () => {
 		afterEach(() => {
 			localStorage.removeItem("ff_graph_layout");
-			setReleaseChannel("stable");
+			setFeatureFlagReleaseChannel("stable");
 		});
 
 		it("leaves Graph out of the layouts on the alpha channel without the localStorage override", () => {
-			setReleaseChannel("alpha");
+			setFeatureFlagReleaseChannel("alpha");
 			expect(getCollectionLayouts().map((layout) => layout.type)).toEqual([
 				"list",
 				"kanban",
 				"calendar",
 			]);
 			expect(getCollectionLayout("graph").type).toBe("list");
-			setReleaseChannel("stable");
 		});
 
 		it("leaves Graph out of the layouts while the flag is off and falls back to List", () => {

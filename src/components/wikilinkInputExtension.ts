@@ -1,4 +1,3 @@
-import { trackEvent } from '../lib/telemetry'
 import {
   createRichEditorInputTransformExtension,
   type RichEditorInputTransform,
@@ -128,19 +127,7 @@ export function createWikilinkInputTransform(): RichEditorInputTransform {
   }
 }
 
-export function createTrackedWikilinkInputTransform(): RichEditorInputTransform {
-  const transform = createWikilinkInputTransform()
-  return {
-    handleBeforeInput(event, context) {
-      const result = transform.handleBeforeInput(event, context)
-      if (result) trackEvent('wikilink_inserted', { trigger: 'typed' })
-      return result
-    },
-    reset: transform.reset,
-  }
-}
-
 export const createWikilinkInputExtension = createRichEditorInputTransformExtension({
-  createTransforms: () => [createTrackedWikilinkInputTransform()],
+  createTransforms: () => [createWikilinkInputTransform()],
   key: 'wikilinkInput',
 })

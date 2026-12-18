@@ -3,6 +3,7 @@ import { BUNDLED_LOCALE_MODULES, LAZY_LOCALE_MODULES } from './localeCatalogSour
 
 export const DEFAULT_APP_LOCALE = 'en'
 export const SYSTEM_UI_LANGUAGE = 'system'
+export const APP_PRODUCT_NAME = 'notebook'
 
 export const APP_LOCALES = [
   'en',
@@ -307,15 +308,7 @@ export function translate(locale: AppLocale, key: TranslationKey, values?: Trans
   const catalog = Reflect.get(TRANSLATIONS, locale) as Partial<Record<TranslationKey, string>> | undefined
   const template = Reflect.get(catalog ?? {}, key) as string | undefined
   const fallbackTemplate = Reflect.get(EN_TRANSLATIONS, key) as string
-  const productName = appProductName(locale)
-  const brandedTemplate = (template ?? fallbackTemplate)
-    .replaceAll('Tolaria', productName)
-    .replaceAll('notebook', productName)
-  return interpolate(brandedTemplate, localizedInterpolationValues(locale, values))
-}
-
-export function appProductName(locale: AppLocale): string {
-  return locale === 'zh-CN' ? '笔记本' : locale === 'zh-TW' ? '筆記本' : 'notebook'
+  return interpolate(template ?? fallbackTemplate, localizedInterpolationValues(locale, values))
 }
 
 export function createTranslator(locale: AppLocale = DEFAULT_APP_LOCALE) {

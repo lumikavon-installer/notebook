@@ -27,15 +27,13 @@ import {
 import { canWriteCalendarDates } from "./calendarBindings";
 import { dayDropId } from "./useCalendarDrag";
 
-const { invoke, trackEvent, dndHandlers } = vi.hoisted(() => ({
+const { invoke, dndHandlers } = vi.hoisted(() => ({
 	invoke: vi.fn(),
-	trackEvent: vi.fn(),
 	dndHandlers: {
 		current: null as null | Record<string, (event: unknown) => void>,
 	},
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../../../lib/telemetry", () => ({ trackEvent }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@dnd-kit/core")>();
 	return {
@@ -238,10 +236,6 @@ describe("calendar collection layout", () => {
 				showWeekends: false,
 			}),
 		});
-		expect(trackEvent).toHaveBeenCalledWith("collection_layout_changed", {
-			layout: "calendar",
-			collection: "sectionGroup",
-		});
 	});
 
 	it("restores the saved calendar settings when the list opens again", async () => {
@@ -360,10 +354,6 @@ describe("calendar collection layout", () => {
 				latest.entries.find((entry) => entry.path === launch.path)?.properties,
 			).toMatchObject({ start: "2026-11-24", end: "2026-11-26" }),
 		);
-		expect(trackEvent).toHaveBeenCalledWith("calendar_note_rescheduled", {
-			source: "grid",
-			range: 1,
-		});
 	});
 
 	it("schedules a tray note by writing only its date property", async () => {

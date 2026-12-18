@@ -1,19 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { trackEvent } from '../lib/telemetry'
+import { describe, expect, it, vi } from 'vitest'
+import { OPEN_AI_CHAT_EVENT } from '../utils/aiPromptBridge'
 import { useAppAiWorkspaceBridge } from './useAppAiWorkspaceBridge'
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: vi.fn(),
-}))
-
-function renderBridge(modelSelectorAvailable: boolean) {
+function renderBridge(aiFeaturesEnabled = true) {
   const openAIChat = vi.fn()
   const hook = renderHook(() => useAppAiWorkspaceBridge({
-    aiFeaturesEnabled: true,
+    aiFeaturesEnabled,
     aiWorkspaceWindow: false,
     closeAIChat: vi.fn(),
-    modelSelectorAvailable,
     openAIChat,
     openSettings: vi.fn(),
     setSettingsInitialSectionId: vi.fn(),
@@ -24,30 +19,17 @@ function renderBridge(modelSelectorAvailable: boolean) {
 }
 
 describe('useAppAiWorkspaceBridge', () => {
-  beforeEach(() => {
-    vi.mocked(trackEvent).mockReset()
-  })
-
-  it('includes model-selector availability in the workspace-open event', () => {
-    const { result, openAIChat } = renderBridge(true)
+  it('opens the docked workspace', () => {
+    const { result, openAIChat } = renderBridge()
 
     act(() => result.current.handleOpenDockedAiWorkspace())
 
-    expect(trackEvent).toHaveBeenCalledWith('ai_workspace_open', {
-      model_selector_available: 1,
-      source: 'status_bar',
-    })
     expect(openAIChat).toHaveBeenCalledOnce()
   })
 
-  it('reports the surface as unavailable when no model-capable agent is installed', () => {
-    const { result } = renderBridge(false)
-
-    act(() => result.current.handleOpenDockedAiWorkspace())
-
-    expect(trackEvent).toHaveBeenCalledWith('ai_workspace_open', {
-      model_selector_available: 0,
-      source: 'status_bar',
-    })
+  it.each([true, false])('handles the open-chat event with AI features enabled set to %s', (enabled) => {
+    const { openAIChat } = renderBridge(enabled)
+    act(() => window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT)))
+    expect(openAIChat).toHaveBeenCalledTimes(enabled ? 1 : 0)
   })
 })

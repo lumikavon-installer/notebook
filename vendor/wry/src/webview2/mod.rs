@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
+#[cfg(any(debug_assertions, feature = "devtools"))]
+mod devtools;
 mod drag_drop;
 mod util;
 
@@ -61,6 +63,8 @@ pub(crate) struct InnerWebView {
   pub controller: ICoreWebView2Controller,
   pub webview: ICoreWebView2,
   pub env: ICoreWebView2Environment,
+  #[cfg(any(debug_assertions, feature = "devtools"))]
+  devtools_window: RefCell<Option<devtools::DevToolsWindow>>,
   // Store FileDropController in here to make sure it gets dropped when
   // the webview gets dropped, otherwise we'll have a memory leak
   #[allow(dead_code)]
@@ -165,6 +169,8 @@ impl InnerWebView {
       is_child,
       webview,
       env,
+      #[cfg(any(debug_assertions, feature = "devtools"))]
+      devtools_window: RefCell::new(None),
       drag_drop_controller,
     };
 
@@ -1751,15 +1757,27 @@ impl InnerWebView {
 
   #[cfg(any(debug_assertions, feature = "devtools"))]
   pub fn open_devtools(&self) {
-    let _ = unsafe { self.webview.OpenDevToolsWindow() };
+    if self.is_devtools_open() {
+      let _ = unsafe { self.webview.OpenDevToolsWindow() };
+    } else if let Ok(window) = devtools::DevToolsWindow::open(&self.webview) {
+      *self.devtools_window.borrow_mut() = Some(window);
+    }
   }
 
   #[cfg(any(debug_assertions, feature = "devtools"))]
-  pub fn close_devtools(&self) {}
+  pub fn close_devtools(&self) {
+    if let Some(window) = self.devtools_window.borrow().as_ref() {
+      window.close();
+    }
+  }
 
   #[cfg(any(debug_assertions, feature = "devtools"))]
   pub fn is_devtools_open(&self) -> bool {
-    false
+    self
+      .devtools_window
+      .borrow()
+      .as_ref()
+      .is_some_and(|window| window.current().is_some())
   }
 }
 

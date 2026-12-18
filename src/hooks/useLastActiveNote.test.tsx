@@ -70,6 +70,55 @@ describe('useLastActiveNote', () => {
     expect(storage.getItem(APP_STORAGE_KEYS.lastActiveNotePath)).toBeNull()
   })
 
+  it('restores the last file when its mounted workspace is indexed after startup', async () => {
+    storage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, storedEntry.path)
+    const waitForMountedNote = (path: string) => path === storedEntry.path
+    const openNote = vi.fn(async () => {})
+    const { result, rerender } = renderHook(
+      ({ entries }) => useLastActiveNote({
+        activeTabPath: null,
+        enabled: true,
+        entries,
+        isVaultLoading: false,
+        openNote,
+        waitForMountedNote,
+      }),
+      { initialProps: { entries: [] as VaultEntry[] } },
+    )
+
+    await act(async () => vi.runAllTimers())
+    expect(result.current).toBe(true)
+    expect(storage.getItem(APP_STORAGE_KEYS.lastActiveNotePath)).toBe(storedEntry.path)
+
+    rerender({ entries: [storedEntry] })
+    await act(async () => vi.runAllTimers())
+    expect(openNote).toHaveBeenCalledExactlyOnceWith(storedEntry)
+  })
+
+  it('keeps a new file selection when the saved workspace finishes loading later', async () => {
+    storage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, storedEntry.path)
+    const openNote = vi.fn(async () => {})
+    const { rerender } = renderHook(
+      ({ entries, activeTabPath }) => useLastActiveNote({
+        activeTabPath,
+        enabled: true,
+        entries,
+        isVaultLoading: false,
+        openNote,
+        waitForMountedNote: () => true,
+      }),
+      { initialProps: { entries: [] as VaultEntry[], activeTabPath: null as string | null } },
+    )
+
+    await act(async () => vi.runAllTimers())
+    const selectedPath = '/active-vault/selected.md'
+    rerender({ entries: [], activeTabPath: selectedPath })
+    rerender({ entries: [storedEntry], activeTabPath: selectedPath })
+
+    expect(openNote).not.toHaveBeenCalled()
+    expect(storage.getItem(APP_STORAGE_KEYS.lastActiveNotePath)).toBe(selectedPath)
+  })
+
   it('persists later note selections', async () => {
     const { rerender } = renderHook(
       ({ activeTabPath }) => useLastActiveNote({
@@ -85,6 +134,34 @@ describe('useLastActiveNote', () => {
     await act(async () => vi.runAllTimers())
     rerender({ activeTabPath: storedEntry.path })
     expect(storage.getItem(APP_STORAGE_KEYS.lastActiveNotePath)).toBe(storedEntry.path)
+  })
+
+  it('restores a Windows note when the stored path uses a different separator and case', async () => {
+    const entry = { path: 'D:\\Notes\\Project.md' } as VaultEntry
+    storage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'd:/notes/project.md')
+    const openNote = vi.fn(async () => {})
+
+    renderHook(() => useLastActiveNote({
+      activeTabPath: null,
+      enabled: true,
+      entries: [entry],
+      isVaultLoading: false,
+      openNote,
+    }))
+
+    await act(async () => vi.runAllTimers())
+    expect(openNote).toHaveBeenCalledExactlyOnceWith(entry)
+  })
+
+  it('does not guess between files distinguished by case when there is no exact match', async () => {
+    const entries = ['D:\\Notes\\Project.md', 'D:\\Notes\\PROJECT.md'].map((path) => ({ path }) as VaultEntry)
+    storage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'd:/notes/project.md')
+    const openNote = vi.fn(async () => {})
+
+    renderHook(() => useLastActiveNote({ activeTabPath: null, enabled: true, entries, isVaultLoading: false, openNote }))
+
+    await act(async () => vi.runAllTimers())
+    expect(openNote).not.toHaveBeenCalled()
   })
 
   it('leaves main-window state untouched when restoration is disabled', async () => {

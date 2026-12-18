@@ -1,27 +1,30 @@
-import { Fragment } from 'react'
-import { CaretDown } from '@phosphor-icons/react'
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { CaretDown, Check } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { translate, type AppLocale } from '../lib/i18n'
 import type { AiAgentId } from '../lib/aiAgents'
 import { modelOptionsForAgent, type AiAgentModelCatalog, type AiAgentModelOption } from '../lib/aiAgentModels'
-import type { AiTarget } from '../lib/aiTargets'
+import type { AiModelTarget, AiTarget } from '../lib/aiTargets'
 import type { AiWorkspaceTargetGroups } from './aiWorkspaceTargetGroups'
 import { AiAgentIcon } from './AiAgentIcon'
 
 interface AiTargetModelChoice {
-  agentId: AiAgentId | null
+  accessibleLabel: string
+  label: string
   modelId: string | null
+  searchText: string
   target: AiTarget
   value: string
+}
+
+interface AiTargetModelGroup {
+  agent?: AiAgentId
+  choices: AiTargetModelChoice[]
+  id: string
+  label: string
 }
 
 interface AiTargetModelPickerProps {
@@ -49,42 +52,63 @@ function choiceValue(targetId: string, modelId: string | null): string {
   return JSON.stringify([targetId, modelId])
 }
 
-function targetModelChoices(
-  groups: AiWorkspaceTargetGroups,
-  catalog: AiAgentModelCatalog,
-  defaultLabel: string,
-): AiTargetModelChoice[] {
-  const agentChoices = groups.localAgents.flatMap((target) => {
-    return modelOptionsForAgent(target.agent, catalog[target.agent] ?? [], defaultLabel).map((model) => ({
-      agentId: target.agent,
+function agentModelGroup(target: AgentTarget, models: AiAgentModelOption[], defaultLabel: string): AiTargetModelGroup {
+  return {
+    agent: target.agent,
+    choices: modelOptionsForAgent(target.agent, models, defaultLabel).map((model) => ({
+      accessibleLabel: `${target.label}, ${model.label}`,
+      label: model.label,
       modelId: model.id,
+      searchText: `${target.label} ${target.shortLabel} ${target.id} ${model.label} ${model.id}`.toLowerCase(),
       target,
       value: choiceValue(target.id, model.id),
-    }))
-  })
-  const modelChoices = [...groups.localModels, ...groups.apiModels].map((target) => ({
-    agentId: null,
-    modelId: null,
-    target,
-    value: choiceValue(target.id, null),
-  }))
-  return [...agentChoices, ...modelChoices]
+    })),
+    id: target.id,
+    label: target.label,
+  }
 }
 
-function DirectTargetGroup({ label, targets }: { label: string; targets: AiTarget[] }) {
-  if (targets.length === 0) return null
-  return (
-    <>
-      <DropdownMenuLabel>{label}</DropdownMenuLabel>
-      {targets.map((target) => (
-        <DropdownMenuRadioItem key={target.id} value={choiceValue(target.id, null)}>
-          <span className="truncate" title={target.label}>
-            {target.label}
-          </span>
-        </DropdownMenuRadioItem>
-      ))}
-    </>
-  )
+function directModelGroup(id: string, label: string, targets: AiModelTarget[]): AiTargetModelGroup {
+  return {
+    choices: targets.map((target) => ({
+      accessibleLabel: target.label,
+      label: target.label,
+      modelId: null,
+      searchText: `${target.label} ${target.id} ${target.provider.kind} ${target.model.id}`.toLowerCase(),
+      target,
+      value: choiceValue(target.id, null),
+    })),
+    id,
+    label,
+  }
+}
+
+function targetModelGroups(
+  groups: AiWorkspaceTargetGroups,
+  catalog: AiAgentModelCatalog,
+  locale: AppLocale,
+  selectedTargetId: string,
+): AiTargetModelGroup[] {
+  const defaultLabel = translate(locale, 'ai.workspace.modelDefault')
+  const agentGroups = [...groups.localAgents]
+    .sort((left, right) => Number(right.id === selectedTargetId) - Number(left.id === selectedTargetId))
+    .map((target) => agentModelGroup(target, catalog[target.agent] ?? [], defaultLabel))
+  return [
+    ...agentGroups,
+    directModelGroup('local-models', translate(locale, 'ai.workspace.targetLocalModels'), groups.localModels),
+    directModelGroup('api-models', translate(locale, 'ai.workspace.targetApiModels'), groups.apiModels),
+  ].filter((group) => group.choices.length > 0)
+}
+
+function filterModelGroups(groups: AiTargetModelGroup[], query: string): AiTargetModelGroup[] {
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) return groups
+
+  const terms = normalized.split(/\s+/)
+  return groups.map((group) => ({
+    ...group,
+    choices: group.choices.filter((choice) => terms.every((term) => choice.searchText.includes(term))),
+  })).filter((group) => group.choices.length > 0)
 }
 
 function selectedModelPresentation(
@@ -120,111 +144,176 @@ function agentTargetPresentation(
   }
 }
 
-function isAgentTarget(target: AiTarget): target is AgentTarget {
-  return target.kind === 'agent'
-}
-
 function AiTargetModelTrigger({
   busy,
   disabled,
+  onOpen,
   presentation,
   selectedTarget,
 }: {
   busy: boolean
   disabled: boolean
+  onOpen: () => void
   presentation: SelectedModelPresentation
   selectedTarget: AiTarget
 }) {
   return (
-    <DropdownMenuTrigger asChild>
+    <PopoverTrigger asChild>
       <Button
         type="button"
         variant="ghost"
         size="xs"
-        className="min-w-0 max-w-full flex-1 !flex-none justify-start gap-1.5 rounded-full px-2 text-[12px] text-muted-foreground hover:text-foreground"
+        className="min-w-0 max-w-full shrink justify-start gap-1.5 rounded-full px-2 text-[12px] text-muted-foreground hover:text-foreground"
         disabled={disabled}
         aria-label={presentation.accessibleLabel}
         aria-busy={busy}
         title={presentation.accessibleLabel}
         data-testid="ai-workspace-target-trigger"
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          onOpen()
+        }}
       >
         {selectedTarget.kind === 'agent' ? <AiAgentIcon agent={selectedTarget.agent} size={14} /> : null}
         <span className="truncate">{presentation.label}</span>
-        <CaretDown size={12} className="shrink-0" />
+        <CaretDown size={12} className="shrink-0" aria-hidden="true" />
       </Button>
-    </DropdownMenuTrigger>
+    </PopoverTrigger>
   )
 }
 
-function AgentTargetGroup({
-  catalog,
-  defaultLabel,
-  index,
-  target,
+function optionId(listboxId: string, value: string): string {
+  return `${listboxId}-${encodeURIComponent(value)}`
+}
+
+function AiTargetModelList({
+  groups,
+  highlightedValue,
+  label,
+  listboxId,
+  onSelect,
+  selectedValue,
 }: {
-  catalog: AiAgentModelCatalog
-  defaultLabel: string
-  index: number
-  target: AgentTarget
+  groups: AiTargetModelGroup[]
+  highlightedValue?: string
+  label: string
+  listboxId: string
+  onSelect: (choice: AiTargetModelChoice) => void
+  selectedValue: string
 }) {
   return (
-    <Fragment key={target.id}>
-      {index > 0 && <DropdownMenuSeparator />}
-      <DropdownMenuLabel className="flex items-center gap-2">
-        <AiAgentIcon agent={target.agent} size={16} />
-        {target.label}
-      </DropdownMenuLabel>
-      {modelOptionsForAgent(target.agent, catalog[target.agent] ?? [], defaultLabel).map((model) => (
-        <DropdownMenuRadioItem
-          key={choiceValue(target.id, model.id)}
-          value={choiceValue(target.id, model.id)}
-          aria-label={`${target.label}, ${model.label}`}
+    <div id={listboxId} role="listbox" aria-label={label} className="min-h-0 overflow-y-auto overscroll-contain">
+      {groups.map((group) => (
+        <div
+          key={group.id}
+          role="group"
+          aria-label={group.label}
+          className="not-first:mt-1 not-first:border-t not-first:border-border not-first:pt-1"
         >
-          <span className="truncate" title={model.label}>
-            {model.label}
-          </span>
-        </DropdownMenuRadioItem>
+          <div className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium" aria-hidden="true">
+            {group.agent && <AiAgentIcon agent={group.agent} size={16} />}
+            {group.label}
+          </div>
+          {group.choices.map((choice) => (
+            <Button
+              key={choice.value}
+              id={optionId(listboxId, choice.value)}
+              type="button"
+              variant="ghost"
+              size="sm"
+              role="option"
+              aria-label={choice.accessibleLabel}
+              aria-selected={choice.value === selectedValue}
+              tabIndex={-1}
+              className={cn('h-auto w-full justify-between rounded-sm px-2 py-1.5 text-left font-normal',
+                choice.value === highlightedValue && 'bg-accent text-accent-foreground')}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onSelect(choice)}
+            >
+              <span className="truncate" title={choice.label}>{choice.label}</span>
+              {choice.value === selectedValue && <Check size={16} aria-hidden="true" />}
+            </Button>
+          ))}
+        </div>
       ))}
-    </Fragment>
+    </div>
   )
 }
 
-function AgentTargetGroups({ catalog, defaultLabel, targets }: {
-  catalog: AiAgentModelCatalog
-  defaultLabel: string
-  targets: AiTarget[]
-}) {
-  return targets.filter(isAgentTarget).map((target, index) => (
-    <AgentTargetGroup key={target.id} {...{ catalog, defaultLabel, index, target }} />
-  ))
-}
-
-function selectTargetModelChoice({
-  choices,
-  onSelectAgentModel,
-  onSelectTarget,
-  selectedTargetId,
-  value,
+function AiTargetModelSearch({
+  groups,
+  locale,
+  onSelect,
+  selectedValue,
 }: {
-  choices: AiTargetModelChoice[]
-  onSelectAgentModel: (agentId: AiAgentId, modelId: string) => void
-  onSelectTarget: (targetId: string) => void
-  selectedTargetId: string
-  value: string
+  groups: AiTargetModelGroup[]
+  locale: AppLocale
+  onSelect: (choice: AiTargetModelChoice) => void
+  selectedValue: string
 }) {
-  const choice = choices.find((candidate) => candidate.value === value)
-  if (!choice) return
-  if (choice.agentId !== null && choice.modelId !== null) {
-    if (choice.target.id !== selectedTargetId) onSelectTarget(choice.target.id)
-    onSelectAgentModel(choice.agentId, choice.modelId)
-    return
-  }
-  onSelectTarget(choice.target.id)
-}
+  const [query, setQuery] = useState('')
+  const [highlightedValue, setHighlightedValue] = useState<string | null>(selectedValue)
+  const listboxId = useId()
+  const visibleGroups = useMemo(() => filterModelGroups(groups, query), [groups, query])
+  const choices = useMemo(() => visibleGroups.flatMap((group) => group.choices), [visibleGroups])
+  const highlightedIndex = Math.max(0, choices.findIndex((choice) => choice.value === highlightedValue))
+  const highlightedChoice = choices[highlightedIndex]
+  const activeId = highlightedChoice && optionId(listboxId, highlightedChoice.value)
+  const searchLabel = translate(locale, 'noteList.mobileSearchPlaceholder')
 
-function selectedChoiceValue(selectedTarget: AiTarget, selectedModelId: string): string {
-  const modelId = selectedTarget.kind === 'agent' ? selectedModelId : null
-  return choiceValue(selectedTarget.id, modelId)
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeId, visibleGroups])
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (highlightedChoice) onSelect(highlightedChoice)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!highlightedChoice) return
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = (highlightedIndex + direction + choices.length) % choices.length
+      setHighlightedValue(choices[nextIndex].value)
+    }
+  }
+
+  return (
+    <>
+      <Input
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={listboxId}
+        aria-expanded="true"
+        aria-activedescendant={activeId}
+        aria-label={searchLabel}
+        placeholder={searchLabel}
+        className="mb-1 h-8 shrink-0"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setHighlightedValue(event.target.value.trim() ? null : selectedValue)
+        }}
+        onKeyDown={handleSearchKeyDown}
+      />
+      <AiTargetModelList
+        groups={visibleGroups}
+        highlightedValue={highlightedChoice?.value}
+        label={translate(locale, 'ai.workspace.targetLabel')}
+        listboxId={listboxId}
+        onSelect={onSelect}
+        selectedValue={selectedValue}
+      />
+      {choices.length === 0 && (
+        <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+          {translate(locale, 'noteList.noResults')}
+        </p>
+      )}
+    </>
+  )
 }
 
 export function AiTargetModelPicker(options: AiTargetModelPickerProps) {
@@ -241,43 +330,36 @@ export function AiTargetModelPicker(options: AiTargetModelPickerProps) {
     selectedTarget,
     side,
   } = options
-  const defaultLabel = translate(locale, 'ai.workspace.modelDefault')
-  const choices = targetModelChoices(groups, catalog, defaultLabel)
+  const [open, setOpen] = useState(false)
+  const choiceGroups = useMemo(() => targetModelGroups(groups, catalog, locale, selectedTarget.id), [groups, catalog, locale, selectedTarget.id])
   const presentation = selectedModelPresentation(locale, modelOptions, selectedModelId, selectedTarget)
-  const selectedValue = selectedChoiceValue(selectedTarget, selectedModelId)
-  const handleChange = (value: string) => {
-    selectTargetModelChoice({
-    choices,
-    onSelectAgentModel,
-    onSelectTarget,
-    selectedTargetId: selectedTarget.id,
-    value,
-  })
+  const selectedValue = choiceValue(selectedTarget.id, selectedTarget.kind === 'agent' ? selectedModelId : null)
+  const pickerDisabled = disabled || choiceGroups.length === 0
+  if (pickerDisabled && open) setOpen(false)
+
+  const selectChoice = ({ target, modelId }: AiTargetModelChoice) => {
+    setOpen(false)
+    if (target.kind === 'agent' && modelId !== null) onSelectAgentModel(target.agent, modelId)
+    else onSelectTarget(target.id)
   }
 
   return (
-    <DropdownMenu>
+    <Popover open={open} onOpenChange={setOpen}>
       <AiTargetModelTrigger
         busy={!catalogReady}
-        disabled={disabled || choices.length === 0}
+        disabled={pickerDisabled}
+        onOpen={() => setOpen(true)}
         presentation={presentation}
         selectedTarget={selectedTarget}
       />
-      <DropdownMenuContent
+      <PopoverContent
         align="start"
         side={side}
-        className="max-w-[min(340px,var(--radix-dropdown-menu-content-available-width))] min-w-[220px]"
+        aria-label={translate(locale, 'ai.workspace.targetLabel')}
+        className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-max min-w-[min(220px,var(--radix-popover-content-available-width))] max-w-[min(340px,var(--radix-popover-content-available-width))] flex-col overflow-hidden p-1"
       >
-        <DropdownMenuRadioGroup value={selectedValue} onValueChange={handleChange}>
-          <AgentTargetGroups catalog={catalog} defaultLabel={defaultLabel} targets={groups.localAgents} />
-          {groups.localAgents.length > 0 && (groups.localModels.length > 0 || groups.apiModels.length > 0) && (
-            <DropdownMenuSeparator />
-          )}
-          <DirectTargetGroup label={translate(locale, 'ai.workspace.targetLocalModels')} targets={groups.localModels} />
-          {groups.localModels.length > 0 && groups.apiModels.length > 0 && <DropdownMenuSeparator />}
-          <DirectTargetGroup label={translate(locale, 'ai.workspace.targetApiModels')} targets={groups.apiModels} />
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <AiTargetModelSearch groups={choiceGroups} locale={locale} onSelect={selectChoice} selectedValue={selectedValue} />
+      </PopoverContent>
+    </Popover>
   )
 }

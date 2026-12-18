@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LinuxTitlebar } from './LinuxTitlebar'
 import { shouldUseCustomWindowChrome } from '../utils/platform'
 
@@ -50,6 +50,8 @@ describe('LinuxTitlebar', () => {
     vi.mocked(shouldUseCustomWindowChrome).mockReturnValue(true)
   })
 
+  afterEach(() => vi.unstubAllEnvs())
+
   it('does not render when custom desktop chrome is disabled', () => {
     vi.mocked(shouldUseCustomWindowChrome).mockReturnValue(false)
 
@@ -78,6 +80,34 @@ describe('LinuxTitlebar', () => {
     expect(minimize).toHaveBeenCalledOnce()
     expect(toggleMaximize).toHaveBeenCalledOnce()
     expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('shows the DevTools toggle when the development runtime supports it', async () => {
+    vi.stubEnv('DEV', true)
+    invoke.mockResolvedValueOnce(true)
+    render(<LinuxTitlebar />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle DevTools' }))
+
+    expect(invoke).toHaveBeenCalledWith('devtools_available')
+    expect(invoke).toHaveBeenCalledWith('toggle_devtools')
+  })
+
+  it('hides the toggle when a release binary runs against the development server', async () => {
+    vi.stubEnv('DEV', true)
+    invoke.mockRejectedValueOnce(new Error('Command not found'))
+    render(<LinuxTitlebar />)
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('devtools_available'))
+    expect(screen.queryByRole('button', { name: 'Toggle DevTools' })).toBeNull()
+  })
+
+  it('hides the DevTools toggle in production', () => {
+    vi.stubEnv('DEV', false)
+    render(<LinuxTitlebar />)
+
+    expect(screen.queryByRole('button', { name: 'Toggle DevTools' })).toBeNull()
+    expect(invoke).not.toHaveBeenCalledWith('devtools_available')
   })
 
   it('localizes titlebar window control labels', () => {

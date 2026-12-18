@@ -20,14 +20,14 @@ commands.allow = [
   "save_image", "copy_image_to_vault", "rename_attachment", "download_remote_image_to_vault", "delete_note",
   "batch_delete_notes", "batch_delete_notes_async", "migrate_is_a_to_type", "create_vault_folder", "rename_vault_folder",
   "delete_vault_folder", "batch_archive_notes", "get_settings", "get_launch_at_login",
-  "set_macos_dismissable_escape_surface_open", "get_ai_workspace_sessions", "check_for_app_update", "update_menu_state",
+  "set_macos_dismissable_escape_surface_open", "get_ai_workspace_sessions", "update_menu_state",
   "update_app_icon", "open_vault_in_new_window", "trigger_menu_command", "update_current_window_min_size",
-  "perform_current_window_titlebar_double_click", "save_settings", "save_ai_workspace_sessions", "download_and_install_app_update",
+  "perform_current_window_titlebar_double_click", "devtools_available", "toggle_devtools", "save_settings", "save_ai_workspace_sessions",
   "load_vault_list", "save_vault_list", "clone_git_repo", "search_vault", "create_empty_vault", "create_getting_started_vault",
   "check_vault_exists", "get_default_vault_path", "register_mcp_tools", "remove_mcp_tools", "check_mcp_status",
   "get_mcp_config_snippet", "get_opencode_mcp_config_snippet", "copy_text_to_clipboard", "copy_rich_content_to_clipboard",
   "update_macos_traffic_light_position", "list_collection_layouts", "save_collection_layout_cmd", "delete_collection_layout_cmd", "read_text_from_clipboard",
-  "sync_mcp_bridge_vault", "get_process_memory_snapshot", "repair_vault", "reinit_telemetry", "should_use_external_media_preview",
+  "sync_mcp_bridge_vault", "get_process_memory_snapshot", "repair_vault", "should_use_external_media_preview",
   "print_current_webview", "can_export_current_webview_pdf", "export_current_webview_pdf", "resolve_sheet_external_formula_inputs",
   "list_views", "save_view_cmd", "delete_view_cmd", "start_vault_watcher", "stop_vault_watcher"
 ]

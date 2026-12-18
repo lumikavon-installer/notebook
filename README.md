@@ -74,17 +74,9 @@ You can find some Loom walkthroughs below — they are short and to the point:
 
 ## Installation
 
-### Homebrew
-
-Install via Homebrew on macOS:
-
-```batch
-brew install --cask tolaria
-```
-
 ### Download from releases
 
-Download the [latest release here](https://refactoringhq.github.io/tolaria/download/) for macOS, Windows, or Linux. Windows installers are Authenticode-signed; company-managed devices may still require IT approval of the Tolaria publisher before first install.
+Download the Windows installer, Linux package, or macOS disk image from the [Notebook releases page](https://github.com/lumikavon-installer/notebook/releases). Match the package to your operating system and processor. Each release includes `SHA256SUMS.txt`.
 
 ## Mobile (iPhone and iPad)
 
@@ -108,10 +100,10 @@ Tolaria is open source and built with Tauri, React, and TypeScript. If you want 
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 8+
-- Rust stable
-- macOS or Linux for development
+- Node.js 22
+- pnpm 10
+- Rust 1.90 or later
+- Windows, macOS, or Linux for desktop development
 
 #### Linux system dependencies
 

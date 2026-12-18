@@ -3,14 +3,10 @@ import { useEffect, useState } from "react";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-	CONTRIBUTION_ANALYTICS_EVENT,
-	TOLARIA_DISCORD_INVITE_URL,
-} from "../constants/feedback";
+import { TOLARIA_DISCORD_INVITE_URL } from "../constants/feedback";
 import type { McpStatus } from "../hooks/useMcpStatus";
 import { useTouchInput } from "../hooks/useTouchInput";
 import { type AppLocale, translate } from "../lib/i18n";
-import { trackEvent } from "../lib/telemetry";
 import type { ThemeMode } from "../lib/themeMode";
 import type { GitRemoteStatus, SyncStatus } from "../types";
 import type { GitRepositoryOption } from "../utils/gitRepositories";
@@ -110,7 +106,6 @@ interface StatusBarProps {
 	onOpenFeedback?: () => void;
 	onOpenDocs?: () => void;
 	buildNumber?: string;
-	onCheckForUpdates?: () => void;
 	onRemoveVault?: (path: string) => void;
 	onReorderVaults?: (orderedPaths: string[]) => void;
 	onUpdateWorkspaceIdentity?: (
@@ -177,10 +172,6 @@ function StatusBarDiscordButton({ locale }: { locale: AppLocale }) {
 				size="icon-xs"
 				className="text-muted-foreground hover:bg-[var(--hover)] hover:text-foreground"
 				onClick={() => {
-					trackEvent(CONTRIBUTION_ANALYTICS_EVENT, {
-						action: "discord",
-						surface: "status_bar",
-					});
 					void openExternalUrl(TOLARIA_DISCORD_INVITE_URL);
 				}}
 				aria-label={translate(locale, "feedback.community.title")}

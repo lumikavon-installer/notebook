@@ -64,7 +64,6 @@ export function ToolbarHighlightColorControl({
         onOpenChange={setOpen}
         open={open}
         range={range}
-        source="toolbar"
         trigger={(
           <Button
             aria-label={label}

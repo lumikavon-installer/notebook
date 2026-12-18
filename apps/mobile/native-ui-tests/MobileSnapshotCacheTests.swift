@@ -60,7 +60,7 @@ final class MobileSnapshotCacheTests: XCTestCase {
 
   private func dismissOldProbePrompt() {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    let alert = springboard.alerts.matching(NSPredicate(format: "label CONTAINS %@", "Tolaria")).firstMatch
+    let alert = springboard.alerts.matching(NSPredicate(format: "label CONTAINS %@", "notebook")).firstMatch
     guard alert.exists else { return }
     guard ["Open", "Cancel"].allSatisfy({ alert.buttons[$0].exists }) else { return }
     alert.buttons["Cancel"].tap()

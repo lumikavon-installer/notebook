@@ -21,7 +21,6 @@ import Animated, {
 	withDelay,
 	withTiming,
 } from "react-native-reanimated";
-import { useMobileAnalytics } from "../../analytics/useMobileAnalytics";
 import { logMobileMotionEvent } from "../../qa/mobileMotionFrameLog";
 import {
 	mobileMotionGeometryCaptureActive,
@@ -96,7 +95,6 @@ function useSwipeableNoteActions(
 	actions: MobileNoteRowActions,
 	note: MobileNote,
 ) {
-	const analytics = useMobileAnalytics();
 	const swipeable = useRef<SwipeableMethods>(null);
 	const perform = useCallback(
 		(action: MobileNoteSwipeAction | "delete") => {
@@ -107,9 +105,8 @@ function useSwipeableNoteActions(
 				archived: note.archived ?? false,
 				swipeable: swipeable.current,
 			});
-			analytics.capture({ name: "mobile_note_swipe_used", action });
 		},
-		[actions, analytics, note.id, note.archived],
+		[actions, note.id, note.archived],
 	);
 	return { perform, swipeable };
 }

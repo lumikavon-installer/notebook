@@ -361,7 +361,7 @@ function useLocalRenameHandler(context: LocalRenameHandlerContext, mode: 'title'
       const buildEntry = mode === 'title'
         ? (currentEntry: VaultEntry | undefined, newPath: string) => buildRenamedEntry(currentEntry ?? ({} as VaultEntry), value, newPath)
         : (currentEntry: VaultEntry | undefined, newPath: string) => buildFilenameRenamedEntry(currentEntry ?? ({} as VaultEntry), newPath)
-      await runRenameAction({
+      const result = await runRenameAction({
         path,
         perform,
         applyRenameResult,
@@ -371,6 +371,7 @@ function useLocalRenameHandler(context: LocalRenameHandlerContext, mode: 'title'
         errorMessage: renameErrorMessage,
         logLabel: mode === 'title' ? 'Failed to rename note' : 'Failed to rename note filename',
       })
+      return result !== null
     },
     [applyRenameResult, entries, mode, setToastMessage, tabsRef],
   )

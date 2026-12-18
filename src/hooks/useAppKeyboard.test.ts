@@ -110,6 +110,17 @@ describe('useAppKeyboard', () => {
     expect(actions.onQuickOpen).toHaveBeenCalled()
   })
 
+  it('Ctrl+P opens quick search on Windows and prevents printing', () => {
+    setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+    const actions = makeActions()
+    renderHook(() => useAppKeyboard(actions))
+
+    const event = fireKey('p', { ctrlKey: true, code: 'KeyP' })
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(actions.onQuickOpen).toHaveBeenCalledOnce()
+  })
+
   it('Cmd+O triggers quick open', () => {
     const actions = makeActions()
     renderHook(() => useAppKeyboard(actions))

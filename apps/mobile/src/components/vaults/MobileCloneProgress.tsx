@@ -8,12 +8,10 @@ import { useMobileColors, useMobileStyles } from '../../ui/theme/useMobileTheme'
 import { createVaultManagerStyles } from './vaultManagerStyles'
 import { gitCloneProgressLabel } from '../../workspace/git/gitCloneProgressLabel'
 import type { useGitCloneProgress } from '../../workspace/git/useGitCloneProgress'
-import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 
 export function MobileCloneProgress({ clone }: { clone: ReturnType<typeof useGitCloneProgress> }) {
   const styles = useMobileStyles(createVaultManagerStyles)
   const colors = useMobileColors()
-  const analytics = useMobileAnalytics()
   const progress = useSyncExternalStore(clone.progress.subscribe, clone.progress.snapshot, clone.progress.snapshot)
   if (!clone.running) return null
   const status = gitCloneProgressLabel({ progress, cancelling: clone.cancelling, publishing: clone.publishing })
@@ -26,9 +24,6 @@ export function MobileCloneProgress({ clone }: { clone: ReturnType<typeof useGit
       </View>
     </View>
     {!clone.publishing && <MobileButton label={mobileText('common.cancel')} icon={<X size={16} color={colors.text} />}
-      disabled={clone.cancelling} onPress={() => {
-        analytics.capture({ name: 'mobile_git_clone_cancel_requested' })
-        clone.cancel()
-      }} testID="git-clone-cancel" />}
+      disabled={clone.cancelling} onPress={clone.cancel} testID="git-clone-cancel" />}
   </View>
 }

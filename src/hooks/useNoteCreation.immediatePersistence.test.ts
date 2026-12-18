@@ -69,7 +69,7 @@ describe('immediate note persistence', () => {
     vi.mocked(invoke).mockResolvedValueOnce(undefined)
     const { result } = renderHook(() => useNoteCreation(makeConfig(), { openTabWithContent }))
 
-    act(() => { result.current.handleCreateNoteImmediate('Project', { creationPath: 'calendar_day', properties: { due: '2026-11-24' } }) })
+    act(() => { result.current.handleCreateNoteImmediate('Project', { properties: { due: '2026-11-24' } }) })
     await waitFor(() => { expect(addEntry).toHaveBeenCalledOnce() })
 
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('create_note_content', expect.objectContaining({

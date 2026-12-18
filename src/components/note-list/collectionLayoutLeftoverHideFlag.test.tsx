@@ -17,7 +17,6 @@ import {
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../../lib/telemetry", () => ({ trackEvent: vi.fn() }));
 
 // The calendar opens on the current month, so the note is dated today.
 const now = new Date();

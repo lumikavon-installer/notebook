@@ -3,20 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { invoke } from '@tauri-apps/api/core'
 import { PreferenceSyncSection } from './PreferenceSyncSection'
 import { createTranslator } from '../lib/i18n'
-import { trackPreferenceSync } from '../lib/productAnalytics'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-vi.mock('../lib/productAnalytics', () => ({ trackPreferenceSync: vi.fn() }))
 const connected = { registered: true, enabled: true, auto_sync: false, manager_auto_sync: false, last_synced_at: null, error_code: null, running: false }
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(invoke).mockResolvedValue(connected) })
 
-it('supports manual sync with automatic participation disabled and records categorical analytics', async () => {
+it('supports manual sync with automatic participation disabled', async () => {
   render(<PreferenceSyncSection t={createTranslator('en')} />)
   const button = await screen.findByRole('button', { name: 'Sync now' })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('preference_sync_now', undefined))
-  expect(trackPreferenceSync).toHaveBeenCalledWith('success')
 })
 
 it('changes this application’s participation without changing global scheduling', async () => {
@@ -45,6 +42,5 @@ it('shows a failed manual result without retrying or reporting a connected manag
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Error'))
-  expect(trackPreferenceSync).toHaveBeenCalledWith('failure')
   expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === 'preference_sync_now')).toHaveLength(1)
 })

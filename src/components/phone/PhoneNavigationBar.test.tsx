@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type PhoneNoteStackControls, publishPhoneNoteStack } from '../../hooks/phoneNoteStackStore'
 import { PhoneNavigationBar } from './PhoneNavigationBar'
 
-const trackEvent = vi.fn()
-vi.mock('../../lib/telemetry', () => ({ trackEvent: (...args: unknown[]) => trackEvent(...args) }))
 
 function publishPhone(pane: PhoneNoteStackControls['pane']): PhoneNoteStackControls {
   const controls = {
@@ -22,7 +20,6 @@ function publishPhone(pane: PhoneNoteStackControls['pane']): PhoneNoteStackContr
 describe('PhoneNavigationBar', () => {
   afterEach(() => {
     publishPhoneNoteStack(null)
-    trackEvent.mockReset()
   })
 
   it('renders nothing off the phone layout', () => {
@@ -38,7 +35,6 @@ describe('PhoneNavigationBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Navigation' }))
 
     expect(controls.showNavigation).toHaveBeenCalledOnce()
-    expect(trackEvent).toHaveBeenCalledWith('phone_navigation_opened')
   })
 
   it('returns from the navigation pane to the note list', () => {
@@ -48,7 +44,6 @@ describe('PhoneNavigationBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
 
     expect(controls.showList).toHaveBeenCalledOnce()
-    expect(trackEvent).not.toHaveBeenCalled()
   })
 
   it('shows only the bar that belongs to the visible pane', () => {

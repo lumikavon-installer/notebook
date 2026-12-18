@@ -1,5 +1,4 @@
 import { createExtension } from '@blocknote/core'
-import { trackEvent } from '../lib/telemetry'
 import { isMac } from '../utils/platform'
 import { createCodeBlockLineNumberPlugin } from './codeBlockLineNumbers'
 import { createTolariaCodeBlockOptions } from './codeBlockOptions'
@@ -33,13 +32,11 @@ type ShortcutEditor = {
   setTextCursorPosition?: (targetBlock: string, placement?: 'start' | 'end') => void
   updateBlock: (id: string, update: never) => unknown
 }
-type CodeBlockCreationSource = 'keyboard_shortcut' | 'markdown_fence'
 type CodeBlockCreation = {
   block: RichEditorBlock
   clearContent?: boolean
   editor: ShortcutEditor
   language: string
-  source: CodeBlockCreationSource
 }
 
 function currentPlatform(): CodeBlockShortcutPlatform {
@@ -108,7 +105,7 @@ function fenceLanguage(block: RichEditorBlock): string | null {
 }
 
 function turnIntoCodeBlock({
-  editor, block, language, source, clearContent = false,
+  editor, block, language, clearContent = false,
 }: CodeBlockCreation): boolean {
   const update = {
     type: CODE_BLOCK_TYPE,
@@ -120,20 +117,19 @@ function turnIntoCodeBlock({
   } as never)
   editor.setTextCursorPosition?.(block.id, 'start')
   editor.focus()
-  trackEvent('editor_code_block_created', { source })
   return true
 }
 
 function createFromFence(editor: ShortcutEditor, block: RichEditorBlock): boolean {
   const language = fenceLanguage(block)
   return language ? turnIntoCodeBlock({
-    editor, block, language, source: 'markdown_fence', clearContent: true,
+    editor, block, language, clearContent: true,
   }) : false
 }
 
 function createFromShortcut(editor: ShortcutEditor, block: RichEditorBlock): boolean {
   if (block.type === CODE_BLOCK_TYPE) return false
-  return turnIntoCodeBlock({ editor, block, language: 'text', source: 'keyboard_shortcut' })
+  return turnIntoCodeBlock({ editor, block, language: 'text' })
 }
 
 function targetCodeElement(target: EventTarget | null): HTMLElement | null {

@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { trackSheetFormulaAutocompleteUsed } from '../../lib/productAnalytics'
 import {
   applyFormulaSuggestion,
   matchFormulaAutocomplete,
@@ -70,7 +69,6 @@ function useFormulaSuggestion({
     setFormulaInputValue(input, applied.value)
     input.setSelectionRange(applied.cursor, applied.cursor)
     dispatchFormulaInput(input)
-    trackSheetFormulaAutocompleteUsed(suggestion.name)
     input.focus()
     setFormulaAutocomplete(null)
     const current = workbookRef.current

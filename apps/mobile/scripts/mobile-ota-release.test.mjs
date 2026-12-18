@@ -6,10 +6,7 @@ import { publishMobileUpdate } from './publish-mobile-update.mjs'
 
 function environment(overrides = {}) {
   return { CIRCLE_BRANCH: 'main', TOLARIA_OTA_CHANNEL: 'alpha', TOLARIA_OTA_BASE_REF: 'HEAD~1',
-    TOLARIA_OTA_RUNTIME: 'a'.repeat(40), TOLARIA_IOS_BUILD_NUMBER: '42', EXPO_TOKEN: 'test-only',
-    SENTRY_AUTH_TOKEN: 'test-only', SENTRY_ORG: 'test-org', SENTRY_PROJECT: 'test-project',
-    EXPO_PUBLIC_SENTRY_DSN: 'https://public@example.ingest.sentry.io/1',
-    EXPO_PUBLIC_POSTHOG_KEY: 'phc_test-only', EXPO_PUBLIC_POSTHOG_HOST: 'https://us.i.posthog.com', ...overrides }
+    TOLARIA_OTA_RUNTIME: 'a'.repeat(40), TOLARIA_IOS_BUILD_NUMBER: '42', EXPO_TOKEN: 'test-only', ...overrides }
 }
 
 function executor(files, runtime = 'a'.repeat(40)) {
@@ -28,10 +25,10 @@ function executor(files, runtime = 'a'.repeat(40)) {
   }
 }
 
-test('desktop-only changes never export, upload or publish a mobile update', () => {
+test('desktop-only changes skip mobile export and publication', () => {
   const run = executor(['src/components/NoteItem.tsx', 'src-tauri/src/lib.rs', 'docs/ARCHITECTURE.md'])
   assert.equal(publishMobileUpdate(environment({ TOLARIA_OTA_RUNTIME: '', TOLARIA_IOS_BUILD_NUMBER: '',
-    EXPO_TOKEN: '', SENTRY_AUTH_TOKEN: '' }), run.execute).published, false)
+    EXPO_TOKEN: '' }), run.execute).published, false)
   assert(run.calls.every(call => call.command === 'git'))
 })
 
@@ -54,48 +51,47 @@ test('a restored base must be an ancestor before any publishing side effect', ()
 })
 
 for (const file of ['apps/mobile/src/App.tsx', 'src/shared/typeLabels.ts', 'src/lib/locales/en.json', 'pnpm-lock.yaml']) {
-  test(`publishes mobile/shared change ${file} only after map upload`, () => {
+  test(`publishes mobile/shared change ${file} using the exported bundle for the accepted runtime`, () => {
     const run = executor([file])
     const result = publishMobileUpdate(environment(), run.execute)
     assert.equal(result.published, true)
-    const upload = run.calls.findIndex(call => call.args.includes('sentry-cli'))
+    const resolveRuntime = run.calls.findIndex(call => call.args.includes('runtimeversion:resolve'))
+    const exportBundle = run.calls.findIndex(call => call.args.includes('export'))
     const publish = run.calls.findIndex(call => call.args.includes('update'))
-    assert(upload > 0 && publish > upload)
-    assert(run.calls[upload].args.includes('--strict'))
-    assert(run.calls[upload].args.includes('--wait-for'))
-    assert(run.calls[upload].args.includes('hbc'))
+    assert(resolveRuntime > 0 && exportBundle > resolveRuntime && publish > exportBundle)
+    const exportArgs = run.calls[exportBundle].args
+    const publishArgs = run.calls[publish].args
+    assert.equal(exportArgs[exportArgs.indexOf('--output-dir') + 1], publishArgs[publishArgs.indexOf('--input-dir') + 1])
+    assert(publishArgs.includes('--skip-bundler'))
     assert(run.calls[publish].args.includes('alpha'))
     assert(run.calls.every(call => !call.args.includes('test-only')))
     assert.equal(run.calls[publish].options.env.TOLARIA_BUILD_PROFILE, 'testflight')
-    assert.equal(run.calls[publish].options.env.EXPO_PUBLIC_DISTRIBUTION, 'testflight')
+    assert.equal(run.calls[publish].options.env.TOLARIA_UPDATE_CHANNEL, 'alpha')
     assert(run.calls.every(call => call.options.env.EXPO_NO_DOTENV === '1'))
   })
 }
 
-test('native incompatibility prevents export and every upload', () => {
+test('native incompatibility prevents export and publication', () => {
   const run = executor(['apps/mobile/src/App.tsx'], 'c'.repeat(40))
   assert.throws(() => publishMobileUpdate(environment(), run.execute), /native runtime/)
-  assert.equal(run.calls.some(call => call.args.includes('export') || call.args.includes('upload') || call.args.includes('update')), false)
+  assert.equal(run.calls.some(call => call.args.includes('export') || call.args.includes('update')), false)
 })
 
-test('source-map failure prevents publishing', () => {
+test('bundle export failure prevents publishing', () => {
   const run = executor(['apps/mobile/src/App.tsx'])
   const execute = (command, args, options) => {
-    if (args.includes('sentry-cli')) throw new Error('controlled source-map failure')
+    if (args.includes('export')) throw new Error('controlled export failure')
     return run.execute(command, args, options)
   }
-  assert.throws(() => publishMobileUpdate(environment(), execute), /source-map failure/)
+  assert.throws(() => publishMobileUpdate(environment(), execute), /export failure/)
   assert.equal(run.calls.some(call => call.args.includes('update')), false)
 })
 
-for (const key of ['EXPO_TOKEN', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT',
-  'EXPO_PUBLIC_SENTRY_DSN', 'EXPO_PUBLIC_POSTHOG_KEY', 'EXPO_PUBLIC_POSTHOG_HOST']) {
-  test(`requires private publishing credential ${key}`, () => {
-    const run = executor(['apps/mobile/src/App.tsx'])
-    assert.throws(() => publishMobileUpdate(environment({ [key]: '' }), run.execute), error => error instanceof Error && error.message.includes(key))
-    assert.equal(run.calls.some(call => call.args.includes('export')), false)
-  })
-}
+test('requires the Expo publishing credential before export', () => {
+  const run = executor(['apps/mobile/src/App.tsx'])
+  assert.throws(() => publishMobileUpdate(environment({ EXPO_TOKEN: '' }), run.execute), /EXPO_TOKEN/)
+  assert.equal(run.calls.some(call => call.args.includes('export')), false)
+})
 
 for (const receipt of ['', '{}', '[]',
   JSON.stringify([{ platform: 'ios', runtimeVersion: 'wrong', branch: 'alpha', gitCommitHash: 'b'.repeat(40) }]),
@@ -133,14 +129,14 @@ test('the real command runner safely skips an unchanged source commit', () => {
   assert.equal(publishMobileUpdate(environment({ TOLARIA_OTA_BASE_REF: 'HEAD' })).published, false)
 })
 
-test('validation is isolated and stable has store attribution', () => {
+test('validation is isolated and stable uses the production build profile', () => {
   for (const channel of ['stable', 'ota-validation']) {
     const run = executor(['apps/mobile/src/App.tsx'])
     const result = publishMobileUpdate(environment({ TOLARIA_OTA_CHANNEL: channel }), run.execute)
     assert.equal(result.channel, channel)
     const call = run.calls.at(-1)
     assert(call.args.includes(channel))
-    assert.equal(call.options.env.EXPO_PUBLIC_DISTRIBUTION, channel === 'stable' ? 'store' : 'internal')
+    assert.equal(call.options.env.TOLARIA_BUILD_PROFILE, channel === 'stable' ? 'production' : 'ota-validation')
   }
 })
 

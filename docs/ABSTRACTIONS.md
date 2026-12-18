@@ -13,8 +13,7 @@
   enablement and per-app automatic participation without rewriting global policy.
 - `PreferenceSyncSection` reuses existing settings controls. `useSettings` listens
   for `preferences-changed`; Settings drafts retain their original revision when
-  edited, and a failed save stays open. The only new analytics event is
-  `preference_sync_manual` with categorical `success` / `failure` results.
+  edited, and a failed save stays open.
 
 ## Desktop Shell and Launch at Login
 
@@ -47,10 +46,9 @@ locale to the interface and document language. `translate` replaces the legacy
 brand in catalog templates before inserting user values, preserving note and
 vault names.
 
-Desktop settings normalize legacy `release_channel` values to null. The native
-`app_updater` uses explicit updater endpoints; startup installs its plugin only
-when an endpoint is configured. Installer resources preserve relative directory
-paths. See ADR 0282 and [NOTEBOOK-CHANGES.md](./NOTEBOOK-CHANGES.md).
+Desktop settings normalize legacy `release_channel` values to null. Desktop
+upgrades use standalone installers. Installer resources preserve relative
+directory paths. See [NOTEBOOK-CHANGES.md](./NOTEBOOK-CHANGES.md).
 
 ## Scripted AI Stream Hook
 
@@ -121,9 +119,7 @@ preserved.
 Markdown task blocks expose native accessible checkboxes in read-only mode. A
 toggle changes only the checkbox marker at the parsed source line and delegates
 the resulting note body to the existing editor write path, preserving all other
-bytes. Missing wikilinks use a brief, non-blocking accessible notice instead of
-a modal. Only the task-toggle state is sent to PostHog; note content and paths
-are not included. The active phone note list alone receives status-bar
+bytes. Missing wikilinks use a brief, non-blocking accessible notice. The active phone note list receives status-bar
 scroll-to-top ownership so hidden workspace panes do not compete for the gesture.
 
 ## Mobile Native Lifecycle
@@ -132,10 +128,8 @@ scroll-to-top ownership so hidden workspace panes do not compete for the gesture
 through `expo-build-properties`. Prebuild emits the scene manifest and Expo
 window owner; Tolaria does not maintain a parallel scene delegate. Existing Expo
 module subscribers and the keyboard root-controller handler remain responsible
-for lifecycle-dependent work and keyboard input. SDK/native dependency changes
-require a new signed binary and accepted OTA fingerprint. Sentry's JavaScript,
-core and native dependency declarations are aligned while existing consent and
-redaction boundaries remain unchanged. See ADR 0246.
+for lifecycle-dependent work and keyboard input. SDK and native dependency changes
+require a new signed binary and accepted OTA fingerprint. See ADR 0246.
 
 Editor mode changes use `useEditorModeSwitch` and the existing workspace editor
 save barrier before unmounting either editor. Failed reads retain the current
@@ -807,7 +801,7 @@ Hot edit paths should avoid document-wide BlockNote lifecycle work. `richEditorB
 
 Full-note metadata derived after a rich-editor change (outgoing links, word count, and saved snippets) runs in `editorEntryMetadata.worker.ts`. The main thread only schedules the request after an unforced idle callback and applies the small result in a React transition; macOS WKWebView's timer fallback posts to the same worker instead of scanning the note on the typing thread.
 
-`SingleEditorView` contains recoverable BlockNote render failures at the editor boundary. A recoverable error is marked during React's derived error-state phase so root telemetry can recognize it even when production minification removes component names; the boundary remounts the editor once, then switches the active note to the existing raw editor if the same failure persists, keeping both the vault shell and note content usable without another rich-editor remount cycle. Render-time `RangeError: Invalid array length` joins this narrow recovery path without changing transform/serialization handling, keeping it distinct from non-render RangeErrors. Rich-editor wikilink, emoji, and slash-menu item hooks live in `singleEditorSuggestionItems.tsx`, while whitespace selection and container-click behavior live in `singleEditorPointerInteractions.ts`; both keep their memoized callbacks stable without adding unrelated complexity to the render boundary.
+`SingleEditorView` contains recoverable BlockNote render failures at the editor boundary. The boundary remounts the editor once and switches the active note to the raw editor if the same failure persists. The boundary classifies render-time `RangeError: Invalid array length` as recoverable. Rich-editor wikilink, emoji, and slash-menu item hooks live in `singleEditorSuggestionItems.tsx`. Whitespace selection and container-click behavior live in `singleEditorPointerInteractions.ts`.
 
 When the exhausted recovery reason is React update depth, the content model activates the persisted raw mode directly instead of running the ordinary rich-editor flush first. This prevents the fallback itself from re-entering the already-looping editor while retaining the normal flush behavior for user-requested mode switches and other recovery reasons.
 
@@ -815,33 +809,11 @@ Block-selection behavior keeps UI/plugin wiring separate from block operations. 
 
 Rich-editor keyboard extensions share their capture-phase wiring through `src/components/richEditorKeyboard.ts`. That helper owns active ProseMirror-view resolution, browser and ProseMirror composition detection, listener mounting, and consistent handled-event consumption. Individual extensions retain their feature-specific key matching and editor mutations; the helper is not a general keyboard controller.
 
-Focused block type changes share the same block-type catalog in `src/utils/richEditorBlockTypes.ts` across the formatting toolbar, command palette, and block handle menu. UI surfaces call the helpers in `src/components/richEditorBlockTypeCommands.ts` instead of manually constructing BlockNote updates so conversion preserves current block content, re-resolves captured block ids, runs inside one editor transaction, restores focus only after the mutation, and emits the shared `editor_block_type_changed` analytics event.
+Focused block type changes share the same block-type catalog in `src/utils/richEditorBlockTypes.ts` across the formatting toolbar, command palette, and block handle menu. The helpers in `src/components/richEditorBlockTypeCommands.ts` preserve block content, resolve captured block IDs again, run the conversion in one editor transaction, and restore focus after the mutation.
 
 ## Mobile UI Foundation
 
 The React Native app in `apps/mobile` has its own UI abstraction layer. Mobile screens should compose Tolaria-native primitives from `apps/mobile/src/ui` instead of directly styling raw React Native controls in feature screens.
-
-`MobileAnalyticsProvider` applies persisted, default-off consent to a typed
-allowlist of swipe, settings and Git-request events. The PostHog capture transport
-uses ephemeral session identifiers, no document/repository metadata, bounded
-requests and immediate opt-out cancellation. It is inert without a configured
-public project key; see ADR 0214. Shared successful actions use desktop event
-names and carry explicit mobile OS/device/build attribution. `mobileSuccessfulEdit`
-emits creation/deletion only after persistence; requests remain separate events.
-`mobileTelemetryContext` constrains build metadata to safe categorical values.
-
-Crash reporting has independent default-off consent. `mobileCrashReporting`
-serializes SDK lifecycle changes; `mobileSentryDriver` lazily loads the official
-React Native SDK and uses a revocable, bounded SDK transport. `mobileCrashPrivacy`
-rebuilds reports from stack coordinates and safe exception types, excluding raw
-messages, vault data, attachments and automatic UI/network context. A small
-`mobileCrashChannel` allows domain error boundaries to report without importing
-the SDK. `mobileCombinedCrashDriver` coordinates that driver with the local
-`tolaria-crash-reporting` Expo module on iOS. The module owns native allowlist
-redaction, a cancellable URL session and generation-isolated crash caches. Only
-loaded, explicit consent starts either SDK; revocation cancels both immediately.
-Expo/Metro source-map upload requires private CI credentials. See ADRs 0225 and
-0226 for attribution, privacy policy and native crash-recovery boundaries.
 
 `MobileThemeProvider` resolves installation appearance preferences and publishes
 desktop-derived palettes to both NativeWind/RNR and explicit native styles.
@@ -915,16 +887,10 @@ Workspace surfaces now sit one level above those primitives:
 | `MobileWysiwygTentapEditorHtml.ts` | Generated custom TenTap WebView HTML used by the native WYSIWYG editor |
 | `build-wysiwyg-editor-html.mjs` | Builds TenTap from its shipped web source against the installed dependency graph; the in-memory build exposes provenance metadata without rewriting generated HTML during imports/tests |
 | `updates.config.js` | SDK-native OTA launch configuration, explicit channel/profile matching and EAS project identity; validation uses a separate application container |
-| `publish-mobile-update.mjs` | Main CI automatically publishes compatible alpha iOS OTA after the current validation graph; desktop-only ranges skip native-target and credential checks. Uses the last successful Alpha check (full-history fallback), verifies ancestry, accepted native runtime/build, and strict Sentry source-map processing. SDK 57 publishing explicitly selects the EAS environment (ADR 0269) |
+| `publish-mobile-update.mjs` | Publishes compatible Alpha iOS updates after CI validation. Checks ancestry, the accepted native build and runtime, and the EAS publication receipt. |
 | `promote-mobile-update.mjs` | Explicit, approval-gated stable promotion of a selected alpha update group; validates the stable native runtime and republishes the original iOS artifact without bundling again or moving alpha/stable branch pointers (ADR 0247) |
 
-OTA publishing disables dotenv for preflight, export and upload, matching EAS's
-explicit-environment behavior. Public Sentry/PostHog ingestion configuration must
-be supplied explicitly and match the accepted binary: it is part of Expo's native
-configuration fingerprint. The publisher checks the returned EAS platform,
-branch, runtime and source commit before reporting success; a successful upload
-alone does not establish compatibility or native delivery.
-| `mobileUpdateMetadata.ts` | Projects update UUID, native fingerprint, channel and launch source into consent-governed build metadata without copying manifests or recovery messages |
+OTA publishing disables dotenv for preflight, export, and upload. The publisher verifies the EAS platform, branch, runtime, and source commit against the accepted build.
 | `mobileUpdateChannel.ts` / `MobileUpdateSettings.tsx` | Stable-default saved channel selection, distinct running-version metadata, compatible OTA download and explicit restart; native runtime adapter overrides only the embedded channel header (ADR 0272) |
 | `mobileUpdateDiagnostics.ts` | Settings exposes the actual native app/build, full running OTA UUID, runtime and selected-channel check state; successful-check time is session-local and invalidated on channel changes. Native channel and compiled Alpha metadata are not treated as the running update's channel. A negative check reports no newer compatible offer, not a global latest-version guarantee. |
 | `mobileForegroundUpdates.ts` | Reuses the same update controller on non-active-to-active transitions, with a 60-second cooldown after launch/check, no overlapping or already-ready downloads, and no automatic restart while editing |
@@ -1882,6 +1848,7 @@ Defined in `src/utils/mathMarkdown.ts`, `src/components/editorSchema.tsx`, and s
 - `$...$` becomes a `mathInline` schema node only when deterministic math-intent checks reject likely currency/prose. Line-owned `$$...$$` / multiline `$$` blocks become `mathBlock` nodes.
 - Single `~` remains literal prose during rich-editor Markdown import; strikethrough requires `~~strike~~`.
 - Math placeholder payloads are encoded with Markdown-inert characters before BlockNote import so placeholder internals cannot be interpreted as formatting.
+- AI note writing converts `\(...\)` and line-owned `\[...\]` to the note's dollar delimiters outside code. Rich insertion uses the same math parser as note opening so formulas render at the saved selection as soon as they are inserted.
 - The rich editor renders both node types through KaTeX with `throwOnError: false`, so malformed formulas keep their source visible instead of breaking the note.
 - Double-clicking rendered display math edits the math block's `latex` property in-place; Markdown delimiters remain owned by serialization. Inline math can still be reopened as source text for direct editing.
 - `serializeMathAwareBlocks()` converts math nodes back to Markdown delimiters before save, raw-mode entry, and editor-position snapshots.
@@ -1953,7 +1920,7 @@ Defined in `src/components/tolariaEditorFormatting.tsx` and `src/components/tola
 - The `/` slash menu remains the supported path for markdown-safe block transformations such as headings, quotes, list blocks, Mermaid diagrams, sandboxed HTML blocks, and whiteboards. `/date`, `/time`, and `/datetime` resolve the user's current local calendar values to plain Markdown text (`YYYY-MM-DD`, `HH:mm`, and `YYYY-MM-DD HH:mm`) at insertion time. Tolaria filters out BlockNote's toggle-heading and toggle-list variants because those do not map cleanly to the markdown note model.
 - The block-handle side menu keeps only actions that survive Tolaria's markdown round-trip. Delete and table-header toggles remain available; BlockNote's `Colors` submenu is removed because block colors are not part of Tolaria's supported markdown surface. Tolaria renders the add-block button outside the drag handle so the handle stays next to the block content. `tolariaSideMenuAlignment.ts` aligns the side menu to the first rendered text line for the hovered block, so H1/H2 typography, line-height, wrapping, and theme changes do not need per-heading offsets. `tolariaBlockReorder.ts` owns block reordering as a pointer gesture with direct BlockNote block moves instead of HTML5 `DataTransfer`, keeping it independent from Tauri's native file-drop system. `tolariaSideMenuBlocks.ts` owns stale-block lookup and mutation guards, so block-handle actions re-resolve the current live BlockNote block before mutating or dragging and note reloads/sync churn cannot leave controls acting on stale block references.
 - BlockNote's table row/column handles are patched so stale or missing hovered-table state cancels the drag and hides handles instead of throwing. Add/remove row and column actions also validate the table position and cell indexes before resolving a ProseMirror `CellSelection`, so reloads or menu lag cannot turn stale handles into invalid table-selection positions. Checklist checkbox handlers also re-resolve the live block before updating `checked`, making delayed clicks after note reloads a no-op instead of a stale block mutation. Browser and native table regressions should exercise row and column dragging plus add-menu actions because the state is tracked per orientation.
-- `SingleEditorView` wraps the BlockNote surface in a narrow render-recovery boundary for recoverable BlockNote node-view failures classified by `richEditorRecoveryClassifier.ts`. The boundary retries the BlockNote view once, records `editor_render_recovered`, and marks the recovered error so the React root handler does not send that handled case back to Sentry. If that retry also fails, it records `editor_render_fallback` and asynchronously enters raw mode once so the note remains editable without nesting another React update inside the recovery lifecycle. Other render errors still propagate through the normal root error path.
+- `SingleEditorView` uses `richEditorRecoveryClassifier.ts` to classify recoverable BlockNote node-view failures. It retries the view once and enters raw mode asynchronously if the retry fails. Other render failures follow the root error path.
 - The pinned `@blocknote/react` patch keeps custom-block rendering forward-compatible with schema changes: block props that no longer exist in the active `propSchema` are omitted from generated DOM attributes instead of dereferencing a missing schema entry and aborting the editor render.
 - `useImageDrop()` claims an image batch before attachment writes or insertion. `imageDropClaim.ts` pairs matching DOM/native filename batches within one second, consuming the second delivery in either order. New drag-enter gestures reset claims; repeated same-channel drops and clipboard uploads stay independent. DOM file drops are captured before BlockNote, while native-only drops retain path-based copying through Tauri’s normalized `onDragDropEvent` subscription.
 - `useNoteWikilinkDrop()` is the shared editor-drop abstraction for dragging note rows into either editor mode. It reads the existing note-retargeting drag payload, resolves the vault-relative stem, and inserts a canonical `[[wikilink]]` without hijacking unrelated plain-text drags.
@@ -2169,7 +2136,9 @@ Vault guidance is intentionally short and vault-specific. General Tolaria produc
 
 ### Getting Started / Onboarding
 
-`useOnboarding` hook detects first launch:
+On Windows, `get_default_vault_path` creates `D:\@note` when needed. The vault switcher uses the folder as its default. `useStartupScreenState` skips the vault welcome page in the Windows desktop app.
+
+On other platforms, `useOnboarding` handles first launch:
 - If vault path doesn't exist → show `WelcomeScreen`
 - User can create a new empty vault, open an existing folder, or clone the public Getting Started vault into a chosen parent folder; Tolaria derives the final `Getting Started` child path before cloning
 - After the starter repo clone completes, Tolaria removes every remote so the new vault opens local-only by default
@@ -2220,12 +2189,8 @@ interface Settings {
   autogit_enabled: boolean | null
   autogit_idle_threshold_seconds: number | null
   autogit_inactive_threshold_seconds: number | null
-  telemetry_consent: boolean | null
-  crash_reporting_enabled: boolean | null
-  analytics_enabled: boolean | null
-  anonymous_id: string | null
   release_channel: string | null // null = stable default, "alpha" = every-push prerelease feed
-  automatic_update_checks_enabled: boolean | null // null = default true
+  automatic_update_checks_enabled: boolean | null // legacy desktop setting
   theme_mode: 'light' | 'dark' | 'system' | null
   ui_language: AppLocale | null
   date_display_format: 'us' | 'european' | 'friendly' | 'iso' | null
@@ -2244,63 +2209,30 @@ interface Settings {
 }
 ```
 
-Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is installation-local because it controls device comfort rather than vault structure; the Settings panel and command-palette Light/Dark/System actions both update that same value. `system` remains a stored preference, while the runtime resolves it to `light` or `dark` for `data-theme` and app consumers. `ui_language` is also installation-local: `null` follows the supported system language with English fallback, while explicit values pin the UI language for this installation. Stored legacy aliases such as `zh-Hans` are normalized to canonical locale codes before the setting reaches React state. `date_display_format` is installation-local and controls rendered dates in note rows, property chips/cells, note info, table-of-contents metadata, and search result subtitles; `AppPreferencesProvider` owns the UI-level value so rendering surfaces can consume it without prop forwarding, while date picker text input remains ISO for predictable manual entry and storage. `note_width_mode` is the installation-local default for rich-editor note width; individual notes can override it with `_width` when they already have frontmatter. `sidebar_type_pluralization_enabled` is installation-local and defaults to `true`; when false, type rows use exact type names unless the type document defines an explicit `sidebar_label` override. `automatic_update_checks_enabled` is installation-local and defaults to `true`; when false, `useUpdater` skips the startup/background update probe while the status-bar/manual "Check for updates" action remains available. `ai_features_enabled` is installation-local and defaults to `true`; when false, Tolaria hides AI panel controls, status bar AI indicators, command-palette AI mode, and missing-agent prompts while leaving Settings as the re-enable path. `git_enabled` is also installation-local and defaults to `true`; when false, Tolaria hides Git status-bar entries and command-palette actions, disables AutoGit controls, and avoids background Git refresh/sync work while leaving Settings as the re-enable path. `default_ai_agent` remains the legacy installation-local CLI fallback. `default_ai_target` is the active AI target used by the AI panel and status bar; it can point at a coding agent or a configured direct model. `ai_model_providers` stores non-secret provider metadata for local/API model targets, while hosted API keys live in Tolaria's local app-data secrets file or user-managed environment variables instead of being persisted in app settings; env-backed keys can come from the app process or exported zsh/bash startup values on Unix. Direct OpenAI-compatible model streams receive the active vault root and may execute Tolaria's native create-only `create_note` tool, but they do not receive shell access or general file-write tools. `ai_workspace_conversations` stores installation-local AI chat sidebar metadata only: conversation ids, titles, archive state, and explicit target overrides. It does not store vault content, prompts, transcripts, or model credentials. Provider defaults and local/API grouping come from the shared `src/shared/aiModelProviderCatalog.json` catalog used by both renderer settings and the Tauri direct-model runtime. `hide_gitignored_files` is also installation-local and defaults to `true`; changing it reloads entries, search, saved views, and folders without restarting. The `all_notes_show_pdfs`, `all_notes_show_images`, and `all_notes_show_unsupported` flags are installation-local All Notes category toggles that default off and update the list/counts without changing vault files. The AutoGit fields are also installation-local: `useAutoGit` consumes them to schedule automatic checkpoints, while `useCommitFlow` and the status bar quick action reuse the same checkpoint runner and deterministic automatic commit message generation.
+Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is installation-local because it controls device comfort rather than vault structure; the Settings panel and command-palette Light/Dark/System actions both update that same value. `system` remains a stored preference, while the runtime resolves it to `light` or `dark` for `data-theme` and app consumers. `ui_language` is also installation-local: `null` follows the supported system language with English fallback, while explicit values pin the UI language for this installation. Stored legacy aliases such as `zh-Hans` are normalized to canonical locale codes before the setting reaches React state. `date_display_format` is installation-local and controls rendered dates in note rows, property chips/cells, note info, table-of-contents metadata, and search result subtitles; `AppPreferencesProvider` owns the UI-level value so rendering surfaces can consume it without prop forwarding, while date picker text input remains ISO for predictable manual entry and storage. `note_width_mode` is the installation-local default for rich-editor note width; individual notes can override it with `_width` when they already have frontmatter. `sidebar_type_pluralization_enabled` is installation-local and defaults to `true`; when false, type rows use exact type names unless the type document defines an explicit `sidebar_label` override. `ai_features_enabled` is installation-local and defaults to `true`; when false, Tolaria hides AI panel controls, status bar AI indicators, command-palette AI mode, and missing-agent prompts while leaving Settings as the re-enable path. `git_enabled` is also installation-local and defaults to `true`; when false, Tolaria hides Git status-bar entries and command-palette actions, disables AutoGit controls, and avoids background Git refresh/sync work while leaving Settings as the re-enable path. `default_ai_agent` remains the legacy installation-local CLI fallback. `default_ai_target` is the active AI target used by the AI panel and status bar; it can point at a coding agent or a configured direct model. `ai_model_providers` stores non-secret provider metadata for local/API model targets, while hosted API keys live in Tolaria's local app-data secrets file or user-managed environment variables instead of being persisted in app settings; env-backed keys can come from the app process or exported zsh/bash startup values on Unix. Direct OpenAI-compatible model streams receive the active vault root and may execute Tolaria's native create-only `create_note` tool, but they do not receive shell access or general file-write tools. `ai_workspace_conversations` stores installation-local AI chat sidebar metadata only: conversation ids, titles, archive state, and explicit target overrides. It does not store vault content, prompts, transcripts, or model credentials. Provider defaults and local/API grouping come from the shared `src/shared/aiModelProviderCatalog.json` catalog used by both renderer settings and the Tauri direct-model runtime. `hide_gitignored_files` is also installation-local and defaults to `true`; changing it reloads entries, search, saved views, and folders without restarting. The `all_notes_show_pdfs`, `all_notes_show_images`, and `all_notes_show_unsupported` flags are installation-local All Notes category toggles that default off and update the list/counts without changing vault files. The AutoGit fields are also installation-local: `useAutoGit` consumes them to schedule automatic checkpoints, while `useCommitFlow` and the status bar quick action reuse the same checkpoint runner and deterministic automatic commit message generation.
 
 ### AI workspace agent models
 
-`ai_workspace_conversations` stores an optional opaque CLI-agent model id alongside each conversation's installation-local sidebar metadata. The separate `tolaria:ai-agent-model-preferences:v1` store keys preferences by agent so switching between Claude Code and Codex restores independent choices without changing direct local/API model targets. One composer selector groups each installed agent with its verified models, then lists direct local/API targets in their own groups; the trigger represents the chosen agent/model pair and stays in the same control row at the 240 px side-panel minimum. `get_ai_agent_model_catalog` is the capability boundary: Codex discovers visible models from its CLI (including the binary bundled in Codex.app or ChatGPT.app), Claude exposes stable aliases, and adapters without verified capability remain default-only. A missing saved entry normalizes visibly to Agent default before execution. No prompt, transcript, model credential, or note content is added to settings.
+`ai_workspace_conversations` stores an optional opaque CLI-agent model ID in each conversation's installation-local sidebar metadata. The `tolaria:ai-agent-model-preferences:v1` store remembers an independent choice for each agent. The composer puts the active agent's model group first and shows the selected model. Configured direct local and API targets have their own groups. Claude Code exposes stable aliases. Codex, OpenCode, and Pi list models through their CLIs. OpenCode and Pi receive the selected `provider/model` ID as a `--model` argument on each chat invocation. A missing saved entry falls back to Agent default and shows a message in the chat. Desktop AI Agents settings display the agent list and the default target selector.
 
-## Telemetry
+The AI Chat target picker filters by display label, provider ID, model ID, and agent name. Sending `/clear` resets the active session transcript and composer locally. It invalidates any turn still preparing its context before that turn can send a request.
 
-### Components
-- **`TelemetryConsentDialog`** — First-launch dialog asking user to opt in to anonymous crash reporting. Two buttons: accept (sets `telemetry_consent: true`, generates `anonymous_id`) or decline.
-- **`TelemetryToggle`** — Checkbox component in `SettingsPanel` for crash reporting and analytics toggles.
+### AI note writing
 
-### Telemetry Hooks
-- **`useTelemetry(settings, loaded)`** — Reactively initializes/tears down Sentry and PostHog based on settings. Called once in `App`.
+`EditorAiWritingTools` opens the writing dialog from `Ctrl+I`, the note menu, or the selection action. `aiNoteEditorSelection` captures the native editor document and range. When generation finishes, the dialog applies an insertion or rewrite through the editor's transaction path after checking that the active note and captured document still match. The same guard applies to raw and rich text.
 
-### Libraries
-- **`src/lib/telemetry.ts`** — `initSentry()`, `teardownSentry()`, `initPostHog()`, `teardownPostHog()`, `trackEvent()`. Path scrubber via `beforeSend` hook. The same hook drops known benign browser ResizeObserver loop-limit notifications and rich-editor failures already handled by Tolaria's recovery boundaries, including stale ProseMirror selection positions, while keeping unrelated failures reportable. DSN/key from `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY`; `VITE_SENTRY_RELEASE` is treated as the build version and only becomes Sentry's `release` for stable calendar builds (`YYYY.M.D`). Alpha/prerelease/internal builds tag `tolaria.build_version` and `tolaria.release_kind` without creating normal Sentry Releases entries.
-- **`src/lib/webSentry.ts`** (TOL-232, ADR 0294) — web-only additions to `initSentry`: when `resolveFrontendTelemetryConfig()` reports `platform: 'web'` (the web build sets `VITE_TOLARIA_WEB_BUILD`), `withWebPrivacy()` wraps the shared `beforeSend` and adds a `beforeBreadcrumb` that cut page, request and navigation URLs to origin plus first path segment, and `initSentry` tags `platform: web`. The web release is `tolaria-web@<commit>` instead of a calendar version. The web build's DSN and release come from `apps/web/sentryWebBuild.ts` (`TOLARIA_WEB_SENTRY_DSN`), which also moves the hidden source maps out of `apps/web/dist` into `apps/web/sourcemaps/`; `apps/web/sourcemapUpload.ts` (`pnpm upload:web-sourcemaps`) uploads them to Sentry. See `docs/web/telemetry.md`.
-- **`src/main.tsx`** — React root error callbacks (`onCaughtError`, `onUncaughtError`, `onRecoverableError`) forward component-stack context to `Sentry.reactErrorHandler()` for debuggable production React errors.
-- **`src-tauri/src/telemetry.rs`** — Rust-side Sentry init with `beforeSend` path scrubber. `init_sentry_from_settings()` reads settings and conditionally initializes; stable calendar `CARGO_PKG_VERSION` values become Sentry releases, while alpha/prerelease/internal versions are kept as diagnostic tags only. `reinit_sentry()` for runtime toggle.
+The first AI insertion into an empty note supplies an H1 title. After flushing the new content, the editor calls the existing title and filename rename flow. **Rename with AI** proposes a filename from the current note. Confirmation uses the regular file rename flow, including its collision checks and wikilink updates.
 
-### Product Events
-- **File previews** — `file_preview_opened`, `file_preview_action`, and `file_preview_failed` report only preview/action categories such as `image`, `pdf`, `unsupported`, `open_external`, `copy_path`, and `reveal`.
-- **Inline image lightbox** — `inline_image_lightbox_opened` records that a rich-editor inline image was opened from double-click, without sending note paths, image URLs, alt text, or file names.
-- **Code block copy** — `code_block_copied` records that the rich-editor code-block copy action was used, without sending note paths, languages, or code content.
-- **AI agent sessions** — `ai_agent_message_sent`, `ai_agent_message_blocked`, `ai_agent_response_completed`, `ai_agent_response_failed`, `ai_agent_response_stopped`, `ai_agent_permission_mode_changed`, `ai_agent_model_selected`, and `ai_agent_model_fallback` use only agent ids, permission modes, counts, default-vs-explicit state, and coarse status categories. `ai_workspace_open` includes only whether a model selector is available; model identifiers are never sent.
-- **AI feature visibility** — `ai_features_visibility_changed` records only whether installation-level AI surfaces were enabled or hidden.
-- **Automatic update checks** — `automatic_update_checks_changed` records only whether startup/background update checks were enabled or disabled.
-- **All Notes visibility** — `all_notes_visibility_changed` records only the toggled category and enabled state.
+## Release Packaging & Feature Flags
 
-### Telemetry Commands
-- **`reinit_telemetry`** — Re-reads settings and toggles Rust Sentry on/off. Called from frontend when user changes crash reporting setting.
-
----
-
-## Updates & Feature Flags
-
-### Update Hooks
-- **`useUpdater(releaseChannel, automaticChecksEnabled)`** — Channel-aware updater state machine. When automatic checks are enabled, it checks the selected feed after startup; manual checks always remain available. It surfaces checking/available/downloading/ready states and delegates install work to Rust.
-- **`useFeatureFlag(flag)`** — Returns boolean for a named feature flag. Checks `localStorage` override (`ff_<name>`), then falls back to telemetry-backed evaluation. Type-safe via `FeatureFlagName` union.
-
-### Frontend helpers
+### Runtime
+- **`useFeatureFlag(flag)`** — Returns boolean for a named feature flag. Checks the local `ff_<name>` override, then applies the release channel default. Type-safe via `FeatureFlagName` union.
 - **`src/lib/releaseChannel.ts`** — Normalizes persisted channel values so legacy or invalid settings fall back to Stable, while Stable serializes back to `null`.
-- **`src/lib/appUpdater.ts`** — Thin wrapper around the Tauri updater commands. Keeps the React hook free of endpoint-selection details.
-
-### Rust
-- **`src-tauri/src/app_updater.rs`** — Chooses the correct update endpoint and adapts Tauri updater results into frontend-friendly payloads. Stable uses the public `stable/latest.json` feed. Alpha resolves the most recently published non-draft `alpha-vYYYY.M.D-alpha.NNNN` GitHub Release asset named `alpha-latest.json`, then falls back to the public `alpha/latest.json` feed if the release lookup is unavailable. Normal updates require increasing semver; ADR-0173 adds one bounded exception for a future-poisoned calendar build to accept a candidate dated today or tomorrow.
 - **`src-tauri/src/commands/version.rs`** — Formats app build/version labels for the status bar, including calendar alpha labels and legacy release compatibility.
-
-### Update Commands
-- **`check_for_app_update`** — Channel-aware update manifest lookup.
-- **`download_and_install_app_update`** — Channel-aware download/install with streamed progress events.
 
 ### CI/CD
 - **`scripts/release-version.mjs`** — Tested calendar-version policy shared by authoritative CircleCI releases and the compatibility GitHub Actions release workflows. It emits shell or GitHub-output formats from the same result, validates stable tag dates, preserves the same-day-stable alpha safeguard, and produces the one-time future-version recovery bridge from ADR-0173.
-- **`.circleci/config.yml`** — Authoritative CI/CD graph for portable validation and native releases. The validation workflow reuses the `.chunk/` frontend and Playwright lanes and runs the same Rust lint/format and coverage commands in parallel so pre-push and outer-loop gates stay aligned without serializing the Rust checks. Alpha prereleases run from qualifying `main` pushes using calendar-semver technical versions (`YYYY.M.D-alpha.N`) and zero-padded GitHub tags (`alpha-vYYYY.M.D-alpha.NNNN`). Stable releases run from `vYYYY-MM-DD` and legacy `stable-vYYYY.M.D` tags, and future-dated stable tags fail closed. Both channels fan out signed macOS Apple Silicon/Intel, Linux x64, and Windows x64 builds; stable adds macOS DMGs. Windows always requires Tauri updater signatures and adds Authenticode plus `Get-AuthenticodeSignature` verification when certificate secrets are present. Linux uses Tauri's stock linuxdeploy AppImage output plugin and validates DEB/RPM desktop metadata plus installer and updater-signature artifacts. Downstream jobs assemble `alpha-latest.json` or `stable-latest.json`, publish GitHub Releases through the restricted release context, rebuild public download/history pages, and commit generated Pages output to `gh-pages`. Every Pages publisher (CircleCI `publish-docs`, `deploy-docs.yml`, `release.yml`) builds through `scripts/build-pages-site.sh` (landing + docs + `assemble-pages-site.sh` + `verify-pages-site.sh`). macOS assets retain the `Tolaria_<version>_macOS_Silicon` and `Tolaria_<version>_macOS_Intel` base names. Packaged builds pass the computed version as `VITE_SENTRY_RELEASE`.
-- **Beta cohorts** are handled in PostHog targeting only. There is no beta updater feed.
+- **`.circleci/config.yml`** — Authoritative CI/CD graph for portable validation and native releases. The validation workflow reuses the `.chunk/` frontend and Playwright lanes and runs the same Rust lint/format and coverage commands in parallel so pre-push and outer-loop gates stay aligned without serializing the Rust checks. Alpha prereleases run from qualifying `main` pushes using calendar-semver technical versions (`YYYY.M.D-alpha.N`) and zero-padded GitHub tags (`alpha-vYYYY.M.D-alpha.NNNN`). Stable releases run from `vYYYY-MM-DD` and legacy `stable-vYYYY.M.D` tags, and future-dated stable tags fail closed. Both channels fan out signed macOS Apple Silicon/Intel, Linux x64, and Windows x64 builds; stable adds macOS DMGs. Windows always requires Tauri updater signatures and adds Authenticode plus `Get-AuthenticodeSignature` verification when certificate secrets are present. Linux uses Tauri's stock linuxdeploy AppImage output plugin and validates DEB/RPM desktop metadata plus installer and updater-signature artifacts. Downstream jobs assemble `alpha-latest.json` or `stable-latest.json`, publish GitHub Releases through the restricted release context, rebuild public download/history pages, and commit generated Pages output to `gh-pages`. Every Pages publisher (CircleCI `publish-docs`, `deploy-docs.yml`, `release.yml`) builds through `scripts/build-pages-site.sh` (landing + docs + `assemble-pages-site.sh` + `verify-pages-site.sh`). macOS assets retain the `Tolaria_<version>_macOS_Silicon` and `Tolaria_<version>_macOS_Intel` base names.
 
 HTML vault expressions that read spreadsheet cells await the shared `src/utils/sheetEngineReadiness.ts` initialization promise before evaluating workbooks. The sheet editor uses the same promise, so simultaneous cold-start previews and sheet opens initialize IronCalc once. Previews remain blank while the engine initializes. Preview effects re-render after readiness and ignore completion after unmount; failed initialization resets the promise for a later mount to retry. Templates without cell references render synchronously.
 

@@ -1,9 +1,13 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::task::JoinHandle;
 
 const AI_AGENT_STATUS_PROBE_TIMEOUT: Duration = Duration::from_secs(15);
+const AI_AGENT_MODEL_CATALOG_PROBE_TIMEOUT: Duration = Duration::from_secs(25);
+// Pi can wait up to 15 seconds for provider metadata after starting.
+pub(crate) const AI_AGENT_MODEL_LIST_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -79,23 +83,54 @@ pub struct AiAgentModelCapability {
 }
 
 pub async fn get_ai_agent_model_catalog() -> Vec<AiAgentModelCapability> {
-    let codex = tokio::task::spawn_blocking(crate::codex_cli::discover_models);
-    let mut capabilities = vec![claude_model_capability()];
-    if let Ok(Ok(Ok(models))) = tokio::time::timeout(AI_AGENT_STATUS_PROBE_TIMEOUT, codex).await {
-        if !models.is_empty() {
-            capabilities.push(AiAgentModelCapability {
-                agent: AiAgentId::Codex,
-                models: models
-                    .into_iter()
-                    .map(|model| AiAgentModelOption {
-                        id: model.id,
-                        label: model.label,
-                    })
-                    .collect(),
-            });
-        }
-    }
-    capabilities
+    let codex = tokio::task::spawn_blocking(|| {
+        crate::codex_cli::discover_models().ok().map(|models| {
+            models
+                .into_iter()
+                .map(|model| AiAgentModelOption {
+                    id: model.id,
+                    label: model.label,
+                })
+                .collect()
+        })
+    });
+    let opencode = tokio::task::spawn_blocking(crate::opencode_cli::discover_models);
+    let pi = tokio::task::spawn_blocking(crate::pi_cli::discover_models);
+    let (codex, opencode, pi) = tokio::join!(
+        model_capability_or_missing(AiAgentId::Codex, codex, AI_AGENT_STATUS_PROBE_TIMEOUT),
+        model_capability_or_missing(
+            AiAgentId::Opencode,
+            opencode,
+            AI_AGENT_MODEL_CATALOG_PROBE_TIMEOUT
+        ),
+        model_capability_or_missing(AiAgentId::Pi, pi, AI_AGENT_MODEL_CATALOG_PROBE_TIMEOUT),
+    );
+    std::iter::once(claude_model_capability())
+        .chain([codex, opencode, pi].into_iter().flatten())
+        .collect()
+}
+
+async fn model_capability_or_missing(
+    agent: AiAgentId,
+    probe: JoinHandle<Option<Vec<AiAgentModelOption>>>,
+    timeout: Duration,
+) -> Option<AiAgentModelCapability> {
+    let Ok(Ok(Some(models))) = tokio::time::timeout(timeout, probe).await else {
+        return None;
+    };
+    (!models.is_empty()).then_some(AiAgentModelCapability { agent, models })
+}
+
+pub(crate) fn qualified_model_options(
+    ids: impl Iterator<Item = String>,
+) -> Vec<AiAgentModelOption> {
+    let mut seen = HashSet::new();
+    ids.filter(|id| crate::cli_agent_runtime::is_qualified_model_id(id) && seen.insert(id.clone()))
+        .map(|id| AiAgentModelOption {
+            label: id.clone(),
+            id,
+        })
+        .collect()
 }
 
 fn claude_model_capability() -> AiAgentModelCapability {
@@ -431,6 +466,33 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["sonnet", "opus", "haiku"]
         );
+    }
+
+    #[tokio::test]
+    async fn model_catalog_keeps_successful_probes_when_other_agents_return_no_models() {
+        let opencode = tokio::spawn(async {
+            Some(qualified_model_options(
+                ["magpie/auto/claude-sonnet-5".into()].into_iter(),
+            ))
+        });
+        let pi = tokio::spawn(async { Some(Vec::new()) });
+        let codex = tokio::spawn(async { None });
+
+        let (opencode, pi, codex) = tokio::join!(
+            model_capability_or_missing(
+                AiAgentId::Opencode,
+                opencode,
+                AI_AGENT_STATUS_PROBE_TIMEOUT
+            ),
+            model_capability_or_missing(AiAgentId::Pi, pi, AI_AGENT_STATUS_PROBE_TIMEOUT),
+            model_capability_or_missing(AiAgentId::Codex, codex, AI_AGENT_STATUS_PROBE_TIMEOUT),
+        );
+
+        let opencode = opencode.unwrap();
+        assert_eq!(opencode.agent, AiAgentId::Opencode);
+        assert_eq!(opencode.models[0].id, "magpie/auto/claude-sonnet-5");
+        assert!(pi.is_none());
+        assert!(codex.is_none());
     }
 
     #[tokio::test]

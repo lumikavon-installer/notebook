@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import tolariaIcon from '@/assets/tolaria-icon.svg'
 import { TOLARIA_FIRST_LAUNCH_DOCS_URL } from '@/constants/feedback'
 import { translate, type AppLocale } from '@/lib/i18n'
+import { isNativeWindows } from '@/utils/platform'
 import { openExternalUrl } from '@/utils/url'
 
 interface WelcomeScreenProps {
@@ -302,17 +303,18 @@ function getWelcomeScreenPresentation(
     }
   }
 
+  const windowsRecovery = isNativeWindows()
   return {
     heroBackground: 'transparent',
     heroIcon: <img src={tolariaIcon} alt="notebook icon" style={BRAND_ICON_STYLE} />,
     openFolderLabel: translate(locale, 'onboarding.welcome.openExisting'),
     subtitle: translate(locale, 'onboarding.welcome.missingSubtitle'),
-    templateDescription: isOffline
+    templateDescription: isOffline && !windowsRecovery
       ? translate(locale, 'onboarding.welcome.templateOffline', {
           path: defaultVaultPath,
         })
       : translate(locale, 'onboarding.welcome.templateDescription'),
-    title: translate(locale, 'onboarding.welcome.title'),
+    title: translate(locale, windowsRecovery ? 'status.vault.manageWorkspaces' : 'onboarding.welcome.title'),
   }
 }
 

@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { translate, type AppLocale } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { GitRemoteStatus, VaultEntry } from '../types'
 import { writeClipboardText } from '../utils/clipboardText'
@@ -48,18 +47,15 @@ export function useNoteGitUrls({
       .then((url) => {
         if (!url) {
           setToastMessage(translate(locale, 'noteGitUrls.error.unavailable'))
-          trackEvent('note_git_url_copied', { outcome: 'failed', reason: 'unavailable' })
           return
         }
 
         return writeClipboardText(url).then(() => {
           setToastMessage(translate(locale, 'noteGitUrls.copied'))
-          trackEvent('note_git_url_copied', { outcome: 'success' })
         })
       })
       .catch((error: unknown) => {
         setToastMessage(translate(locale, 'noteGitUrls.error.copyFailed', { detail: errorDetail(error) }))
-        trackEvent('note_git_url_copied', { outcome: 'failed', reason: 'copy_failed' })
       })
   }, [currentVaultPath, locale, remoteStatusForRepository, setToastMessage])
 

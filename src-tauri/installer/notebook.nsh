@@ -1,5 +1,4 @@
 Var NotebookCliWasOwned
-Var NotebookShortcutName
 
 !macro NSIS_HOOK_PREINSTALL
   StrCpy $NotebookCliWasOwned 0
@@ -81,40 +80,30 @@ notebook_cli_installed:
   SetRegView lastused
   ${EnableX64FSRedirection}
 
-  StrCmp $LANGUAGE 2052 0 +2
-    StrCpy $NotebookShortcutName "笔记本"
-  StrCmp $LANGUAGE 2052 notebook_localized_shortcuts
-    StrCpy $NotebookShortcutName "notebook"
-notebook_localized_shortcuts:
+  IfFileExists "$SMPROGRAMS\notebook.lnk" notebook_check_start_shortcut
+  CreateShortcut "$SMPROGRAMS\notebook.lnk" "$INSTDIR\notebook.exe" "" "$INSTDIR\notebook.exe" 0
+notebook_check_start_shortcut:
   !insertmacro IsShortcutTarget "$SMPROGRAMS\notebook.lnk" "$INSTDIR\notebook.exe"
   Pop $0
   ${If} $0 = 1
-    ${If} $NotebookShortcutName != "notebook"
-      Delete "$SMPROGRAMS\notebook.lnk"
+    !insertmacro IsShortcutTarget "$SMPROGRAMS\笔记本.lnk" "$INSTDIR\notebook.exe"
+    Pop $0
+    ${If} $0 = 1
+      Delete "$SMPROGRAMS\笔记本.lnk"
     ${EndIf}
   ${EndIf}
-  !insertmacro IsShortcutTarget "$SMPROGRAMS\$NotebookShortcutName.lnk" "$INSTDIR\notebook.exe"
-  Pop $0
-  ${If} $0 = 0
-    IfFileExists "$SMPROGRAMS\$NotebookShortcutName.lnk" notebook_start_shortcut_done
-    CreateShortcut "$SMPROGRAMS\$NotebookShortcutName.lnk" "$INSTDIR\notebook.exe" "" "$INSTDIR\notebook.exe" 0
-  ${EndIf}
-notebook_start_shortcut_done:
+  IfFileExists "$DESKTOP\notebook.lnk" notebook_check_desktop_shortcut
+  CreateShortcut "$DESKTOP\notebook.lnk" "$INSTDIR\notebook.exe" "" "$INSTDIR\notebook.exe" 0
+notebook_check_desktop_shortcut:
   !insertmacro IsShortcutTarget "$DESKTOP\notebook.lnk" "$INSTDIR\notebook.exe"
   Pop $0
   ${If} $0 = 1
-    ${If} $NotebookShortcutName != "notebook"
-      Delete "$DESKTOP\notebook.lnk"
+    !insertmacro IsShortcutTarget "$DESKTOP\笔记本.lnk" "$INSTDIR\notebook.exe"
+    Pop $0
+    ${If} $0 = 1
+      Delete "$DESKTOP\笔记本.lnk"
     ${EndIf}
   ${EndIf}
-  !insertmacro IsShortcutTarget "$DESKTOP\$NotebookShortcutName.lnk" "$INSTDIR\notebook.exe"
-  Pop $0
-  ${If} $0 = 0
-    IfFileExists "$DESKTOP\$NotebookShortcutName.lnk" notebook_desktop_shortcut_done
-    CreateShortcut "$DESKTOP\$NotebookShortcutName.lnk" "$INSTDIR\notebook.exe" "" "$INSTDIR\notebook.exe" 0
-  ${EndIf}
-notebook_desktop_shortcut_done:
-notebook_shortcuts_done:
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -135,11 +124,6 @@ notebook_cli_remove_owner:
 notebook_cli_uninstall_shortcuts:
   SetRegView lastused
   ${EnableX64FSRedirection}
-  StrCmp $LANGUAGE 2052 0 +2
-    StrCpy $NotebookShortcutName "笔记本"
-  StrCmp $LANGUAGE 2052 notebook_remove_localized_shortcuts
-    StrCpy $NotebookShortcutName "notebook"
-notebook_remove_localized_shortcuts:
   !insertmacro IsShortcutTarget "$SMPROGRAMS\notebook.lnk" "$INSTDIR\notebook.exe"
   Pop $0
   ${If} $0 = 1
@@ -160,5 +144,4 @@ notebook_remove_localized_shortcuts:
   ${If} $0 = 1
     Delete "$DESKTOP\笔记本.lnk"
   ${EndIf}
-notebook_shortcuts_removed:
 !macroend

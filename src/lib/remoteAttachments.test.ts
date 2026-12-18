@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { importRemoteImagesToVault, resolveRemoteAttachmentUrl, uploadRemoteImage } from './remoteAttachments'
 
-const trackEvent = vi.hoisted(() => vi.fn())
-vi.mock('./telemetry', () => ({ trackEvent }))
 
 // TOL-204: images on a Tolaria remote are files under attachments/, read with the session token.
 
@@ -73,7 +71,6 @@ describe('uploading an image to the remote', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject({ method: 'PUT', path: `/v1/files/${path}` })
     expect(calls[0].headers).toMatchObject({ authorization: 'Bearer token-for-tests', 'if-none-match': '*' })
-    expect(trackEvent).toHaveBeenCalledWith('web_attachment_uploaded', { mime_type: 'image/png', size_bytes: 2 })
   })
 
   it('refuses while the vault is offline and read-only', async () => {
@@ -86,7 +83,7 @@ describe('uploading an image to the remote', () => {
   it('needs a configured remote', async () => {
     configureRemote(false)
     const file = imageFile('a.png', [7])
-    await expect(uploadRemoteImage(file)).rejects.toThrow('No Tolaria remote')
+    await expect(uploadRemoteImage(file)).rejects.toThrow('No notebook remote')
   })
 })
 

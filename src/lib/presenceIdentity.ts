@@ -34,7 +34,7 @@ const DEVICES: readonly Pattern[] = [
 ];
 
 /** Said when neither the browser nor the device is recognised. */
-const FALLBACK_NAME = "Tolaria";
+const FALLBACK_NAME = "notebook";
 
 function firstMatch(patterns: readonly Pattern[], text: string): string | null {
 	return patterns.find(([pattern]) => pattern.test(text))?.[1] ?? null;

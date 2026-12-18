@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from "react";
-import { trackEvent } from "../lib/telemetry";
 import type { FilterCondition, FilterNode, VaultEntry, ViewFile } from "../types";
 import { filterEntriesForViewFile } from "../utils/noteListHelpers";
 
@@ -125,7 +124,6 @@ export function usePinnedSavedView(
 				undefined,
 			);
 			setPinOverride({ vaultPath, identity });
-			trackEvent("saved_view_pinned");
 		},
 		[vaultPath],
 	);
@@ -133,7 +131,6 @@ export function usePinnedSavedView(
 	const unpinView = useCallback(() => {
 		withStorageFallback(() => localStorage.removeItem(storageKey(vaultPath)), undefined);
 		setPinOverride({ vaultPath, identity: null });
-		trackEvent("saved_view_unpinned");
 	}, [vaultPath]);
 
 	const scopedEntries = useMemo(

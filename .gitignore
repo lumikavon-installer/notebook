@@ -45,6 +45,8 @@ final_selection.py
 .claude-done
 .claude-blocked
 src-tauri/target
+/target/
+/src-tauri/src-tauri/target-current/
 
 # Generated mcp-server bundle (built by scripts/bundle-mcp-server.mjs)
 src-tauri/resources/mcp-server/
@@ -114,9 +116,6 @@ videos/node_modules/
 videos/output/
 videos/dist/
 videos/.remotion/
-
-# Hidden source maps of the web build, uploaded to Sentry by the deploy (TOL-232)
-apps/web/sourcemaps/
 
 # Per-machine Claude Code settings; a tracked copy makes headless `claude -p` print
 # a trust warning ahead of its JSON output (TOL-304 review runs)

@@ -29,12 +29,10 @@ import {
 } from "./useCollectionLayout";
 import { useLayoutPanelOutsideClose } from "./useLayoutPanelOutsideClose";
 
-const { invoke, trackEvent } = vi.hoisted(() => ({
+const { invoke } = vi.hoisted(() => ({
 	invoke: vi.fn(),
-	trackEvent: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../../lib/telemetry", () => ({ trackEvent }));
 vi.mock("./KanbanLayout", () => ({
 	KanbanLayout: ({
 		entries,
@@ -180,12 +178,6 @@ async function saveColumnSettings() {
 	);
 	fireEvent.click(screen.getByText("toggle Doing collapsed"));
 	fireEvent.click(screen.getByText("toggle No value hidden"));
-	expect(trackEvent).toHaveBeenCalledWith("kanban_column_visibility_changed", {
-		action: "collapse",
-	});
-	expect(trackEvent).toHaveBeenCalledWith("kanban_column_visibility_changed", {
-		action: "hide",
-	});
 	expect(invoke).toHaveBeenLastCalledWith("save_collection_layout_cmd", {
 		vaultPath: "/vault",
 		collection: "builtin:all",
@@ -326,10 +318,6 @@ describe("collection layouts", () => {
 		expect(screen.getByTestId("kanban-board")).toHaveAttribute(
 			"data-hidden-columns",
 			"[]",
-		);
-		expect(trackEvent).toHaveBeenLastCalledWith(
-			"kanban_column_visibility_changed",
-			{ action: "show" },
 		);
 	});
 

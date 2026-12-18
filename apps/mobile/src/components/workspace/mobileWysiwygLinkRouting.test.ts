@@ -6,10 +6,10 @@ describe('routeMobileWysiwygLink', () => {
     const onNavigateWikilink = vi.fn()
     const onOpenLink = vi.fn()
 
-    expect(routeMobileWysiwygLink('tolaria://wikilink/folder%2FNote%20Name', {
+    routeMobileWysiwygLink('tolaria://wikilink/folder%2FNote%20Name', {
       onNavigateWikilink,
       onOpenLink,
-    })).toBe('wikilink')
+    })
     expect(onNavigateWikilink).toHaveBeenCalledWith('folder/Note Name')
     expect(onOpenLink).not.toHaveBeenCalled()
   })
@@ -20,7 +20,7 @@ describe('routeMobileWysiwygLink', () => {
       const onOpenLink = vi.fn()
       const onNavigateWikilink = vi.fn()
 
-      expect(routeMobileWysiwygLink(href, { onOpenLink, onNavigateWikilink })).toBe('external')
+      routeMobileWysiwygLink(href, { onOpenLink, onNavigateWikilink })
       expect(onOpenLink).toHaveBeenCalledWith(href)
       expect(onNavigateWikilink).not.toHaveBeenCalled()
     },
@@ -28,7 +28,7 @@ describe('routeMobileWysiwygLink', () => {
 
   it('routes a Tolaria note deep link to the incoming-link handler', () => {
     const onOpenLink = vi.fn()
-    expect(routeMobileWysiwygLink('tolaria://laputa-vault/Folder/Note.md', { onOpenLink })).toBe('deepLink')
+    routeMobileWysiwygLink('tolaria://laputa-vault/Folder/Note.md', { onOpenLink })
     expect(onOpenLink).toHaveBeenCalledWith('tolaria://laputa-vault/Folder/Note.md')
   })
 
@@ -38,7 +38,7 @@ describe('routeMobileWysiwygLink', () => {
       const onOpenLink = vi.fn()
       const onNavigateWikilink = vi.fn()
 
-      expect(routeMobileWysiwygLink(href, { onOpenLink, onNavigateWikilink })).toBe(null)
+      routeMobileWysiwygLink(href, { onOpenLink, onNavigateWikilink })
       expect(onOpenLink).not.toHaveBeenCalled()
       expect(onNavigateWikilink).not.toHaveBeenCalled()
     },

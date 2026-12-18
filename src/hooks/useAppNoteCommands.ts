@@ -131,7 +131,7 @@ function useActiveNoteEditorCommands({
   turnCurrentBlockIntoRef,
 }: ActiveNoteEditorCommandOptions) {
   const exportNotePdfCommand = useCallback(() => {
-    pdfExportRef.current?.('app_command')
+    pdfExportRef.current?.()
   }, [pdfExportRef])
   const replaceInNoteCommand = useCallback(() => {
     findInNoteRef.current?.({ replace: true })

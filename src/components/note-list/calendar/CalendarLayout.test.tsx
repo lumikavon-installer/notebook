@@ -14,11 +14,9 @@ import { makeEntry } from "../../../test-utils/noteListTestUtils";
 import type { VaultEntry } from "../../../types";
 import { CalendarLayout } from "./CalendarLayout";
 
-const { trackEvent, dndMonitor } = vi.hoisted(() => ({
-	trackEvent: vi.fn(),
+const { dndMonitor } = vi.hoisted(() => ({
 	dndMonitor: { current: null as unknown },
 }));
-vi.mock("../../../lib/telemetry", () => ({ trackEvent }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@dnd-kit/core")>();
 	return {
@@ -283,9 +281,6 @@ describe("CalendarLayout", () => {
 		expect(screen.getByTestId("calendar-title")).toHaveTextContent("Nov 2026");
 		fireEvent.keyDown(window, { key: "w" });
 		expect(calendar.onSettingsChange).toHaveBeenCalledWith({ view: "week" });
-		expect(trackEvent).toHaveBeenCalledWith("calendar_view_changed", {
-			view: "week",
-		});
 		expect(screen.getByTestId("calendar-today")).toHaveAttribute(
 			"title",
 			"Go to today (T)",

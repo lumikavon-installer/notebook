@@ -24,7 +24,6 @@ import { useMobileStyles } from "../ui/theme/useMobileTheme";
 import type { useMobileVaults } from "../workspace/git/useMobileVaults";
 import { useMobileModalDismiss } from "../workspace/useMobileModalDismiss";
 import { MobileAppearanceSettings } from "./MobileAppearanceSettings";
-import { MobilePrivacySettings } from "./MobilePrivacySettings";
 import { MobileUpdateSettings } from "./MobileUpdateSettings";
 import { useMobileSettings } from "./useMobileSettings";
 import { useMobileUpdateChannel } from "./useMobileUpdateChannel";
@@ -206,7 +205,6 @@ function MobileSettingsContent({
 			<MobileVaultManager manager={manager} />
 			<MobileAppearanceSettings />
 			<MobileUpdateSettings updates={updates} />
-			<MobilePrivacySettings />
 		</ScrollView>
 	);
 }

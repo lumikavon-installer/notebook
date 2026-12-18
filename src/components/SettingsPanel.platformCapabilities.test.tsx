@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { SettingsPanel } from './SettingsPanel'
-import type { PlatformCapabilities } from '../lib/platformCapabilities'
+import { resolvePlatformCapabilities } from '../lib/platformCapabilities'
+import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
 
 /**
  * Tests for platform capabilities in SettingsPanel (TOL-174).
@@ -17,10 +18,6 @@ const mockSettings = {
   hideGitignoredFiles: true,
   allNotesFileVisibility: 'show' as const,
   pullInterval: 5,
-  releaseChannel: 'stable' as const,
-  automaticUpdateChecksEnabled: true,
-  crashReporting: false,
-  analytics: false,
   aiAgentPermissionMode: 'permissive' as const,
   aiParseLargeDocuments: false,
   aiWorkspaceConversation: 'disabled' as const,
@@ -39,14 +36,7 @@ const mockAiAgentsStatus = {
 
 describe('SettingsPanel platform capabilities', () => {
   test('shows git section when git capability is enabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: true,
-      mcp: true,
-      updater: true,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
+    const capabilities = resolvePlatformCapabilities('tauri')
 
     render(
       <SettingsPanel
@@ -67,14 +57,7 @@ describe('SettingsPanel platform capabilities', () => {
   })
 
   test('hides git section when git capability is disabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: false,
-      mcp: true,
-      updater: true,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
+    const capabilities = { ...resolvePlatformCapabilities('tauri'), git: false }
 
     render(
       <SettingsPanel
@@ -94,82 +77,16 @@ describe('SettingsPanel platform capabilities', () => {
     expect(gitSection).toBeNull()
   })
 
-  test('shows updater settings when updater capability is enabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: true,
-      mcp: true,
-      updater: true,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
-
-    const { container } = render(
-      <SettingsPanel
-        open={true}
-        settings={mockSettings}
-        aiAgentsStatus={mockAiAgentsStatus}
-        locale="en"
-        onSave={() => {}}
-        onClose={() => {}}
-        platformCapabilities={capabilities}
-      />
-    )
-
-    // Updater settings should be in the document
-    const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
-    const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
-    
-    expect(releaseChannelSetting).toBeNull()
-    expect(autoUpdateChecksSetting).toBeTruthy()
-  })
-
-  test('hides updater settings when updater capability is disabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: true,
-      mcp: true,
-      updater: false,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
-
-    const { container } = render(
-      <SettingsPanel
-        open={true}
-        settings={mockSettings}
-        aiAgentsStatus={mockAiAgentsStatus}
-        locale="en"
-        onSave={() => {}}
-        onClose={() => {}}
-        platformCapabilities={capabilities}
-      />
-    )
-
-    // Updater settings should not be in the document
-    const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
-    const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
-    
-    expect(releaseChannelSetting).toBeNull()
-    expect(autoUpdateChecksSetting).toBeNull()
-  })
-
-  test('renders with mcp capability enabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: true,
-      mcp: true,
-      updater: true,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
+  test('shows Copy MCP config in AI Agents when MCP is enabled', () => {
+    const capabilities = resolvePlatformCapabilities('tauri')
 
     const mockCopyMcpConfig = () => {}
 
-    const { container } = render(
+    render(
       <SettingsPanel
         open={true}
         settings={mockSettings}
+        initialSectionId={SETTINGS_SECTION_IDS.ai}
         aiAgentsStatus={{
           agentMode: 'connected',
           agents: [],
@@ -182,26 +99,19 @@ describe('SettingsPanel platform capabilities', () => {
       />
     )
 
-    // Component should render without errors when MCP is enabled
-    expect(container).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy MCP config' })).toBeInTheDocument()
   })
 
-  test('renders with mcp capability disabled', () => {
-    const capabilities: PlatformCapabilities = {
-      git: true,
-      mcp: false,
-      updater: true,
-      multiWindow: true,
-      openCode: true,
-      cliAgents: true,
-    }
+  test('hides Copy MCP config when MCP is disabled', () => {
+    const capabilities = { ...resolvePlatformCapabilities('tauri'), mcp: false }
 
     const mockCopyMcpConfig = () => {}
 
-    const { container } = render(
+    render(
       <SettingsPanel
         open={true}
         settings={mockSettings}
+        initialSectionId={SETTINGS_SECTION_IDS.ai}
         aiAgentsStatus={{
           agentMode: 'connected',
           agents: [],
@@ -214,8 +124,8 @@ describe('SettingsPanel platform capabilities', () => {
       />
     )
 
-    // Component should render without errors when MCP is disabled
-    expect(container).toBeTruthy()
+    expect(screen.getByText('Recognized local agents')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Copy MCP config' })).not.toBeInTheDocument()
   })
 
   test('handles undefined platformCapabilities gracefully', () => {
@@ -236,23 +146,12 @@ describe('SettingsPanel platform capabilities', () => {
     const gitSection = container.querySelector('#settings-section-autogit')
     expect(gitSection).toBeTruthy()
 
-    // Updater settings should be in the document
-    const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
-    const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
-    
-    expect(releaseChannelSetting).toBeNull()
-    expect(autoUpdateChecksSetting).toBeTruthy()
+    expect(container.querySelector('[data-testid="settings-launch-at-login"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-testid="settings-pull-interval"]')).toBeInTheDocument()
   })
 
   test('web build disables all desktop-only features', () => {
-    const capabilities: PlatformCapabilities = {
-      git: false,
-      mcp: false,
-      updater: false,
-      multiWindow: false,
-      openCode: false,
-      cliAgents: false,
-    }
+    const capabilities = resolvePlatformCapabilities('remote')
 
     const { container } = render(
       <SettingsPanel
@@ -271,11 +170,7 @@ describe('SettingsPanel platform capabilities', () => {
     const gitSection = container.querySelector('#settings-section-autogit')
     expect(gitSection).toBeNull()
 
-    // Updater settings should not be in the document
-    const releaseChannelSetting = container.querySelector('[data-testid="settings-release-channel"]')
-    const autoUpdateChecksSetting = container.querySelector('[data-testid="settings-automatic-update-checks"]')
-    
-    expect(releaseChannelSetting).toBeNull()
-    expect(autoUpdateChecksSetting).toBeNull()
+    expect(container.querySelector('[data-testid="settings-launch-at-login"]')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-testid="settings-pull-interval"]')).toBeInTheDocument()
   })
 })

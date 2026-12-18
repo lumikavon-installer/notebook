@@ -147,6 +147,25 @@ describe('useCliAiAgent', () => {
     expect(freshMessage).not.toContain('<conversation_history>')
   })
 
+  it('discards a prompt still preparing its context when the conversation is cleared', async () => {
+    const agentDocsPath = Promise.withResolvers<string>()
+    mockGetAgentDocsPath.mockReturnValueOnce(agentDocsPath.promise)
+    const { result } = renderAgent(undefined, 'safe', 'chat-1')
+
+    await act(async () => {
+      const pendingPrompt = result.current.sendMessage('Superseded prompt')
+      result.current.clearConversation()
+      agentDocsPath.resolve('/app/agent-docs')
+      await pendingPrompt
+    })
+
+    expect(mockStreamAiAgent).not.toHaveBeenCalled()
+    expect(result.current.messages).toEqual([])
+
+    await act(async () => { await result.current.sendMessage('Fresh prompt') })
+    expect(mockStreamAiAgent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'Fresh prompt' }))
+  })
+
   it('restores workspace session messages after remounting the same chat', async () => {
     const firstSession = renderAgent(undefined, 'safe', 'chat-1')
 

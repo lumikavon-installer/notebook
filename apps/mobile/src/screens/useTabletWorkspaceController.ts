@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { useMobileSearchEvent } from "../analytics/useMobileDiscoveryEvents";
 import type { MobileWorkspaceAction } from "../components/workspace/MobileWorkspaceActionSheet";
 import { mobileNoteWithResolvedWidth } from "../workspace/mobileNoteWidth";
 import { mobileDefaultNoteWidthFromVaultConfig } from "../workspace/mobileVaultConfig";
@@ -131,7 +130,6 @@ function useTabletWorkspaceActionState() {
 	const [openAction, setOpenAction] = useState<MobileWorkspaceAction | null>(
 		null,
 	);
-	useMobileSearchEvent(openAction === "search");
 	return { ...useReadOnlyFormState(), openAction, setOpenAction };
 }
 

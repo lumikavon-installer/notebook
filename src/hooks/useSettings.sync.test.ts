@@ -7,7 +7,6 @@ const events = vi.hoisted(() => ({ changed: () => {} }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn((_event: string, callback: () => void) => { events.changed = callback; return Promise.resolve(vi.fn()) }) }))
 vi.mock('../mock-tauri', () => ({ isTauri: () => true, mockInvoke: vi.fn() }))
-vi.mock('../lib/telemetry', () => ({ trackEvent: vi.fn() }))
 beforeEach(() => vi.clearAllMocks())
 
 it('reloads synced preferences and rejects an older draft without retrying its mutation', async () => {

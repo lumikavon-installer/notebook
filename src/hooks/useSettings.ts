@@ -12,9 +12,8 @@ import {
   TOGGLE_GITIGNORED_VISIBILITY_EVENT,
 } from '../lib/gitignoredVisibilityEvents'
 import { serializeUiLanguagePreference } from '../lib/i18n'
-import { trackThemeModeChanged } from '../lib/productAnalytics'
 import { normalizeDateDisplayFormat } from '../utils/dateDisplay'
-import { DEFAULT_THEME_MODE, normalizeThemeMode, type ThemeMode } from '../lib/themeMode'
+import { normalizeThemeMode } from '../lib/themeMode'
 import type { Settings } from '../types'
 import { normalizeNoteWidthMode } from '../utils/noteWidth'
 
@@ -52,10 +51,6 @@ const EMPTY_SETTINGS: Settings = {
   autogit_idle_threshold_seconds: null,
   autogit_inactive_threshold_seconds: null,
   auto_advance_inbox_after_organize: null,
-  telemetry_consent: null,
-  crash_reporting_enabled: null,
-  analytics_enabled: null,
-  anonymous_id: null,
   release_channel: null,
   automatic_update_checks_enabled: null,
   theme_mode: null,
@@ -88,7 +83,7 @@ function nonEmptyArrayOrNull<T>(items: T[]): T[] | null {
 function normalizeSettings(settings: Settings): Settings {
   const aiModelProviders = normalizeAiModelProviders(settings.ai_model_providers)
 
-  return {
+  const normalized: Settings = {
     ...settings,
     git_enabled: nullableBoolean(settings.git_enabled),
     git_path: nullableTrimmedString(settings.git_path),
@@ -115,6 +110,12 @@ function normalizeSettings(settings: Settings): Settings {
     launch_at_login: nullableBoolean(settings.launch_at_login),
     start_silently: nullableBoolean(settings.start_silently),
   }
+  // An older backend or a stale draft can still include these keys.
+  Reflect.deleteProperty(normalized, 'telemetry_consent')
+  Reflect.deleteProperty(normalized, 'crash_reporting_enabled')
+  Reflect.deleteProperty(normalized, 'analytics_enabled')
+  Reflect.deleteProperty(normalized, 'anonymous_id')
+  return normalized
 }
 
 function normalizeGitProvider(value: unknown): Settings['git_provider'] {
@@ -155,10 +156,6 @@ function normalizeAiWorkspaceConversations(settings: Settings['ai_workspace_conv
     .filter((conversation): conversation is AiWorkspaceConversationSetting => conversation !== null)
 
   return conversations.length > 0 ? conversations : null
-}
-
-function effectiveThemeMode(settings: Settings): ThemeMode {
-  return normalizeThemeMode(settings.theme_mode) ?? DEFAULT_THEME_MODE
 }
 
 export function useSettings() {
@@ -214,16 +211,11 @@ export function useSettings() {
     newSettings: Settings,
     onComplete: (succeeded: boolean) => void = ignoreSaveResult,
   ) => {
-    const previousThemeMode = effectiveThemeMode(settings)
     const normalizedSettings = normalizeSettings(withoutAccountAiModel(newSettings, currentSettings.current))
     const sequence = ++loadSequence.current
     try {
       const saved = await tauriCall<Settings | null>('save_settings', { settings: normalizedSettings })
       if (sequence === loadSequence.current) acceptSettings(saved ? normalizeSettings(saved) : normalizedSettings)
-      const nextThemeMode = effectiveThemeMode(normalizedSettings)
-      if (previousThemeMode !== nextThemeMode) {
-        trackThemeModeChanged(nextThemeMode)
-      }
       onComplete(true)
       return true
     } catch (err) {
@@ -232,7 +224,7 @@ export function useSettings() {
       if (err === 'SYNC_LOCAL_CHANGED') await refresh().catch(() => {})
       return false
     }
-  }, [acceptSettings, refresh, settings])
+  }, [acceptSettings, refresh])
 
   const saveSettings = useCallback(async (...args: Parameters<typeof saveSettingsWithResult>) => {
     await saveSettingsWithResult(...args)

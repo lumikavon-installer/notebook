@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { translate } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import { isTauri } from '../mock-tauri'
 import type { VaultEntry } from '../types'
 import { writeClipboardText } from '../utils/clipboardText'
@@ -258,10 +257,6 @@ function useDeepLinkResolver(options: DeepLinkResolverConfig) {
     setPendingUrl(null)
     if (!resolved.ok) {
       setToastMessage(deepLinkOpenErrorMessage(resolved.error, locale))
-      trackEvent('deep_link_opened', {
-        outcome: 'failed',
-        reason: resolved.error,
-      })
       return
     }
 
@@ -389,16 +384,11 @@ function useDeepLinkNavigation(options: DeepLinkNavigationConfig) {
       })
       if (selected) {
         setPendingNavigation(null)
-        trackEvent('deep_link_opened', { outcome: 'success' })
         return
       }
 
       setPendingNavigation(null)
       setToastMessage(deepLinkOpenErrorMessage('missing_file', locale))
-      trackEvent('deep_link_opened', {
-        outcome: 'failed',
-        reason: 'missing_file',
-      })
     }
 
     void run()
@@ -409,10 +399,6 @@ function useDeepLinkNavigation(options: DeepLinkNavigationConfig) {
             detail: errorDetail(error),
           }),
         )
-        trackEvent('deep_link_opened', {
-          outcome: 'failed',
-          reason: 'open_failed',
-        })
       })
       .finally(() => {
         if (activeAttemptRef.current === key) activeAttemptRef.current = null
@@ -544,17 +530,12 @@ function useDeepLinkCopyActions({
       })
     if (!result.ok) {
       setToastMessage(deepLinkBuildErrorMessage(result.error, locale))
-        trackEvent('deep_link_copied', {
-          outcome: 'failed',
-          reason: result.error,
-        })
       return
     }
 
     void writeClipboardText(result.url)
       .then(() => {
         setToastMessage(translate(locale, 'deepLinks.copied'))
-        trackEvent('deep_link_copied', { outcome: 'success' })
       })
       .catch((error) => {
           setToastMessage(
@@ -562,10 +543,6 @@ function useDeepLinkCopyActions({
               detail: errorDetail(error),
             }),
           )
-          trackEvent('deep_link_copied', {
-            outcome: 'failed',
-            reason: 'clipboard_failed',
-          })
       })
     },
     [currentVaultPath, knownVaults, locale, setToastMessage],

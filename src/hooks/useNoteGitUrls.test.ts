@@ -13,9 +13,6 @@ vi.mock('../mock-tauri', () => ({
 vi.mock('../utils/clipboardText', () => ({
   writeClipboardText: vi.fn(),
 }))
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: vi.fn(),
-}))
 
 function remoteStatus(hasRemote: boolean): GitRemoteStatus {
   return {

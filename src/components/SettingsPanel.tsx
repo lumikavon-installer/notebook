@@ -30,14 +30,10 @@ import {
   type ThemeMode,
   writeStoredThemeMode,
 } from '../lib/themeMode'
-import { trackEvent } from '../lib/telemetry'
 import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
 import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAiFeaturesEnabled } from '../lib/aiFeatures'
-import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
-import { trackAllNotesVisibilityChanged } from '../lib/productAnalytics'
 import { GitSettingsSection } from './GitSettingsSection'
-import { PrivacySettingsSection } from './PrivacySettingsSection'
 import { PreferenceSyncSection } from './PreferenceSyncSection'
 import { SettingsBodyNav } from './SettingsBodyNav'
 import {
@@ -65,7 +61,6 @@ import { Tabs, TabsContent } from './ui/tabs'
 import type { NoteWidthMode } from '../types'
 import type { VaultOption } from './status-bar/types'
 import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
-import { trackSettingsPreferenceChanges, trackTelemetryConsentChange } from './settingsPreferenceTracking'
 import { useSettingsPanelAutofocus, useSettingsPanelFocusTrap } from './useSettingsPanelFocus'
 import { registerMacosDismissableEscapeSurface } from '../utils/macosDismissableEscapeSurface'
 
@@ -105,8 +100,6 @@ interface SettingsDraft {
   aiFeaturesEnabled: boolean
   defaultAiAgent: AiAgentId
   defaultAiTarget: string
-  aiModelProviders: AiModelProvider[]
-  automaticUpdateChecksEnabled: boolean
   launchAtLogin: boolean
   startSilently: boolean
   windowShortcut: string
@@ -119,8 +112,6 @@ interface SettingsDraft {
   hideGitignoredFiles: boolean
   allNotesFileVisibility: AllNotesFileVisibility
   multiWorkspaceEnabled: boolean
-  crashReporting: boolean
-  analytics: boolean
   explicitOrganization: boolean
 }
 
@@ -155,10 +146,7 @@ interface SettingsBodyProps {
   defaultAiTarget: string
   setDefaultAiTarget: (value: string) => void
   aiModelProviders: AiModelProvider[]
-  setAiModelProviders: (value: AiModelProvider[]) => void
   onCopyMcpConfig?: () => void
-  automaticUpdateChecksEnabled: boolean
-  setAutomaticUpdateChecksEnabled: (value: boolean) => void
   launchAtLogin: boolean
   setLaunchAtLogin: (value: boolean) => void
   startSilently: boolean
@@ -193,10 +181,6 @@ interface SettingsBodyProps {
   onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
   explicitOrganization: boolean
   setExplicitOrganization: (value: boolean) => void
-  crashReporting: boolean
-  setCrashReporting: (value: boolean) => void
-  analytics: boolean
-  setAnalytics: (value: boolean) => void
   platformCapabilities?: PlatformCapabilities
 }
 
@@ -229,8 +213,6 @@ function createSettingsDraft(settings: Settings, explicitOrganizationEnabled: bo
     aiFeaturesEnabled: areAiFeaturesEnabled(settings),
     defaultAiAgent: resolveDefaultAiAgent(settings.default_ai_agent),
     defaultAiTarget: resolveAiTarget(settings).id,
-    aiModelProviders: normalizeAiModelProviders(settings.ai_model_providers),
-    automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
     launchAtLogin: settings.launch_at_login === true,
     startSilently: settings.start_silently === true,
     windowShortcut: settings.window_shortcut ?? 'Alt+N',
@@ -243,8 +225,6 @@ function createSettingsDraft(settings: Settings, explicitOrganizationEnabled: bo
     hideGitignoredFiles: shouldHideGitignoredFiles(settings),
     allNotesFileVisibility: resolveAllNotesFileVisibility(settings),
     multiWorkspaceEnabled: settings.multi_workspace_enabled === true,
-    crashReporting: settings.crash_reporting_enabled ?? false,
-    analytics: settings.analytics_enabled ?? false,
     explicitOrganization: explicitOrganizationEnabled,
   }
 }
@@ -253,19 +233,6 @@ function resolveSettingsDraftThemeMode(themeMode: Settings['theme_mode']): Theme
   if (themeMode) return themeMode
   if (typeof window === 'undefined') return DEFAULT_THEME_MODE
   return readStoredThemeMode(window.localStorage) ?? DEFAULT_THEME_MODE
-}
-
-function resolveTelemetryConsent(settings: Settings, draft: SettingsDraft): boolean | null {
-  if (draft.crashReporting || draft.analytics) return true
-  return settings.telemetry_consent === null ? null : false
-}
-
-function resolveAnonymousId(settings: Settings, draft: SettingsDraft): string | null {
-  if (draft.crashReporting || draft.analytics) {
-    return settings.anonymous_id ?? crypto.randomUUID()
-  }
-
-  return settings.anonymous_id
 }
 
 function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Settings {
@@ -280,12 +247,7 @@ function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Setti
     autogit_idle_threshold_seconds: draft.autoGitIdleThresholdSeconds,
     autogit_inactive_threshold_seconds: draft.autoGitInactiveThresholdSeconds,
     auto_advance_inbox_after_organize: draft.autoAdvanceInboxAfterOrganize,
-    telemetry_consent: resolveTelemetryConsent(settings, draft),
-    crash_reporting_enabled: draft.crashReporting,
-    analytics_enabled: draft.analytics,
-    anonymous_id: resolveAnonymousId(settings, draft),
     release_channel: null,
-    automatic_update_checks_enabled: draft.automaticUpdateChecksEnabled ? null : false,
     launch_at_login: draft.launchAtLogin,
     start_silently: draft.startSilently,
     window_shortcut: draft.windowShortcut,
@@ -298,7 +260,6 @@ function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft): Setti
     ai_features_enabled: draft.aiFeaturesEnabled,
     default_ai_agent: draft.defaultAiAgent,
     default_ai_target: draft.defaultAiTarget,
-    ai_model_providers: draft.aiModelProviders.length > 0 ? draft.aiModelProviders : null,
     hide_gitignored_files: draft.hideGitignoredFiles,
     multi_workspace_enabled: draft.multiWorkspaceEnabled,
   }
@@ -402,10 +363,9 @@ function useSettingsDraftActions(options: Pick<SettingsPanelInnerProps, 'initial
   }, [draftSource, saveImmediate, settings, updateDraft])
   const handleAllNotesFileVisibilityChange = useCallback((value: AllNotesFileVisibility) => {
     setPendingImmediate({ draft: { ...draftSource, allNotesFileVisibility: value }, baseline: settings.settings_revision })
-    trackAllNotesVisibilityChanged(draft.allNotesFileVisibility, value)
     updateDraft('allNotesFileVisibility', value)
     saveImmediate(settingsWithAllNotesFileVisibility(settings, value))
-  }, [draft.allNotesFileVisibility, draftSource, saveImmediate, settings, updateDraft])
+  }, [draftSource, saveImmediate, settings, updateDraft])
   const handleThemeModeChange = useCallback((value: ThemeMode) => {
     setPendingImmediate({ draft: { ...draftSource, themeMode: value }, baseline: settings.settings_revision })
     updateDraft('themeMode', value)
@@ -416,22 +376,18 @@ function useSettingsDraftActions(options: Pick<SettingsPanelInnerProps, 'initial
     setPendingImmediate({ draft: { ...draftSource, uiLanguage: value }, baseline: settings.settings_revision })
     updateDraft('uiLanguage', value)
     saveImmediate({ ...settings, ui_language: serializeUiLanguagePreference(value), release_channel: null })
-    trackEvent('ui_language_changed', { language: value })
   }, [draftSource, saveImmediate, settings, updateDraft])
   const handleSave = useCallback(() => {
-    trackTelemetryConsentChange(settings.analytics_enabled === true, draft.analytics)
-    trackSettingsPreferenceChanges(settings, draft)
     const finish = (succeeded: boolean | void) => {
       if (succeeded === false) { setSaveFailed(true); return }
-      if (draft.windowShortcut !== (draftBase.window_shortcut ?? 'Alt+N')) trackEvent('window_shortcut_changed')
       onSaveExplicitOrganization?.(draft.explicitOrganization)
       onClose()
     }
     const outcome = onSave(buildSettingsFromDraft(draftBase, draft))
     if (outcome instanceof Promise) void outcome.then(finish).catch(() => setSaveFailed(true))
     else finish(outcome)
-  }, [draft, draftBase, onClose, onSave, onSaveExplicitOrganization, settings])
-  return { draft, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave }
+  }, [draft, draftBase, onClose, onSave, onSaveExplicitOrganization])
+  return { draft, draftBase, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave }
 }
 
 function useSettingsPanelInteractions(options: {
@@ -472,7 +428,8 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
   const { settings, aiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, platformCapabilities, onClose } = options
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const { draft, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
+  const { draft, draftBase, saveFailed, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleUiLanguageChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
+  const aiModelProviders = useMemo(() => normalizeAiModelProviders(draftBase.ai_model_providers), [draftBase.ai_model_providers])
   const draftLocale = resolveEffectiveLocale(draft.uiLanguage, [systemLocale])
   const t = createTranslator(draftLocale)
   useSettingsPanelInteractions({ backdropRef, handleSave, onClose, panelRef })
@@ -490,6 +447,7 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
         isGitVault={isGitVault}
         vaultPath={vaultPath}
         aiAgentsStatus={aiAgentsStatus}
+        aiModelProviders={aiModelProviders}
         onCopyMcpConfig={onCopyMcpConfig}
         vaults={vaults ?? []}
         defaultWorkspacePath={defaultWorkspacePath}
@@ -591,6 +549,7 @@ interface SettingsBodyFromDraftProps {
   isGitVault: boolean
   vaultPath: string
   aiAgentsStatus: AiAgentsStatus
+  aiModelProviders: AiModelProvider[]
   onCopyMcpConfig?: () => void
   vaults: VaultOption[]
   defaultWorkspacePath?: string | null
@@ -606,7 +565,7 @@ interface SettingsBodyFromDraftProps {
 }
 
 function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
-  const { t, initialSectionId, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setUiLanguage, setHideGitignoredFiles, setAllNotesFileVisibility, platformCapabilities } = options
+  const { t, initialSectionId, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, aiModelProviders, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setUiLanguage, setHideGitignoredFiles, setAllNotesFileVisibility, platformCapabilities } = options
   return (
     <SettingsBody
       t={t}
@@ -640,11 +599,8 @@ function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
       setDefaultAiAgent={(value) => updateDraft('defaultAiAgent', value)}
       defaultAiTarget={draft.defaultAiTarget}
       setDefaultAiTarget={(value) => updateDraft('defaultAiTarget', value)}
-      aiModelProviders={draft.aiModelProviders}
-      setAiModelProviders={(value) => updateDraft('aiModelProviders', value)}
+      aiModelProviders={aiModelProviders}
       onCopyMcpConfig={onCopyMcpConfig}
-      automaticUpdateChecksEnabled={draft.automaticUpdateChecksEnabled}
-      setAutomaticUpdateChecksEnabled={(value) => updateDraft('automaticUpdateChecksEnabled', value)}
       launchAtLogin={draft.launchAtLogin}
       setLaunchAtLogin={(value) => updateDraft('launchAtLogin', value)}
       startSilently={draft.startSilently}
@@ -679,10 +635,6 @@ function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
       }}
       explicitOrganization={draft.explicitOrganization}
       setExplicitOrganization={(value) => updateDraft('explicitOrganization', value)}
-      crashReporting={draft.crashReporting}
-      setCrashReporting={(value) => updateDraft('crashReporting', value)}
-      analytics={draft.analytics}
-      setAnalytics={(value) => updateDraft('analytics', value)}
       platformCapabilities={platformCapabilities}
     />
   )
@@ -718,7 +670,7 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps & { active
   return (
     <>
       <SettingsTab id={SETTINGS_SECTION_IDS.sync} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.sync} showDivider={false}>
-        <SyncAndUpdatesSection {...options} />
+        <SyncSettingsSection {...options} />
         {options.platformCapabilities?.desktopShell !== false && <PreferenceSyncSection t={t} />}
       </SettingsSection></SettingsTab>
       <SettingsTab id={SETTINGS_SECTION_IDS.workspaces} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.workspaces}>
@@ -782,7 +734,7 @@ function SettingsContentSections(options: SettingsBodyProps & { activeTab: strin
 }
 
 function SettingsAgentWorkflowSections(options: SettingsBodyProps & { activeTab: string }) {
-  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
+  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization } = options
   return (
     <>
       <SettingsTab id={SETTINGS_SECTION_IDS.ai} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.ai}>
@@ -796,7 +748,6 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps & { activeTab:
           defaultAiTarget={defaultAiTarget}
           setDefaultAiTarget={setDefaultAiTarget}
           aiModelProviders={aiModelProviders}
-          setAiModelProviders={setAiModelProviders}
           onCopyMcpConfig={onCopyMcpConfig}
           platformCapabilities={options.platformCapabilities}
         />
@@ -812,26 +763,15 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps & { activeTab:
         />
       </SettingsSection></SettingsTab>
 
-      <SettingsTab id={SETTINGS_SECTION_IDS.privacy} activeTab={options.activeTab}><SettingsSection id={SETTINGS_SECTION_IDS.privacy}>
-        <PrivacySettingsSection
-          t={t}
-          crashReporting={crashReporting}
-          setCrashReporting={setCrashReporting}
-          analytics={analytics}
-          setAnalytics={setAnalytics}
-        />
-      </SettingsSection></SettingsTab>
     </>
   )
 }
 
-type SyncAndUpdatesSectionProps = Pick<
+type SyncSettingsSectionProps = Pick<
   SettingsBodyProps,
   | 't'
   | 'pullInterval'
   | 'setPullInterval'
-  | 'automaticUpdateChecksEnabled'
-  | 'setAutomaticUpdateChecksEnabled'
   | 'launchAtLogin'
   | 'setLaunchAtLogin'
   | 'startSilently'
@@ -841,7 +781,7 @@ type SyncAndUpdatesSectionProps = Pick<
   | 'platformCapabilities'
 >
 
-function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, automaticUpdateChecksEnabled, setAutomaticUpdateChecksEnabled, launchAtLogin, setLaunchAtLogin, startSilently, setStartSilently, windowShortcut, setWindowShortcut, platformCapabilities }: SyncAndUpdatesSectionProps) {
+function SyncSettingsSection({ t, pullInterval, setPullInterval, launchAtLogin, setLaunchAtLogin, startSilently, setStartSilently, windowShortcut, setWindowShortcut, platformCapabilities }: SyncSettingsSectionProps) {
   return (
     <>
       <SectionHeading title={t('settings.sync.title')} />
@@ -860,16 +800,6 @@ function SyncAndUpdatesSection({ t, pullInterval, setPullInterval, automaticUpda
             autoFocus={true}
           />
         </SettingsRow>
-
-        {platformCapabilities?.updater !== false && (
-          <SettingsSwitchRow
-            label={t('settings.automaticUpdateChecks')}
-            description={t('settings.automaticUpdateChecksDescription')}
-            checked={automaticUpdateChecksEnabled}
-            onChange={setAutomaticUpdateChecksEnabled}
-            testId="settings-automatic-update-checks"
-          />
-        )}
 
         {platformCapabilities?.desktopShell !== false && (
           <>

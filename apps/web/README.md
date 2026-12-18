@@ -10,8 +10,7 @@ This directory holds build and test configuration only. It does not copy `src/`;
 | `pnpm preview:web` | Serves `apps/web/dist` on `127.0.0.1:4173` |
 | `pnpm playwright:web` | Checks the bundle in Chromium, WebKit, iPhone 15 and iPad emulation (build first) |
 | `pnpm bench:web` | Big-vault bench: a 6,000-note vault against its budgets (build first; see `docs/PERFORMANCE.md`) |
-| `pnpm test:web-config` | Unit tests for the preview options, the bench budgets, the convergence report and the Sentry build helpers |
-| `pnpm upload:web-sourcemaps` | Uploads the hidden source maps of the last build to Sentry; skipped without `SENTRY_AUTH_TOKEN` ([telemetry](../../docs/web/telemetry.md)) |
+| `pnpm test:web-config` | Unit tests for web preview options, build configuration, bench budgets, and the convergence report |
 
 | File | Purpose |
 |---|---|
@@ -20,7 +19,6 @@ This directory holds build and test configuration only. It does not copy `src/`;
 | `playwright.config.ts`, `tests/` | Browser checks for the static bundle |
 | `playwright.bench.config.ts`, `bench/`, `bigVaultBudgets.ts` | Big-vault performance bench and its budgets |
 | `tests/convergence.spec.ts`, `tests/convergenceTargets.ts`, `convergenceReport.ts`, `playwright.convergence.config.ts` | Two-device convergence of a shared note (TOL-239), locally or against a deployment; see below |
-| `sentryWebBuild.ts`, `sourcemapUpload.ts`, `scripts/upload-sourcemaps.ts` | Web error telemetry: the build's own Sentry DSN and release, hidden source maps in `sourcemaps/` (never in `dist`), and their upload ([docs/web/telemetry.md](../../docs/web/telemetry.md)) |
 
 Today the bundle runs on demo data from `src/mock-tauri/`. The remote backend that replaces it plugs in through `VaultBackend` (`src/lib/vaultBackend/`).
 

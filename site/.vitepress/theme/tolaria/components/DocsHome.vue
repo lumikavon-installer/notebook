@@ -12,15 +12,15 @@ type Section = { icon?: string; title: string; text?: string; link: string }
 
 const DEFAULTS = {
   kicker: "Documentation",
-  title: ["Learn Tolaria.", "One Markdown file at a time."],
+  title: ["Learn notebook.", "One Markdown file at a time."],
   text: "Install the app, learn how vaults, notes, types and relationships fit together, and get the most out of Git and AI.",
   actions: [
-    { text: "Install Tolaria", link: "/start/install", icon: "rocket-launch", theme: "primary" },
+    { text: "Install notebook", link: "/start/install", icon: "rocket-launch", theme: "primary" },
     { text: "Getting Started vault", link: "/start/getting-started-vault", theme: "alt" },
   ] as Action[],
   search: "Search the docs",
   sections: [
-    { icon: "rocket-launch", title: "Start here", text: "Install Tolaria, first launch, and opening or creating your first vault.", link: "/start/install" },
+    { icon: "rocket-launch", title: "Start here", text: "Install notebook, first launch, and opening or creating your first vault.", link: "/start/install" },
     { icon: "graph", title: "Concepts", text: "Vaults, notes, types, properties and relationships: the model behind the app.", link: "/concepts/vaults" },
     { icon: "compass", title: "Guides", text: "Step-by-step workflows: capture, organize, wikilinks, views, Git and AI.", link: "/guides/capture-a-note" },
     { icon: "squares-four", title: "Templates", text: "Ready-made vault setups you can start from and adapt.", link: "/templates/portent" },

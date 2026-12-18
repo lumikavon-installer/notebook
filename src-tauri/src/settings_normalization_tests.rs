@@ -30,10 +30,6 @@ fn test_settings_json_roundtrip() {
         autogit_idle_threshold_seconds: Some(90),
         autogit_inactive_threshold_seconds: Some(30),
         auto_advance_inbox_after_organize: Some(true),
-        telemetry_consent: Some(true),
-        crash_reporting_enabled: Some(true),
-        analytics_enabled: Some(false),
-        anonymous_id: Some("abc-123-uuid".to_string()),
         release_channel: Some("alpha".to_string()),
         automatic_update_checks_enabled: Some(false),
         theme_mode: Some("dark".to_string()),
@@ -155,7 +151,6 @@ fn test_git_provider_settings_are_normalized() {
 #[test]
 fn test_save_trims_whitespace() {
     let loaded = save_and_reload(Settings {
-        anonymous_id: Some("  test-uuid  ".to_string()),
         git_path: Some("  /opt/homebrew/bin/git  ".to_string()),
         git_provider: Some("  native  ".to_string()),
         git_wsl_distro: Some("  Ubuntu  ".to_string()),
@@ -167,7 +162,6 @@ fn test_save_trims_whitespace() {
         default_ai_agent: Some("  codex  ".to_string()),
         ..Default::default()
     });
-    assert_eq!(loaded.anonymous_id.as_deref(), Some("test-uuid"));
     assert_eq!(loaded.git_path.as_deref(), Some("/opt/homebrew/bin/git"));
     assert_eq!(loaded.git_provider.as_deref(), Some("native"));
     assert_eq!(loaded.git_wsl_distro.as_deref(), Some("Ubuntu"));

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useMemo, useState } from "react";
 import type { CalendarLayoutBindings } from "../../../collections/layoutRegistry";
-import { trackEvent } from "../../../lib/telemetry";
 import { type DayKey, localDayKey, shiftAnchor } from "./calendarDates";
 import {
 	type CalendarNavigation,
@@ -56,7 +55,6 @@ export function useCalendarNavigation(calendar: CalendarLayoutBindings) {
 			setView: (next) => {
 				if (next === view) return;
 				jumpTo(visibleDay);
-				trackEvent("calendar_view_changed", { view: next });
 				calendar.onSettingsChange({ view: next });
 			},
 		}),

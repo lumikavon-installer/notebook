@@ -7,7 +7,6 @@ mod antigravity_config;
 mod antigravity_discovery;
 mod app_config;
 mod app_icon;
-pub mod app_updater;
 mod asset_scope;
 pub mod claude_cli;
 mod claude_invocation;
@@ -49,7 +48,6 @@ pub mod search;
 #[cfg(desktop)]
 mod session_end;
 pub mod settings;
-pub mod telemetry;
 pub mod vault;
 mod vault_instance;
 pub mod vault_list;
@@ -154,24 +152,12 @@ fn setup_desktop_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
 
 #[cfg(desktop)]
 fn install_desktop_runtime_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(plugin) = desktop_updater_plugin(app.config()) {
-        app.handle().plugin(plugin)?;
-    }
-    app.handle().plugin(tauri_plugin_process::init())?;
     app.handle().plugin(tauri_plugin_opener::init())?;
     app.handle().plugin(tauri_plugin_autostart::init(
         tauri_plugin_autostart::MacosLauncher::LaunchAgent,
         Some(vec![desktop_shell::AUTOSTART_ARG]),
     ))?;
     Ok(())
-}
-
-#[cfg(desktop)]
-fn desktop_updater_plugin(
-    config: &tauri::Config,
-) -> Option<tauri::plugin::TauriPlugin<tauri::Wry, tauri_plugin_updater::Config>> {
-    app_updater::has_update_endpoint(config.plugins.0.get("updater"))
-        .then(|| tauri_plugin_updater::Builder::new().build())
 }
 
 #[cfg(desktop)]
@@ -272,10 +258,6 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app_icon::update_app_icon_for_theme(app.handle(), "light")?;
     }
 
-    if telemetry::init_sentry_from_settings() {
-        log::info!("Sentry initialized (crash reporting enabled)");
-    }
-
     #[cfg(desktop)]
     {
         desktop_runtime::spawn_startup_tasks();
@@ -368,7 +350,6 @@ macro_rules! app_invoke_handler {
             commands::get_launch_at_login,
             macos_fullscreen_escape::set_macos_dismissable_escape_surface_open,
             commands::get_ai_workspace_sessions,
-            commands::check_for_app_update,
             commands::update_menu_state,
             commands::update_app_icon,
             commands::open_vault_in_new_window,
@@ -376,6 +357,10 @@ macro_rules! app_invoke_handler {
             commands::update_current_window_min_size,
             commands::update_macos_traffic_light_position,
             commands::perform_current_window_titlebar_double_click,
+            #[cfg(all(desktop, dev, debug_assertions))]
+            commands::devtools_available,
+            #[cfg(all(desktop, dev, debug_assertions))]
+            commands::toggle_devtools,
             commands::save_settings,
             #[cfg(desktop)]
             commands::preference_sync_status,
@@ -386,7 +371,6 @@ macro_rules! app_invoke_handler {
             #[cfg(desktop)]
             commands::preference_sync_set_auto,
             commands::save_ai_workspace_sessions,
-            commands::download_and_install_app_update,
             commands::load_vault_list,
             commands::save_vault_list,
             commands::git_clone::clone_git_repo,
@@ -406,7 +390,6 @@ macro_rules! app_invoke_handler {
             commands::sync_mcp_bridge_vault,
             commands::get_process_memory_snapshot,
             commands::repair_vault,
-            commands::reinit_telemetry,
             commands::should_use_external_media_preview,
             commands::print_current_webview,
             commands::can_export_current_webview_pdf,

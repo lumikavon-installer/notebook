@@ -4,14 +4,10 @@ import {
 	APP_COMMAND_EVENT_NAME,
 	APP_COMMAND_IDS,
 } from "../../hooks/appCommandDispatcher";
-import { trackEvent } from "../../lib/telemetry";
 import * as platform from "../../utils/platform";
 import { TooltipProvider } from "../ui/tooltip";
 import { NoteListHeader } from "./NoteListHeader";
 
-vi.mock("../../lib/telemetry", () => ({
-	trackEvent: vi.fn(),
-}));
 
 const baseProps = {
 	title: "Inbox",
@@ -149,9 +145,6 @@ describe("NoteListHeader title space", () => {
 			if (!(commandEvent instanceof CustomEvent))
 				throw new Error("Expected sidebar expansion command event");
 			expect(commandEvent.detail).toBe(APP_COMMAND_IDS.viewAll);
-			expect(trackEvent).toHaveBeenCalledWith(
-				"sidebar_expanded_from_note_list_header",
-			);
 		} finally {
 			window.removeEventListener(APP_COMMAND_EVENT_NAME, commandListener);
 		}

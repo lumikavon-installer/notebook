@@ -52,12 +52,9 @@ fn build_command_with_windows_limit(
     request: &AgentStreamRequest,
     enforce_windows_limit: bool,
 ) -> Result<OpencodeCommand, String> {
-    let target = crate::cli_agent_runtime::command_target_avoiding_windows_cmd_shim(binary)?;
-    let mut command = crate::hidden_command(&target.program);
-    crate::cli_agent_runtime::configure_agent_command_environment(&mut command, binary);
-    apply_opencode_shell_env(&mut command, request);
-    command.args(&target.prefix_args);
-    let args = build_args();
+    let args = build_args(request.qualified_model_override()?);
+    let mut command = crate::cli_agent_runtime::agent_command(binary)?;
+    apply_opencode_shell_env(&mut command, Path::new(&request.vault_path));
     let prompt = build_prompt(request);
     command.args(&args);
     let stdin_input = if should_pipe_prompt_for_windows(enforce_windows_limit, &args, &prompt) {
@@ -86,8 +83,12 @@ fn build_command_with_windows_limit(
     })
 }
 
-fn build_args() -> Vec<String> {
-    vec!["run".into(), "--format".into(), "json".into()]
+fn build_args(model: Option<&str>) -> Vec<String> {
+    let mut args = vec!["run".into(), "--format".into(), "json".into()];
+    if let Some(model) = model {
+        args.extend(["--model".into(), model.into()]);
+    }
+    args
 }
 
 fn should_pipe_prompt_for_windows(
@@ -116,8 +117,8 @@ fn build_prompt(request: &AgentStreamRequest) -> String {
     crate::cli_agent_runtime::build_prompt(&request.message, request.system_prompt.as_deref())
 }
 
-fn apply_opencode_shell_env(command: &mut std::process::Command, request: &AgentStreamRequest) {
-    let referenced_names = referenced_config_env_names(Path::new(&request.vault_path));
+pub(crate) fn apply_opencode_shell_env(command: &mut std::process::Command, working_dir: &Path) {
+    let referenced_names = referenced_config_env_names(working_dir);
     let referenced_env_names = referenced_names
         .iter()
         .filter_map(|name| EnvName::new(name))
@@ -257,7 +258,7 @@ mod tests {
 
     #[test]
     fn args_use_documented_safe_run_mode() {
-        let args = build_args();
+        let args = build_args(None);
         let forbidden_args = (
             args.contains(&"--dangerously-skip-permissions".to_string()),
             args.contains(&"--dir".to_string()),
@@ -342,6 +343,31 @@ mod tests {
         assert!(stdin.contains("System instructions:\nUse context."));
         assert!(stdin.contains("User request:\n"));
         assert!(stdin.contains(&long_message));
+    }
+
+    #[test]
+    fn model_override_counts_toward_windows_prompt_limit() {
+        let binary = Path::new("opencode");
+        let mut request = AgentStreamRequest {
+            message: "x".repeat(WINDOWS_COMMAND_LINE_STDIN_THRESHOLD - 64),
+            ..request()
+        };
+        let default = build_command_with_windows_limit(binary, &request, true).unwrap();
+        assert!(default.stdin_input.is_none());
+
+        let model = "openrouter/meta-llama/llama-3.3-70b-instruct";
+        request.model = Some(model.into());
+        let built = build_command_with_windows_limit(binary, &request, true).unwrap();
+
+        let stdin = built
+            .stdin_input
+            .as_deref()
+            .expect("prompt should use stdin");
+        assert_eq!(stdin, request.message);
+        assert_eq!(
+            built.command.get_args().collect::<Vec<_>>(),
+            ["run", "--format", "json", "--model", model]
+        );
     }
 
     #[test]

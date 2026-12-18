@@ -3,7 +3,6 @@ import type { EditorView } from '@tiptap/pm/view'
 import {
   isRecoverableEditorTransformError,
   reportRecoveredEditorTransformError,
-  richEditorTransformRecoveryErrorReason,
 } from './richEditorTransformErrorRecoveryExtension'
 
 export type RichEditorInputView = EditorView
@@ -68,10 +67,7 @@ function isComposingInput(event: InputEvent, view: RichEditorInputView): boolean
 export function recoverRichEditorInputTransformError(error: unknown): boolean {
   if (!isRecoverableEditorTransformError(error)) return false
 
-  reportRecoveredEditorTransformError(
-    richEditorTransformRecoveryErrorReason(error) ?? 'transform_error',
-    error,
-  )
+  reportRecoveredEditorTransformError(error)
   return true
 }
 

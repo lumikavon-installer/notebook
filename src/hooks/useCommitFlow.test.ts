@@ -8,7 +8,6 @@ const { streamAiModelMock } = vi.hoisted(() => ({
   streamAiModelMock: vi.fn(),
 }))
 const mockInvokeFn = vi.fn()
-const mockTrackEvent = vi.fn()
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: (command: string, args: Record<string, unknown>) => mockInvokeFn(command, args),
@@ -19,9 +18,6 @@ vi.mock('../mock-tauri', () => ({
   mockInvoke: (command: string, args: Record<string, unknown>) => mockInvokeFn(command, args),
 }))
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: (event: string, properties?: Record<string, unknown>) => mockTrackEvent(event, properties),
-}))
 
 vi.mock('../utils/streamAiModel', () => ({
   streamAiModel: streamAiModelMock,
@@ -87,7 +83,6 @@ describe('useCommitFlow', () => {
     resolveRemoteStatusForVaultPath = vi.fn().mockResolvedValue({ branch: 'main', ahead: 0, behind: 0, hasRemote: true })
     setToastMessage = vi.fn()
     onPushRejected = vi.fn()
-    mockTrackEvent.mockReset()
     mockInvokeFn.mockReset()
     streamAiModelMock.mockReset()
     streamAiModelMock.mockResolvedValue(undefined)
@@ -279,7 +274,6 @@ describe('useCommitFlow', () => {
     expect(setToastMessage).toHaveBeenCalledWith('Committed and pushed')
     expect(loadModifiedFiles).toHaveBeenCalled()
     expect(resolveRemoteStatusForVaultPath).toHaveBeenCalledTimes(2)
-    expect(mockTrackEvent).toHaveBeenCalledWith('commit_made', undefined)
     expect(result.current.showCommitDialog).toBe(false)
   })
 
@@ -304,11 +298,6 @@ describe('useCommitFlow', () => {
     expect(result.current.generatedCommitMessageKey).toBe(1)
     expect(result.current.isGeneratingCommitMessage).toBe(false)
     expect(setToastMessage).toHaveBeenCalledWith('Drafted commit message from changed files')
-    expect(mockTrackEvent).toHaveBeenCalledWith('commit_message_generated', {
-      ai_attempted: 0,
-      file_count: 4,
-      source: 'fallback',
-    })
     expect(mockInvokeFn).not.toHaveBeenCalledWith('git_commit', expect.anything())
   })
 
@@ -337,7 +326,6 @@ describe('useCommitFlow', () => {
     expect(result.current.generatedCommitMessage).toBe('')
     expect(result.current.generatedCommitMessageKey).toBe(0)
     expect(setToastMessage).toHaveBeenCalledWith('No changed files to summarize')
-    expect(mockTrackEvent).not.toHaveBeenCalled()
   })
 
   it('runAutomaticCheckpoint saves pending first and uses the deterministic automatic message', async () => {
@@ -388,12 +376,6 @@ describe('useCommitFlow', () => {
     expect(mockInvokeFn).toHaveBeenCalledWith('git_commit', {
       vaultPath: '/vault',
       message: 'Use date casing in old essays',
-    })
-    expect(mockTrackEvent).toHaveBeenCalledWith('commit_message_generated', {
-      ai_attempted: 1,
-      file_count: 1,
-      source: 'ai_model',
-      surface: 'autogit',
     })
   })
 
@@ -506,7 +488,6 @@ describe('useCommitFlow', () => {
     expect(mockInvokeFn).toHaveBeenCalledTimes(1)
     expect(mockInvokeFn).toHaveBeenNthCalledWith(1, 'git_push', { vaultPath: '/vault' })
     expect(setToastMessage).toHaveBeenCalledWith('Pushed committed changes')
-    expect(mockTrackEvent).not.toHaveBeenCalled()
   })
 
   it('runAutomaticCheckpoint reports when there is nothing to commit or push', async () => {
@@ -519,7 +500,6 @@ describe('useCommitFlow', () => {
     })
 
     expect(setToastMessage).toHaveBeenCalledWith('Nothing to commit or push')
-    expect(mockTrackEvent).not.toHaveBeenCalled()
   })
 
   it('handleCommitPush commits locally and skips push when no remote is configured', async () => {

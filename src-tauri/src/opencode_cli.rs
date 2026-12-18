@@ -1,9 +1,27 @@
-use crate::ai_agents::{AiAgentAvailability, AiAgentStreamEvent};
+use crate::ai_agents::{
+    qualified_model_options, AiAgentAvailability, AiAgentModelOption, AiAgentStreamEvent,
+    AI_AGENT_MODEL_LIST_TIMEOUT,
+};
 pub use crate::cli_agent_runtime::AgentStreamRequest;
 use std::path::Path;
 
 pub fn check_cli() -> AiAgentAvailability {
     crate::opencode_discovery::check_cli()
+}
+
+pub(crate) fn discover_models() -> Option<Vec<AiAgentModelOption>> {
+    let binary = crate::opencode_discovery::find_binary().ok()?;
+    let mut command = crate::cli_agent_runtime::agent_command(&binary).ok()?;
+    crate::opencode_config::apply_opencode_shell_env(&mut command, &std::env::current_dir().ok()?);
+    let output = crate::cli_agent_runtime::read_agent_model_list(
+        command.arg("models"),
+        AI_AGENT_MODEL_LIST_TIMEOUT,
+    )?;
+    Some(parse_model_list(&output))
+}
+
+fn parse_model_list(output: &str) -> Vec<AiAgentModelOption> {
+    qualified_model_options(output.lines().map(|line| line.trim().to_owned()))
 }
 
 pub fn run_agent_stream<F>(request: AgentStreamRequest, emit: F) -> Result<String, String>
@@ -38,6 +56,33 @@ where
 mod tests {
     use super::*;
     use crate::ai_agents::AiAgentPermissionMode;
+
+    #[test]
+    fn model_catalog_preserves_qualified_ids_and_skips_duplicate_or_invalid_lines() {
+        let models = parse_model_list(concat!(
+            "OpenCode models\r\n",
+            "magpie/auto/claude-sonnet-5\r\n",
+            "openrouter/meta-llama/llama-3.3-70b-instruct\r\n",
+            "openai/gpt-5.2\r\n",
+            "magpie/auto/claude-sonnet-5\r\n",
+            "https://opencode.ai/docs/models/\r\n",
+            "openai/\r\n",
+        ));
+        assert_eq!(
+            models
+                .iter()
+                .map(|model| (model.id.as_str(), model.label.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("magpie/auto/claude-sonnet-5", "magpie/auto/claude-sonnet-5"),
+                (
+                    "openrouter/meta-llama/llama-3.3-70b-instruct",
+                    "openrouter/meta-llama/llama-3.3-70b-instruct",
+                ),
+                ("openai/gpt-5.2", "openai/gpt-5.2"),
+            ]
+        );
+    }
 
     #[cfg(unix)]
     fn executable_script(dir: &Path, body: &str) -> std::path::PathBuf {

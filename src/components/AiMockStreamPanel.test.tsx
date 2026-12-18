@@ -1,12 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiAgentMessage } from '../lib/aiAgentConversation'
 import { createStreamCallbacks } from '../lib/aiAgentStreamCallbacks'
+import { aiWorkspaceSessionDispatchers, aiWorkspaceSessionSnapshot, resetAiWorkspaceSessionStoreForTests } from '../lib/aiWorkspaceSessionStore'
 import { createMockAiStreamHook } from '../mock-tauri/mock-ai-stream'
 import { streamAiAgent } from '../utils/streamAiAgent'
 import { AiPanelView } from './AiPanel'
-import type { AiPanelController } from './useAiPanelController'
+import { useAiPanelController, type AiPanelController } from './useAiPanelController'
 
 const streamState = {
   responseAccRef: { current: '' },
@@ -70,6 +71,23 @@ function MockStreamingPanel() {
   )
 }
 
+function WorkspaceChat({ onSendPrompt }: { onSendPrompt: (text: string) => void }) {
+  const controller = useAiPanelController({
+    vaultPath: '/vault',
+    defaultAiAgent: 'codex',
+    defaultAiAgentReady: true,
+    sessionId: 'active-chat',
+  })
+  return <AiPanelView controller={controller} onClose={vi.fn()} onSendPrompt={onSendPrompt} showHeader={false} />
+}
+
+function typeComposerText(text: string) {
+  const editor = screen.getByTestId('agent-input')
+  editor.textContent = text
+  fireEvent.input(editor)
+  return screen.getByTestId('agent-input')
+}
+
 describe('scripted AI panel streams', () => {
   afterEach(() => {
     delete window.__mockHandlers
@@ -77,6 +95,7 @@ describe('scripted AI panel streams', () => {
     streamState.responseAccRef.current = ''
     streamState.abortRef.current = { aborted: false }
     streamState.toolInputMapRef.current.clear()
+    act(resetAiWorkspaceSessionStoreForTests)
   })
 
   it('renders each released text chunk in the real AI panel', async () => {
@@ -102,5 +121,65 @@ describe('scripted AI panel streams', () => {
 
     act(() => { window.__mockAiStream?.next() })
     expect(screen.getByText('Hello frame by frame.')).toBeTruthy()
+  })
+
+  it.each(['Enter', 'click'])('clears only the current transcript when submitted with %s', async (submit) => {
+    window.__mockHandlers = {}
+    window.__mockAiStream = createMockAiStreamHook()
+    window.__mockAiStream.setScript([{ kind: 'text', text: 'unexpected reply' }])
+    const streamStarted = vi.spyOn(window.__mockAiStream, 'subscribe')
+    const onSendPrompt = vi.fn()
+    const otherMessage = { id: 'other-message', userMessage: 'Other conversation', actions: [] }
+    aiWorkspaceSessionDispatchers('active-chat').setMessages([
+      { id: 'active-message', userMessage: 'Current conversation', actions: [], response: 'Previous answer' },
+    ])
+    const otherSession = aiWorkspaceSessionDispatchers('other-chat')
+    otherSession.setMessages([otherMessage])
+    otherSession.setStatus('thinking')
+    render(<WorkspaceChat onSendPrompt={onSendPrompt} />)
+
+    const editor = typeComposerText(' /clear ')
+    expect(screen.getByText('Previous answer')).toBeVisible()
+    await act(async () => {
+      if (submit === 'Enter') fireEvent.keyDown(editor, { key: 'Enter' })
+      else fireEvent.click(screen.getByTestId('agent-send'))
+    })
+
+    expect(aiWorkspaceSessionSnapshot('active-chat')).toEqual({ messages: [], status: 'idle' })
+    expect(aiWorkspaceSessionSnapshot('other-chat')).toEqual({ messages: [otherMessage], status: 'thinking' })
+    expect(screen.getByTestId('agent-input')).toBeEmptyDOMElement()
+    expect(onSendPrompt).not.toHaveBeenCalled()
+    expect(streamStarted).not.toHaveBeenCalled()
+  })
+
+  it('keeps the stop flow while streaming and clears safely after the response stops', async () => {
+    window.__mockHandlers = {}
+    window.__mockAiStream = createMockAiStreamHook()
+    window.__mockAiStream.setScript([
+      { kind: 'text', text: 'Partial response' },
+      { kind: 'text', text: 'Late response' },
+      { kind: 'done' },
+    ])
+    const streamStarted = vi.spyOn(window.__mockAiStream, 'subscribe')
+    const onSendPrompt = vi.fn()
+    render(<WorkspaceChat onSendPrompt={onSendPrompt} />)
+    await act(async () => { fireEvent.keyDown(typeComposerText('Begin a response'), { key: 'Enter' }) })
+    await waitFor(() => expect(streamStarted).toHaveBeenCalledOnce())
+    act(() => { window.__mockAiStream?.next() })
+    expect(await screen.findByText('Partial response')).toBeVisible()
+
+    const editor = screen.getByTestId('agent-input')
+    fireEvent.keyDown(editor, { key: 'Enter' })
+    expect(editor).toHaveAttribute('contenteditable', 'false')
+    expect(screen.getByText('Partial response')).toBeVisible()
+    fireEvent.click(screen.getByTestId('agent-stop'))
+    await act(async () => {
+      fireEvent.keyDown(typeComposerText('/clear'), { key: 'Enter' })
+      window.__mockAiStream?.releaseUntil(3)
+    })
+
+    expect(aiWorkspaceSessionSnapshot('active-chat')).toEqual({ messages: [], status: 'idle' })
+    expect(onSendPrompt).toHaveBeenCalledExactlyOnceWith('Begin a response')
+    expect(streamStarted).toHaveBeenCalledOnce()
   })
 })

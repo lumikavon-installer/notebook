@@ -6,7 +6,6 @@ import {
 } from '@blocknote/react'
 import { components } from '@blocknote/mantine'
 import { MantineContext, MantineProvider } from '@mantine/core'
-import { trackEvent } from '../lib/telemetry'
 import { useDocumentThemeMode } from '../hooks/useDocumentThemeMode'
 import { useEditorTheme } from '../hooks/useTheme'
 import { useImageDrop, type ImageImportError } from '../hooks/useImageDrop'
@@ -76,7 +75,7 @@ class BlockNoteRenderRecoveryBoundary extends Component<
   {
   children: (recoveryKey: number) => ReactNode
   onFallback?: (reason: BlockNoteRenderRecoveryReason) => void
-  onRecover?: (attempt: number, reason: BlockNoteRenderRecoveryReason) => void
+  onRecover?: (reason: BlockNoteRenderRecoveryReason) => void
   },
   BlockNoteRenderRecoveryState
 > {
@@ -100,15 +99,12 @@ class BlockNoteRenderRecoveryBoundary extends Component<
       if (this.fallbackRequested) return
 
       this.fallbackRequested = true
-      trackEvent('editor_render_fallback', { reason })
       const { onFallback } = this.props
       queueMicrotask(() => onFallback?.(reason))
       return
     }
 
-    const attempt = this.state.retries + 1
-    trackEvent('editor_render_recovered', { reason, attempt })
-    this.props.onRecover?.(attempt, reason)
+    this.props.onRecover?.(reason)
     this.setState(({ recoveryKey, retries }) => ({
       error: null,
       recoveryKey: recoveryKey + 1,
@@ -231,7 +227,6 @@ function useRichEditorPlainTextPasteTarget(options: {
 
   useEffect(() => {
     const target: PlainTextPasteTarget = {
-      surface: 'rich_editor',
       contains: (element) => Boolean(element && containerRef.current?.contains(element)),
       isConnected: () => containerRef.current?.isConnected === true,
       insert: (text) => {
@@ -440,7 +435,7 @@ export function SingleEditorView(options: {
       )}
       <BlockNoteRenderRecoveryBoundary
         onFallback={onRecoveryFallback}
-        onRecover={(_, reason) => repairEditorDocumentForRenderRecovery(editor, reason)}
+        onRecover={(reason) => repairEditorDocumentForRenderRecovery(editor, reason)}
       >
         {(recoveryKey) => (
           <VaultExpressionProvider

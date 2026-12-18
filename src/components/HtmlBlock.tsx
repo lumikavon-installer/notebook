@@ -14,7 +14,6 @@ import {
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject, SyntheticEvent } from 'react'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { translate } from '../lib/i18n'
-import { trackEvent } from '../lib/telemetry'
 import { writeClipboardText } from '../utils/clipboardText'
 import {
   clampHtmlBlockHeight as clampBlockHeight,
@@ -61,7 +60,6 @@ interface LiveHtmlBlock {
   props: HtmlBlockProps
 }
 
-type HeightChangeSource = 'keyboard' | 'pointer' | 'reset'
 
 const HEIGHT_KEYBOARD_STEP = 24
 const HEIGHT_KEYBOARD_LARGE_STEP = 96
@@ -203,7 +201,7 @@ function useHtmlBlockFrameFocus(editor: HtmlBlockEditor) {
 function useHtmlBlockHeight(block: HtmlBlockViewProps['block'], editor: HtmlBlockEditor, currentHeight: string) {
   const [resizingHeight, setResizingHeight] = useState<string | null>(null)
   const displayHeight = resizingHeight ?? currentHeight
-  const updateHeight = useCallback((height: string, source: HeightChangeSource) => {
+  const updateHeight = useCallback((height: string) => {
     const updated = updateHtmlBlockPropsSafely(editor, block.id, props => ({
       ...props,
       height,
@@ -211,13 +209,12 @@ function useHtmlBlockHeight(block: HtmlBlockViewProps['block'], editor: HtmlBloc
     if (!updated) return
 
     dispatchEditorChange(editor)
-    trackEvent('editor_html_block_height_changed', { height: Number.parseInt(height, 10), source })
   }, [block.id, editor])
 
   const resetHeight = (event: SyntheticEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    updateHeight(BLOCK_DEFAULT_HEIGHT, 'reset')
+    updateHeight(BLOCK_DEFAULT_HEIGHT)
   }
 
   const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -235,7 +232,7 @@ function useHtmlBlockHeight(block: HtmlBlockViewProps['block'], editor: HtmlBloc
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
       setResizingHeight(null)
-      updateHeight(clampBlockHeight(startHeight + upEvent.clientY - startY), 'pointer')
+      updateHeight(clampBlockHeight(startHeight + upEvent.clientY - startY))
     }
 
     window.addEventListener('pointermove', onPointerMove)
@@ -248,7 +245,7 @@ function useHtmlBlockHeight(block: HtmlBlockViewProps['block'], editor: HtmlBloc
 
     event.preventDefault()
     event.stopPropagation()
-    updateHeight(nextHeight, 'keyboard')
+    updateHeight(nextHeight)
   }
   return { displayHeight, handleResizeKeyDown, resetHeight, startResize }
 }
@@ -258,10 +255,8 @@ function useHtmlBlockSourceCopy(currentMarkup: string) {
     event.preventDefault()
     event.stopPropagation()
     void writeClipboardText(currentMarkup)
-      .then(() => trackEvent('editor_html_block_source_copied', { outcome: 'success' }))
       .catch((error) => {
         console.warn('[editor] Failed to copy HTML block source:', error)
-        trackEvent('editor_html_block_source_copied', { outcome: 'failed' })
       })
   }
 }

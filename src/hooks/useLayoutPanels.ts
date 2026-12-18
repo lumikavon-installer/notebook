@@ -89,16 +89,17 @@ function saveInspectorCollapsed(collapsed: boolean): void {
   }
 }
 
-export function useLayoutPanels(options?: { initialInspectorCollapsed?: boolean }) {
+export function useLayoutPanels(options?: { initialInspectorCollapsed?: boolean; persistWidths?: boolean }) {
   const [panelWidths, setPanelWidths] = useState(loadPanelWidths)
   const [inspectorCollapsed, setInspectorCollapsed] = useState(
     () => options?.initialInspectorCollapsed ?? loadInspectorCollapsed(),
   )
   const persistInspectorCollapsed = options?.initialInspectorCollapsed === undefined
+  const persistWidths = options?.persistWidths !== false
 
   useEffect(() => {
-    savePanelWidths(panelWidths)
-  }, [panelWidths])
+    if (persistWidths) savePanelWidths(panelWidths)
+  }, [panelWidths, persistWidths])
 
   useEffect(() => {
     if (persistInspectorCollapsed) saveInspectorCollapsed(inspectorCollapsed)

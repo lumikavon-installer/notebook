@@ -1,6 +1,5 @@
 import { createExtension } from '@blocknote/core'
 import type { useCreateBlockNote } from '@blocknote/react'
-import { trackEvent } from '../lib/telemetry'
 import {
   mountMarkdownHighlightControls,
   toggleDefaultMarkdownHighlight,
@@ -42,7 +41,6 @@ function isEditable(editor: ShortcutEditor): boolean {
 function toggleMarkdownHighlight(editor: ShortcutEditor): void {
   editor.focus()
   toggleDefaultMarkdownHighlight(editor)
-  trackEvent('markdown_highlight_shortcut_used', { source: 'keyboard' })
 }
 
 export const createMarkdownHighlightShortcutExtension = createExtension(({ editor }) => {

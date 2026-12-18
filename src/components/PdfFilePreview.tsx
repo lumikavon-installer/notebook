@@ -4,7 +4,7 @@ import { isSupportedPdfSource, loadPdfDocument, type PdfDocument, type PdfPage, 
 
 interface PdfFilePreviewProps {
   fallback: ReactNode
-  onError: () => void
+  onError?: () => void
   source: string
   title: string
 }
@@ -12,7 +12,7 @@ interface PdfFilePreviewProps {
 interface PdfPageCanvasProps {
   availableWidth: number
   document: PdfDocument
-  onError: () => void
+  onError?: () => void
   pageNumber: number
   title: string
 }
@@ -109,7 +109,7 @@ async function paintPdfPage(options: PdfPageRenderOptions, state: PdfPageRenderS
 function startPdfPageRender(options: PdfPageRenderOptions): () => void {
   const state: PdfPageRenderState = { cancelled: false, task: null }
   void paintPdfPage(options, state).catch(() => {
-    if (!state.cancelled) options.onError()
+    if (!state.cancelled) options.onError?.()
   })
   return () => {
     state.cancelled = true
@@ -148,7 +148,7 @@ interface PdfSourceState extends PdfDocumentState {
 const LOADING_DOCUMENT: PdfDocumentState = { document: null, failed: false }
 
 // State is keyed by source and cleared with its document, so a reload never shows a stale or destroyed result.
-function usePdfDocument(source: string, onError: () => void): PdfDocumentState {
+function usePdfDocument(source: string, onError?: () => void): PdfDocumentState {
   const [state, setState] = useState<PdfSourceState | null>(null)
 
   useEffect(() => {
@@ -164,7 +164,7 @@ function usePdfDocument(source: string, onError: () => void): PdfDocumentState {
       .catch(() => {
         if (!active) return
         setState({ document: null, failed: true, source })
-        onError()
+        onError?.()
       })
 
     return () => {

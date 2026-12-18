@@ -10,12 +10,10 @@ import {
 } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { GitAuthorIdentity, GitPushResult, GitRemoteStatus, ModifiedFile } from '../types'
-import { trackEvent } from '../lib/telemetry'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import { generateAutomaticCommitMessage } from '../utils/automaticCommitMessage'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 import type { AiTarget } from '../lib/aiTargets'
-import { trackCommitMessageGenerated } from '../lib/productAnalytics'
 import { generateCommitMessageDraft } from '../utils/commitMessageDraft'
 import { errorMessage } from '../utils/vaultErrors'
 
@@ -298,7 +296,6 @@ async function executeAutomaticCheckpoint(command: AutomaticCheckpointCommand): 
     message: command.message ?? '',
     commitMode: commitModeFromRemoteStatus(command.remoteStatus),
   })
-  trackEvent('commit_made')
   return { action: 'commit', result }
 }
 
@@ -359,7 +356,6 @@ async function automaticCheckpointMessage(
     target: config.commitMessageTarget,
     targetReady: config.commitMessageTargetReady,
   })
-  if (result.message) trackCommitMessageGenerated({ ...result, surface: 'autogit' })
   return result
 }
 
@@ -611,7 +607,6 @@ function useManualCommitPushAction(
         commitMode: commitModeFromRemoteStatus(remoteStatus),
       })
 
-      trackEvent('commit_made')
       await finalizeCheckpoint({
         result,
         toastMessage: commitToastMessage(result),
@@ -682,11 +677,6 @@ async function runCommitMessageDraftAction(options: CommitMessageDraftActionConf
 
     setGeneratedCommitMessage(result.message)
     setGeneratedCommitMessageKey((key) => key + 1)
-    trackCommitMessageGenerated({
-      aiAttempted: result.aiAttempted,
-      fileCount: result.fileCount,
-      source: result.source,
-    })
     setToastMessage(t(draftToastKey(result.source)))
     return result.message
   } catch (err) {

@@ -120,6 +120,16 @@ describe('useLayoutPanels', () => {
     expect(localStorage.getItem(APP_STORAGE_KEYS.rightPanelCollapsed)).toBe('false')
   })
 
+  it('keeps an auxiliary window resize from replacing the main sidebar width', () => {
+    const widths = { sidebar: 280, noteList: 360, inspector: 320 }
+    storePanelWidths(APP_STORAGE_KEYS.layoutPanels, widths)
+    const { result } = renderHook(() => useLayoutPanels({ persistWidths: false }))
+
+    act(() => result.current.handleSidebarResize(65))
+    expect(result.current.sidebarWidth).toBe(345)
+    expect(localStorage.getItem(APP_STORAGE_KEYS.layoutPanels)).toBe(JSON.stringify(widths))
+  })
+
   it('defaults inspector to collapsed when persisted visibility is invalid', () => {
     localStorage.setItem(APP_STORAGE_KEYS.rightPanelCollapsed, 'sometimes')
 

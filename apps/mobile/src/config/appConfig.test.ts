@@ -10,10 +10,6 @@ beforeEach(() => {
   vi.stubEnv('TOLARIA_BUILD_PROFILE', undefined)
   vi.stubEnv('TOLARIA_IOS_BUILD_NUMBER', undefined)
   vi.stubEnv('TOLARIA_UPDATE_CHANNEL', undefined)
-  vi.stubEnv('EXPO_PUBLIC_POSTHOG_HOST', undefined)
-  vi.stubEnv('VITE_POSTHOG_HOST', undefined)
-  vi.stubEnv('EXPO_PUBLIC_DISTRIBUTION', 'testflight')
-  vi.stubEnv('EXPO_PUBLIC_RELEASE_CHANNEL', 'alpha')
 })
 
 afterEach(() => vi.unstubAllEnvs())
@@ -42,18 +38,6 @@ it('preserves other config plugins when enabling scene support', () => {
   expect(configure({ config }).plugins).toContain('expo-asset')
 })
 
-it('defaults mobile PostHog ingestion to the desktop US project region', () => {
-  expect(configuredApp().extra?.telemetry?.posthogHost).toBe('https://us.i.posthog.com')
-})
-
-it('prefers the explicit Expo host and falls back to the Vite host', () => {
-  vi.stubEnv('VITE_POSTHOG_HOST', 'https://vite.example.com')
-  expect(configuredApp().extra?.telemetry?.posthogHost).toBe('https://vite.example.com')
-
-  vi.stubEnv('EXPO_PUBLIC_POSTHOG_HOST', 'https://expo.example.com')
-  expect(configuredApp().extra?.telemetry?.posthogHost).toBe('https://expo.example.com')
-})
-
 it.each([undefined, 'development'])('preserves the development sandbox for profile %s', (profile) => {
   vi.stubEnv('TOLARIA_BUILD_PROFILE', profile)
   vi.stubEnv('TOLARIA_IOS_BUILD_NUMBER', '99')
@@ -70,7 +54,7 @@ it('uses the approved production identity without losing native settings', () =>
     appleTeamId: 'D84V3C272P',
     buildNumber: '42',
   })
-  expect(app.name).toBe('Tolaria')
+  expect(app.name).toBe('notebook')
   expect(app.android).toEqual(manifest.expo.android)
   expect(manifest.expo.ios.bundleIdentifier).toBe('com.tolaria.mobile.dev')
 })
@@ -86,13 +70,8 @@ it('refuses unknown profiles instead of silently building the development app', 
   expect(configuredApp).toThrow('TOLARIA_BUILD_PROFILE')
 })
 
-it.each(['EXPO_PUBLIC_DISTRIBUTION', 'EXPO_PUBLIC_RELEASE_CHANNEL'])('refuses incorrect TestFlight attribution in %s', (key) => {
-  vi.stubEnv(key, 'internal')
-  expect(() => testFlight()).toThrow(key)
-})
-
 it('keeps signing and upload secrets out of the public application manifest', () => {
-  vi.stubEnv('SENTRY_AUTH_TOKEN', 'private-upload-placeholder')
+  vi.stubEnv('EXPO_TOKEN', 'private-upload-placeholder')
   vi.stubEnv('ASC_API_KEY', 'private-signing-placeholder')
   const serialized = JSON.stringify(testFlight())
   expect(serialized).not.toContain('private-upload-placeholder')
