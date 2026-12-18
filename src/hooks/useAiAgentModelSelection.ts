@@ -3,6 +3,7 @@ import type { AiAgentId } from '../lib/aiAgents'
 import {
   AGENT_DEFAULT_MODEL_ID,
   modelOptionsForAgent,
+  modelProviderId,
   type AiAgentModelCatalog,
   type AiAgentModelOption,
 } from '../lib/aiAgentModels'
@@ -14,23 +15,6 @@ export interface AgentModelSelection {
   selectedId: string
   streamModelId?: string
   unavailableModelId: string | null
-}
-
-function selectionIsValid(discovered: AiAgentModelOption[], selectedModelId: string | null): boolean {
-  if (!selectedModelId) return true
-  return discovered.some((option) => option.id === selectedModelId)
-}
-
-function streamModelId(ready: boolean, valid: boolean, selectedModelId: string | null): string | undefined {
-  if (!ready) return undefined
-  if (!valid) return undefined
-  return selectedModelId ?? undefined
-}
-
-function unavailableModelId(ready: boolean, valid: boolean, selectedModelId: string | null): string | null {
-  if (!ready) return null
-  if (valid) return null
-  return selectedModelId
 }
 
 interface ResolveAgentModelSelectionOptions {
@@ -48,14 +32,19 @@ export function resolveAgentModelSelection({
   ready,
   selectedModelId,
 }: ResolveAgentModelSelectionOptions): AgentModelSelection {
-  const discovered = agentId ? (Reflect.get(catalog, agentId) as AiAgentModelOption[] | undefined) ?? [] : []
-  const valid = selectionIsValid(discovered, selectedModelId)
+  const discovered = agentId ? catalog[agentId] : undefined
+  const provider = agentId === 'opencode' && selectedModelId ? modelProviderId(selectedModelId) : undefined
+  const providerMissing = provider !== undefined && discovered !== undefined && discovered.length > 0
+    && !discovered.some(({ id }) => modelProviderId(id) === provider)
+  const verifiedSelection = ready && discovered !== undefined && !providerMissing ? selectedModelId : null
+  const modelAvailable = discovered?.some((option) => option.id === verifiedSelection)
+  const streamModelId = modelAvailable ? verifiedSelection ?? undefined : undefined
   return {
     agentId,
-    options: agentId ? modelOptionsForAgent(agentId, discovered, defaultLabel) : [],
-    selectedId: streamModelId(ready, valid, selectedModelId) ?? AGENT_DEFAULT_MODEL_ID,
-    streamModelId: streamModelId(ready, valid, selectedModelId),
-    unavailableModelId: unavailableModelId(ready, valid, selectedModelId),
+    options: agentId ? modelOptionsForAgent(agentId, discovered ?? [], defaultLabel) : [],
+    selectedId: streamModelId ?? AGENT_DEFAULT_MODEL_ID,
+    streamModelId,
+    unavailableModelId: modelAvailable ? null : verifiedSelection,
   }
 }
 

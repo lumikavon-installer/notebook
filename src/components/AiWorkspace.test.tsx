@@ -14,7 +14,7 @@ import type { AgentStatus } from '../hooks/useCliAiAgent'
 import { resetVaultConfigStore } from '../utils/vaultConfigStore'
 import type { VaultEntry } from '../types'
 import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
-import { setPreferredAgentModel } from '../lib/aiAgentModels'
+import { preferredAgentModel, setPreferredAgentModel } from '../lib/aiAgentModels'
 import { AiSidePanelPersistenceContext } from '../lib/aiSidePanelPreferences'
 
 let mockedAgentStatus: AgentStatus = 'idle'
@@ -854,6 +854,54 @@ describe('AiWorkspace', () => {
       expect.objectContaining({ id: 'legacy-model-chat', model_id: null }),
     ])
     expect(controllerCalls.at(-1)).toEqual(expect.objectContaining({ model: undefined }))
+  })
+
+  it('recovers a saved OpenCode model when the picker refreshes after discovery fails', async () => {
+    const modelId = 'magpie/opus'
+    const vaultPath = '/vault/open-code'
+    const onConversationSettingsChange = vi.fn()
+    const catalogRequest = vi.spyOn(window.__mockHandlers!, 'get_ai_agent_model_catalog')
+      .mockImplementationOnce(() => { throw new Error('Model discovery failed') })
+      .mockReturnValueOnce([{ agent: 'opencode', models: [{ id: modelId, label: 'Magpie Opus' }] }])
+    setPreferredAgentModel('opencode', modelId)
+
+    try {
+      render(
+        <AiWorkspace
+          open
+          mode="side"
+          aiAgentsStatus={{ ...installedStatuses(), opencode: createAiAgentAvailability('installed', '1.0.0') }}
+          conversationSettings={[{
+            id: 'magpie-model-chat',
+            title: 'Magpie model chat',
+            target_id: 'agent:opencode',
+            model_id: modelId,
+            archived: false,
+          }]}
+          vaultPath={vaultPath}
+          onClose={vi.fn()}
+          onConversationSettingsChange={onConversationSettingsChange}
+        />,
+      )
+
+      const trigger = screen.getByTestId('ai-workspace-target-trigger')
+      await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'false'))
+      expect(trigger).toHaveAccessibleName('AI target: OpenCode, Model: Agent default')
+      expect(preferredAgentModel('opencode')).toBe(modelId)
+      expect(addLocalMarkerMock).not.toHaveBeenCalled()
+
+      fireEvent.click(trigger)
+      const option = await screen.findByRole('option', { name: 'OpenCode, Magpie Opus' })
+      expect(option).toHaveAttribute('aria-selected', 'true')
+      expect(trigger).toHaveAccessibleName('AI target: OpenCode, Model: Magpie Opus')
+      expect(catalogRequest.mock.calls).toEqual([[{ vaultPath }], [{ vaultPath }]])
+      expect(controllerCalls.at(-1)).toEqual(expect.objectContaining({ model: modelId }))
+      expect(onConversationSettingsChange).toHaveBeenLastCalledWith([
+        expect.objectContaining({ id: 'magpie-model-chat', model_id: modelId }),
+      ])
+    } finally {
+      catalogRequest.mockRestore()
+    }
   })
 
   it('locks the combined agent and model selector while a response is active', async () => {

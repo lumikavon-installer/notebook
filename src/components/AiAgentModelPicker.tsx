@@ -34,6 +34,7 @@ interface AiTargetModelPickerProps {
   groups: AiWorkspaceTargetGroups
   locale: AppLocale
   modelOptions: AiAgentModelOption[]
+  onRefreshModelCatalog: () => void
   onSelectAgentModel: (agentId: AiAgentId, modelId: string) => void
   onSelectTarget: (targetId: string) => void
   selectedModelId: string
@@ -324,6 +325,7 @@ export function AiTargetModelPicker(options: AiTargetModelPickerProps) {
     groups,
     locale,
     modelOptions,
+    onRefreshModelCatalog,
     onSelectAgentModel,
     onSelectTarget,
     selectedModelId,
@@ -337,6 +339,11 @@ export function AiTargetModelPicker(options: AiTargetModelPickerProps) {
   const pickerDisabled = disabled || choiceGroups.length === 0
   if (pickerDisabled && open) setOpen(false)
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (nextOpen && !open) onRefreshModelCatalog()
+  }
+
   const selectChoice = ({ target, modelId }: AiTargetModelChoice) => {
     setOpen(false)
     if (target.kind === 'agent' && modelId !== null) onSelectAgentModel(target.agent, modelId)
@@ -344,11 +351,11 @@ export function AiTargetModelPicker(options: AiTargetModelPickerProps) {
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <AiTargetModelTrigger
         busy={!catalogReady}
         disabled={pickerDisabled}
-        onOpen={() => setOpen(true)}
+        onOpen={() => handleOpenChange(true)}
         presentation={presentation}
         selectedTarget={selectedTarget}
       />

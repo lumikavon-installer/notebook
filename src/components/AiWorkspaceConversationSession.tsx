@@ -41,6 +41,7 @@ export type ConversationSessionProps = {
   onOpenAiSettings?: () => void
   onOpenNote?: (path: string) => void
   onPopOut?: () => void
+  onRefreshModelCatalog: () => void
   onRestoreVaultAiGuidance?: () => void
   onSelectModel: (modelId: string | null, agentId?: AiAgentId) => void
   onSelectTarget: (targetId: string) => void
@@ -311,6 +312,7 @@ function SessionComposerControls({
       locale={props.locale}
       onOpenAiSettings={props.onOpenAiSettings}
       onPermissionModeChange={runtime.controller.handlePermissionModeChange}
+      onRefreshModelCatalog={props.onRefreshModelCatalog}
       onSelectModel={runtime.handleModelChange}
       onSelectTarget={props.onSelectTarget}
       permissionMode={runtime.controller.permissionMode}

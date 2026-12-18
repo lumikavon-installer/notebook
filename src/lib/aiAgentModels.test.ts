@@ -60,4 +60,12 @@ describe('aiAgentModels', () => {
       codex: [{ id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' }],
     })
   })
+
+  it('keeps a successful empty capability and omits unavailable capabilities', () => {
+    expect(catalogFromCapabilities([
+      { agent: 'opencode', models: [] },
+      { agent: 'codex' },
+      { agent: 'pi', models: [{ id: '', label: 'Invalid' }] },
+    ])).toEqual({ opencode: [] })
+  })
 })

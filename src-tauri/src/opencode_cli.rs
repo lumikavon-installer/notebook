@@ -9,15 +9,24 @@ pub fn check_cli() -> AiAgentAvailability {
     crate::opencode_discovery::check_cli()
 }
 
-pub(crate) fn discover_models() -> Option<Vec<AiAgentModelOption>> {
+pub(crate) fn discover_models(vault_path: Option<&Path>) -> Option<Vec<AiAgentModelOption>> {
+    let working_dir = match vault_path {
+        Some(path) if path.is_dir() => path.to_path_buf(),
+        Some(_) => return None,
+        None => std::env::current_dir().ok()?,
+    };
     let binary = crate::opencode_discovery::find_binary().ok()?;
-    let mut command = crate::cli_agent_runtime::agent_command(&binary).ok()?;
-    crate::opencode_config::apply_opencode_shell_env(&mut command, &std::env::current_dir().ok()?);
-    let output = crate::cli_agent_runtime::read_agent_model_list(
-        command.arg("models"),
-        AI_AGENT_MODEL_LIST_TIMEOUT,
-    )?;
+    let mut command = model_list_command(&binary, &working_dir).ok()?;
+    let output =
+        crate::cli_agent_runtime::read_agent_model_list(&mut command, AI_AGENT_MODEL_LIST_TIMEOUT)?;
     Some(parse_model_list(&output))
+}
+
+fn model_list_command(binary: &Path, working_dir: &Path) -> Result<std::process::Command, String> {
+    let mut command = crate::cli_agent_runtime::agent_command(binary)?;
+    crate::opencode_config::apply_opencode_shell_env(&mut command, working_dir);
+    command.arg("models").current_dir(working_dir);
+    Ok(command)
 }
 
 fn parse_model_list(output: &str) -> Vec<AiAgentModelOption> {
@@ -56,6 +65,17 @@ where
 mod tests {
     use super::*;
     use crate::ai_agents::AiAgentPermissionMode;
+
+    #[test]
+    fn model_catalog_command_uses_the_vault_directory() {
+        let vault = tempfile::tempdir().unwrap();
+        let binary = std::env::current_exe().unwrap();
+
+        let command = model_list_command(&binary, vault.path()).unwrap();
+
+        assert_eq!(command.get_current_dir(), Some(vault.path()));
+        assert_eq!(command.get_args().collect::<Vec<_>>(), ["models"]);
+    }
 
     #[test]
     fn model_catalog_preserves_qualified_ids_and_skips_duplicate_or_invalid_lines() {

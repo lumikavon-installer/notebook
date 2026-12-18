@@ -128,8 +128,15 @@ pub async fn get_ai_agents_status() -> AiAgentsStatus {
 
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn get_ai_agent_model_catalog() -> Vec<crate::ai_agents::AiAgentModelCapability> {
-    crate::ai_agents::get_ai_agent_model_catalog().await
+pub async fn get_ai_agent_model_catalog(
+    vault_path: Option<String>,
+) -> Vec<crate::ai_agents::AiAgentModelCapability> {
+    let vault_path = vault_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(|path| std::path::PathBuf::from(expand_tilde(path).into_owned()));
+    crate::ai_agents::get_ai_agent_model_catalog(vault_path).await
 }
 
 #[cfg(desktop)]
@@ -312,7 +319,10 @@ pub fn get_ai_agents_status() -> AiAgentsStatus {
 
 #[cfg(mobile)]
 #[tauri::command]
-pub fn get_ai_agent_model_catalog() -> Vec<crate::ai_agents::AiAgentModelCapability> {
+pub fn get_ai_agent_model_catalog(
+    vault_path: Option<String>,
+) -> Vec<crate::ai_agents::AiAgentModelCapability> {
+    let _ = vault_path;
     Vec::new()
 }
 

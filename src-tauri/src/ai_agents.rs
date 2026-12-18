@@ -82,7 +82,9 @@ pub struct AiAgentModelCapability {
     pub models: Vec<AiAgentModelOption>,
 }
 
-pub async fn get_ai_agent_model_catalog() -> Vec<AiAgentModelCapability> {
+pub async fn get_ai_agent_model_catalog(
+    vault_path: Option<PathBuf>,
+) -> Vec<AiAgentModelCapability> {
     let codex = tokio::task::spawn_blocking(|| {
         crate::codex_cli::discover_models().ok().map(|models| {
             models
@@ -94,7 +96,9 @@ pub async fn get_ai_agent_model_catalog() -> Vec<AiAgentModelCapability> {
                 .collect()
         })
     });
-    let opencode = tokio::task::spawn_blocking(crate::opencode_cli::discover_models);
+    let opencode = tokio::task::spawn_blocking(move || {
+        crate::opencode_cli::discover_models(vault_path.as_deref())
+    });
     let pi = tokio::task::spawn_blocking(crate::pi_cli::discover_models);
     let (codex, opencode, pi) = tokio::join!(
         model_capability_or_missing(AiAgentId::Codex, codex, AI_AGENT_STATUS_PROBE_TIMEOUT),
@@ -118,7 +122,7 @@ async fn model_capability_or_missing(
     let Ok(Ok(Some(models))) = tokio::time::timeout(timeout, probe).await else {
         return None;
     };
-    (!models.is_empty()).then_some(AiAgentModelCapability { agent, models })
+    Some(AiAgentModelCapability { agent, models })
 }
 
 pub(crate) fn qualified_model_options(
@@ -469,7 +473,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn model_catalog_keeps_successful_probes_when_other_agents_return_no_models() {
+    async fn model_catalog_distinguishes_empty_success_from_missing_probe() {
         let opencode = tokio::spawn(async {
             Some(qualified_model_options(
                 ["magpie/auto/claude-sonnet-5".into()].into_iter(),
@@ -491,7 +495,13 @@ mod tests {
         let opencode = opencode.unwrap();
         assert_eq!(opencode.agent, AiAgentId::Opencode);
         assert_eq!(opencode.models[0].id, "magpie/auto/claude-sonnet-5");
-        assert!(pi.is_none());
+        assert_eq!(
+            pi,
+            Some(AiAgentModelCapability {
+                agent: AiAgentId::Pi,
+                models: Vec::new(),
+            })
+        );
         assert!(codex.is_none());
     }
 

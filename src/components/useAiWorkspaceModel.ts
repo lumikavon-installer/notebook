@@ -82,6 +82,7 @@ export interface AiWorkspaceModel {
   modelCatalog: AiAgentModelCatalog
   modelCatalogReady: boolean
   handleStatusChange: (id: string, status: AgentStatus) => void
+  refreshModelCatalog: () => void
   renameConversation: (id: string, title: string) => void
   reorderConversation: (activeId: string, overId: string) => void
   restoreConversation: (id: string) => void
@@ -192,9 +193,10 @@ function useAiWorkspaceTargets(workspace: ResolvedAiWorkspaceProps) {
     () => firstTarget(groups, workspace.defaultAiTarget, workspace.defaultAiAgent),
     [groups, workspace.defaultAiAgent, workspace.defaultAiTarget],
   )
-  const { catalog: modelCatalog, ready: modelCatalogReady } = useAiAgentModelCatalog(workspace.open)
+  const { catalog: modelCatalog, ready: modelCatalogReady, refresh: refreshModelCatalog } =
+    useAiAgentModelCatalog(workspace.open, workspace.vaultPath)
   const fallbackModelId = fallbackTarget.kind === 'agent' ? preferredAgentModel(fallbackTarget.agent) : null
-  return { fallbackModelId, fallbackTarget, groups, modelCatalog, modelCatalogReady }
+  return { fallbackModelId, fallbackTarget, groups, modelCatalog, modelCatalogReady, refreshModelCatalog }
 }
 
 type AiWorkspaceTargets = ReturnType<typeof useAiWorkspaceTargets>

@@ -10,6 +10,11 @@ export interface AiAgentModelOption {
 
 export type AiAgentModelCatalog = Partial<Record<AiAgentId, AiAgentModelOption[]>>
 
+export function modelProviderId(modelId: string): string | undefined {
+  const separator = modelId.indexOf('/')
+  return separator > 0 ? modelId.slice(0, separator) : undefined
+}
+
 interface RawAgentModelCapability {
   agent?: unknown
   models?: unknown
@@ -31,8 +36,7 @@ export function modelOptionsForAgent(
   return [{ id: AGENT_DEFAULT_MODEL_ID, label: defaultLabel }, ...options]
 }
 
-function normalizedOptions(value: unknown): AiAgentModelOption[] {
-  if (!Array.isArray(value)) return []
+function normalizedOptions(value: unknown[]): AiAgentModelOption[] {
   return value.flatMap((candidate) => {
     if (!candidate || typeof candidate !== 'object') return []
     const option = candidate as { id?: unknown; label?: unknown }
@@ -48,9 +52,9 @@ export function catalogFromCapabilities(value: unknown): AiAgentModelCatalog {
   const supported = new Set<string>(AI_AGENT_DEFINITIONS.map((definition) => definition.id))
   return Object.fromEntries(value.flatMap((candidate: RawAgentModelCapability) => {
     if (!candidate || typeof candidate !== 'object' || typeof candidate.agent !== 'string') return []
-    if (!supported.has(candidate.agent)) return []
+    if (!supported.has(candidate.agent) || !Array.isArray(candidate.models)) return []
     const models = normalizedOptions(candidate.models)
-    return models.length > 0 ? [[candidate.agent, models]] : []
+    return models.length > 0 || candidate.models.length === 0 ? [[candidate.agent, models]] : []
   })) as AiAgentModelCatalog
 }
 

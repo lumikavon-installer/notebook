@@ -82,6 +82,7 @@ export interface ConversationComposerControlsProps {
   locale: AppLocale
   onOpenAiSettings?: () => void
   onPermissionModeChange: (mode: AiAgentPermissionMode) => void
+  onRefreshModelCatalog: () => void
   onSelectModel: (agentId: AiAgentId, modelId: string) => void
   onSelectTarget: (targetId: string) => void
   permissionMode: AiAgentPermissionMode
@@ -100,6 +101,7 @@ export function ConversationComposerControls(options: ConversationComposerContro
     locale,
     onOpenAiSettings,
     onPermissionModeChange,
+    onRefreshModelCatalog,
     onSelectModel,
     onSelectTarget,
     permissionMode,
@@ -120,6 +122,7 @@ export function ConversationComposerControls(options: ConversationComposerContro
         groups={groups}
         locale={locale}
         modelOptions={modelOptions}
+        onRefreshModelCatalog={onRefreshModelCatalog}
         onSelectAgentModel={onSelectModel}
         onSelectTarget={onSelectTarget}
         selectedModelId={selectedModelId}

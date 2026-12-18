@@ -159,6 +159,7 @@ function ConversationSessions({
             onOpenAiSettings={workspace.onOpenAiSettings}
             onOpenNote={workspace.onOpenNote}
             onPopOut={workspace.onPopOut}
+            onRefreshModelCatalog={model.refreshModelCatalog}
             onRestoreVaultAiGuidance={workspace.onRestoreVaultAiGuidance}
             onSelectModel={(modelId, agentId) => {
               if (agentId) {

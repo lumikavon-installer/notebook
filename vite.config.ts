@@ -20,6 +20,20 @@ const devServerWatchIgnored = [
 	"**/target-current/**",
 ];
 
+function reloadOnTypeScriptChange(): Plugin {
+	return {
+		name: "reload-on-typescript-change",
+		apply: "serve",
+		hotUpdate({ file, modules }) {
+			if (this.environment.name !== "client" || !file.endsWith(".ts") || modules.length === 0) return;
+
+			// Plain TypeScript hooks lack React Refresh signatures with the automatic JSX runtime.
+			this.environment.hot.send({ type: "full-reload" });
+			return [];
+		},
+	};
+}
+
 /** WebSocket proxy info endpoint — tells the frontend where the MCP bridge is */
 function mcpBridgeInfoPlugin(): Plugin {
 	return {
@@ -41,7 +55,7 @@ function mcpBridgeInfoPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-	plugins: [react(), tailwindcss(), vaultApiPlugin(), mcpBridgeInfoPlugin()],
+	plugins: [react(), reloadOnTypeScriptChange(), tailwindcss(), vaultApiPlugin(), mcpBridgeInfoPlugin()],
 	cacheDir: process.env.TOLARIA_VITE_CACHE_DIR,
 
 	resolve: {
