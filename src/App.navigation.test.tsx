@@ -1,4 +1,6 @@
 import "./App.testUtils";
+// Load the real editor before the test timer starts. LazyEditor has its own tests.
+import "./components/Editor";
 import {
 	act,
 	fireEvent,
@@ -22,6 +24,18 @@ import {
 	render,
 	SLOW_APP_READY_TIMEOUT_MS,
 } from "./App.testUtils";
+
+async function organizeActiveNote() {
+	const button = await screen.findByRole(
+		"button",
+		{ name: "Set note as organized" },
+		{ timeout: SLOW_APP_READY_TIMEOUT_MS },
+	);
+	expect(button).toBeInTheDocument();
+	await act(async () => {
+		fireEvent.click(button);
+	});
+}
 
 describe("App.navigation", () => {
 	it("renders sidebar with correct default selection (All Notes)", async () => {
@@ -166,24 +180,7 @@ describe("App.navigation", () => {
 
 		await clickNoteListItem({ container: noteListContainer, title: "Alpha" });
 
-		expect(
-			await screen.findByRole(
-				"button",
-				{ name: "Set note as organized" },
-				{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-			),
-		).toBeInTheDocument();
-
-		await act(async () => {
-			fireEvent.click(
-				await screen.findByRole(
-					"button",
-					{ name: "Set note as organized" },
-					{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-				),
-			);
-			await Promise.resolve();
-		});
+		await organizeActiveNote();
 
 		await waitFor(() => {
 			expect(window.__laputaTest?.activeTabPath).toBe("/vault/beta.md");
@@ -196,11 +193,9 @@ describe("App.navigation", () => {
 			auto_advance_inbox_after_organize: true,
 		});
 
-		let resolveOrganizeSave!: () => void;
-		const organizeSave = new Promise<void>((resolve) => {
-			resolveOrganizeSave = resolve;
-		});
-		mockCommandResults.save_note_content = vi.fn(() => organizeSave);
+		const organizeSave = Promise.withResolvers<void>();
+		const saveNoteContent = vi.fn(() => organizeSave.promise);
+		mockCommandResults.save_note_content = saveNoteContent;
 
 		render(<App />);
 
@@ -213,24 +208,8 @@ describe("App.navigation", () => {
 
 		await clickNoteListItem({ container: noteListContainer, title: "Alpha" });
 
-		expect(
-			await screen.findByRole(
-				"button",
-				{ name: "Set note as organized" },
-				{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-			),
-		).toBeInTheDocument();
-
-		await act(async () => {
-			fireEvent.click(
-				await screen.findByRole(
-					"button",
-					{ name: "Set note as organized" },
-					{ timeout: SLOW_APP_READY_TIMEOUT_MS },
-				),
-			);
-			await Promise.resolve();
-		});
+		await organizeActiveNote();
+		await waitFor(() => expect(saveNoteContent).toHaveBeenCalled());
 
 		await act(async () => {
 			fireEvent.click(within(noteListContainer).getByText("Gamma"));
@@ -241,10 +220,8 @@ describe("App.navigation", () => {
 		});
 
 		await act(async () => {
-			resolveOrganizeSave();
-			await organizeSave;
-			await Promise.resolve();
-			await Promise.resolve();
+			organizeSave.resolve();
+			await organizeSave.promise;
 		});
 
 		expect(window.__laputaTest?.activeTabPath).toBe("/vault/gamma.md");

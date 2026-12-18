@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IncomingShare, OutgoingShare } from '../../lib/sharing/sharesApi'
-import { resetSharingForTests, type SharingState } from '../../lib/sharing/sharingStore'
+import { refreshSharing, resetSharingForTests, type SharingState } from '../../lib/sharing/sharingStore'
 import { resetVaultAccessForTests, type VaultAccessState } from '../../lib/sharing/vaultAccess'
 import { TooltipProvider } from '../ui/tooltip'
 import { ShareNoteButton } from './ShareNoteButton'
@@ -21,7 +21,7 @@ function available(state: Partial<SharingState> = {}): SharingState {
 }
 
 /** The share API as the hosted front end answers it. */
-function shareApi(handlers: Partial<Record<string, (init: RequestInit) => Response>> = {}) {
+function shareApi(handlers: Partial<Record<string, (init: RequestInit) => Response | Promise<Response>>> = {}) {
   const routes = new Map(Object.entries(handlers))
   const fetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const key = `${init.method ?? 'GET'} ${String(input)}`
@@ -91,7 +91,20 @@ describe('the Share button of a note', () => {
   })
 
   it('invites by email to the note as an editor', async () => {
-    const fetch = shareApi({ 'POST /api/shares': () => Response.json({ share: ANA }, { status: 201 }) })
+    const outgoingRefresh = Promise.withResolvers<void>()
+    let outgoingShares: OutgoingShare[] = []
+    const fetch = shareApi({
+      'GET /api/shares': async () => {
+        // The list requested when the dialog opened did not include the invitation yet.
+        const shares = outgoingShares
+        await outgoingRefresh.promise
+        return Response.json({ vaultId: 'v_1', shares })
+      },
+      'POST /api/shares': () => {
+        outgoingShares = [ANA]
+        return Response.json({ share: ANA }, { status: 201 })
+      },
+    })
     resetSharingForTests(available())
     renderShareButton()
     await openShareDialog()
@@ -100,7 +113,11 @@ describe('the Share button of a note', () => {
     fireEvent.click(screen.getByTestId('share-invite'))
 
     expect(await screen.findByTestId('share-success')).toHaveTextContent('ana@example.com can now open it from Shared with me.')
-    expect(await screen.findByTestId('share-person')).toHaveTextContent('@ana')
+    await act(async () => {
+      outgoingRefresh.resolve()
+      await refreshSharing()
+    })
+    expect(screen.getByTestId('share-person')).toHaveTextContent('@ana')
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ email: 'ana@example.com', role: 'editor', vaultId: 'v_1', path: NOTE })
   })

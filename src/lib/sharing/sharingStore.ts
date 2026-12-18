@@ -51,9 +51,17 @@ function mayOfferSharing(): boolean {
 }
 
 async function load(): Promise<void> {
+  const outgoingBeforeRefresh = state.outgoing
   try {
     const [outgoing, incoming] = await Promise.all([listOutgoingShares(), listIncomingShares()])
-    publish({ status: 'available', vaultId: outgoing.vaultId, outgoing: outgoing.shares, incoming })
+    // A request sent before a confirmed local change can return the old list.
+    const outgoingChanged = state.outgoing !== outgoingBeforeRefresh && state.vaultId === outgoing.vaultId
+    publish({
+      status: 'available',
+      vaultId: outgoing.vaultId,
+      outgoing: outgoingChanged ? state.outgoing : outgoing.shares,
+      incoming,
+    })
   } catch (error) {
     if (error instanceof ShareApiError && error.code === 'unavailable') publish(UNAVAILABLE)
   }
