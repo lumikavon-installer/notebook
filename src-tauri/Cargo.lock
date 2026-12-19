@@ -2612,7 +2612,7 @@ dependencies = [
 
 [[package]]
 name = "notebook"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ai-config-sync",
  "base64 0.22.1",
